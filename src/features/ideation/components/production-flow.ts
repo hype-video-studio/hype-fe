@@ -1,5 +1,4 @@
 import type { Edge } from '@xyflow/react';
-import type { CSSProperties } from 'react';
 import type { CutNodeType } from '@/features/ideation/components/cut-node';
 import type { DiscoveryNodeType } from '@/features/ideation/components/discovery-node';
 import { IDEA_KIND_META } from '@/features/ideation/components/idea-kind-meta';
@@ -88,7 +87,7 @@ const PENDING_STROKE = 'rgba(235, 235, 245, 0.18)';
 
 // Nodes are neither selectable nor draggable, so React Flow sets
 // `pointer-events: none` on them; nodes with buttons must opt back in.
-const INTERACTIVE_NODE_STYLE = { pointerEvents: 'all' } satisfies CSSProperties;
+const INTERACTIVE_NODE_CLASS = '[pointer-events:all]!';
 
 function rowY(order: number, count: number, gap: number, anchor = 0) {
   return anchor + (order - (count - 1) / 2) * gap;
@@ -109,10 +108,8 @@ function createEdge(
     animated: state === 'active',
     style: {
       stroke: state === 'pending' || state === 'muted' ? PENDING_STROKE : color,
-      strokeWidth: 1.5,
       strokeDasharray: state === 'pending' ? '4 6' : undefined,
-      opacity: state === 'muted' ? 0.5 : 1,
-      transition: 'stroke 300ms, opacity 300ms'
+      opacity: state === 'muted' ? 0.5 : 1
     }
   };
 }
@@ -149,7 +146,7 @@ export function buildFlow(
     nodes.push({
       id: ideaId(idea.kind),
       type: 'idea',
-      style: INTERACTIVE_NODE_STYLE,
+      className: INTERACTIVE_NODE_CLASS,
       position: {
         x: COLUMN_X.idea,
         y: rowY(order, ideas.length, IDEA_ROW_GAP)
@@ -186,7 +183,7 @@ export function buildFlow(
   nodes.push({
     id: LYRICS_ID,
     type: 'lyrics',
-    style: INTERACTIVE_NODE_STYLE,
+    className: INTERACTIVE_NODE_CLASS,
     position: { x: COLUMN_X.lyrics, y: anchorY },
     data:
       production.stage === 'writing'

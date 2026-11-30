@@ -1,7 +1,5 @@
 // Adapted from the React Flow UI registry component:
 // https://reactflow.dev/ui/components/node-status-indicator
-// Changes: no shadcn `cn` helper, a configurable corner radius, and a
-// uniquely named keyframe so it does not override Tailwind's `spin`.
 import { type ReactNode } from 'react';
 import { LoaderCircle } from 'lucide-react';
 
@@ -51,25 +49,8 @@ export const BorderLoadingIndicator = ({
   return (
     <>
       <div className="absolute -top-px -left-px h-[calc(100%+2px)] w-[calc(100%+2px)]">
-        <style>
-          {`
-        @keyframes node-status-spin {
-          from { transform: translate(-50%, -50%) rotate(0deg); }
-          to { transform: translate(-50%, -50%) rotate(360deg); }
-        }
-        .node-status-spinner {
-          animation: node-status-spin 2s linear infinite;
-          position: absolute;
-          left: 50%;
-          top: 50%;
-          width: 140%;
-          aspect-ratio: 1;
-          transform-origin: center;
-        }
-      `}
-        </style>
         <div className={`absolute inset-0 overflow-hidden ${radiusClassName}`}>
-          <div className="node-status-spinner rounded-full bg-[conic-gradient(from_0deg_at_50%_50%,rgb(42,67,233)_0deg,rgba(42,138,246,0)_360deg)]" />
+          <div className="absolute top-1/2 left-1/2 aspect-square w-[140%] -translate-1/2 animate-spin rounded-full bg-[conic-gradient(from_0deg_at_50%_50%,rgb(42,67,233)_0deg,rgba(42,138,246,0)_360deg)] [--animate-spin:spin_2s_linear_infinite]" />
         </div>
       </div>
       {children}

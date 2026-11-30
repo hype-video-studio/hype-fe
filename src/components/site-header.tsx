@@ -3,7 +3,7 @@ import Link from 'next/link';
 
 export function SiteHeader() {
   return (
-    <header className="flex h-[50px] shrink-0 items-center bg-(--surface-outer) px-4">
+    <header className="flex h-[50px] shrink-0 items-center bg-surface-outer px-4">
       <Link
         href="/"
         aria-label="Hype 홈"
