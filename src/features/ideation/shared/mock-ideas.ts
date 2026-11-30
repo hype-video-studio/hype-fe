@@ -1,4 +1,4 @@
-export const IDEA_KINDS = ['story', 'education', 'trend', 'emotion'] as const;
+export const IDEA_KINDS = ['story', 'education', 'trend'] as const;
 
 export type IdeaKind = (typeof IDEA_KINDS)[number];
 
@@ -36,11 +36,6 @@ export function createMockIdeas(prompt: string): Idea[] {
       kind: 'trend',
       title: `${topic} 챌린지 리믹스`,
       hook: '첫 2초 훅, 빠른 컷 전환, 트렌딩 사운드로 추천 피드 노출을 노립니다.'
-    },
-    {
-      kind: 'emotion',
-      title: `마음을 움직이는 ${topic}`,
-      hook: '따뜻한 색감과 잔잔한 BGM, 인터뷰 컷을 엮어 브랜드에 대한 공감을 쌓습니다.'
     }
   ];
 }

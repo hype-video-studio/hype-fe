@@ -1,6 +1,6 @@
 import { HypeCardLogo } from './hype-card-logo';
 import { InspirationCarousel } from './inspiration-carousel';
-import { HomeComposer } from './home-composer';
+import { ChatComposer } from '@/features/ideation/components/chat-composer';
 import { HeroMatrixLogo } from './hero-matrix-logo';
 
 export default function Home() {
@@ -12,7 +12,7 @@ export default function Home() {
           어떤 영상을 만들고 싶나요?
         </h1>
         <div className="w-full max-w-3xl">
-          <HomeComposer />
+          <ChatComposer busy={false} />
         </div>
       </section>
       <InspirationCarousel />

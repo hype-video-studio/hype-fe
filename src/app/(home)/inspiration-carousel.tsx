@@ -1,21 +1,22 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useStartFlow } from '@/features/ideation/use-start-flow';
 import { ChevronLeft, ChevronRight, Play } from 'lucide-react';
 import { HypeCardLogo } from './hype-card-logo';
 
 const examples = [
-  ['h612', 'H612 Landing Page'],
-  ['horizon', 'Horizon SaaS'],
-  ['buro', 'Buro Wallet'],
-  ['lumio', 'Lumio Landing Page'],
-  ['romer', 'Romer Analytics'],
-  ['studio', 'Studio Portfolio'],
-  ['auralis', 'Auralis Dashboard']
+  ['h612', '경주 월정교에 밤이 내리면'],
+  ['horizon', '강릉 안목해변, 파도 앞 커피 한 잔'],
+  ['buro', '부산 흰여울길의 오후'],
+  ['lumio', '제주 성산일출봉의 첫 햇살'],
+  ['romer', '순천만 갈대밭에 부는 바람'],
+  ['studio', '전주 한옥마을, 처마 아래 하룻밤'],
+  ['auralis', '단양강 물길 따라 도담삼봉까지']
 ] as const;
 
 export function InspirationCarousel() {
+  const { startFlow, pending, error } = useStartFlow();
   const track = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: true, end: false });
   useEffect(() => {
@@ -100,23 +101,31 @@ export function InspirationCarousel() {
                 <Play className="size-4 translate-x-px fill-current" />
               </span>
               <div className="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-linear-to-t from-black/60 via-black/30 to-transparent px-4 pt-6 pb-4">
-                <h3 className="min-w-0 truncate text-sm font-medium text-white">
+                <h3 className="min-w-0 text-sm font-medium break-keep text-white">
                   {title}
                 </h3>
-                <Link
-                  href={{
-                    pathname: '/flow',
-                    query: { prompt: title + ' 스타일의 홍보 영상을 만들어줘' }
-                  }}
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() =>
+                    startFlow(
+                      `「${title}」라는 제목으로 여행 홍보 영상을 만들어줘`
+                    )
+                  }
                   className="ml-auto shrink-0 rounded-full border border-white/25 bg-black/50 px-4 py-2 text-sm text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
                 >
                   따라하기
-                </Link>
+                </button>
               </div>
             </article>
           );
         })}
       </div>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-red-300">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

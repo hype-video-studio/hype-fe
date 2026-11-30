@@ -13,12 +13,12 @@ import {
   type NodeChangeset,
   type NodeTypes
 } from '@xyflow/react';
-import { CircleCheck, SquarePen } from 'lucide-react';
-import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { CircleCheck } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { ChatComposer } from '@/features/ideation/components/chat-composer';
 import { CutNode } from '@/features/ideation/components/cut-node';
 import { DiscoveryNode } from '@/features/ideation/components/discovery-node';
+import { IdeaChooser } from '@/features/ideation/components/idea-chooser';
 import { IdeaNode } from '@/features/ideation/components/idea-node';
 import { LyricsNode } from '@/features/ideation/components/lyrics-node';
 import { PlatformNode } from '@/features/ideation/components/platform-node';
@@ -28,6 +28,7 @@ import {
   getNextStep,
   isFullyPublished,
   type FlowNode,
+  type ProducingSession,
   type Session
 } from '@/features/ideation/components/production-flow';
 import { VideoNode } from '@/features/ideation/components/video-node';
@@ -49,52 +50,16 @@ const FIT_VIEW_OPTIONS = {
   duration: 600
 } satisfies FitViewOptions;
 
-function IdeationCanvas({ initialPrompt }: { initialPrompt: string }) {
+function ProductionCanvas({
+  session,
+  onConfirmLyrics
+}: {
+  session: ProducingSession;
+  onConfirmLyrics: () => void;
+}) {
   const { fitView } = useReactFlow<FlowNode>();
-  const [session, setSession] = useState<Session>({
-    phase: 'discovering',
-    prompt: initialPrompt
-  });
   const [measured, setMeasured] = useState<Record<string, Dimensions>>({});
-
-  // Advance the mock pipeline. Any session change (a new prompt, another
-  // idea) or navigation away clears the pending timer.
-  useEffect(() => {
-    const step = getNextStep(session);
-    if (!step) return;
-    const timer = window.setTimeout(() => setSession(step.session), step.after);
-    return () => window.clearTimeout(timer);
-  }, [session]);
-
-  function discover(prompt: string) {
-    setSession({ phase: 'discovering', prompt });
-  }
-
-  function selectIdea(idea: Idea) {
-    if (session.phase !== 'ideas') return;
-    if (session.selected?.idea.kind === idea.kind) return;
-    setSession({
-      ...session,
-      selected: { idea, production: { stage: 'writing' } }
-    });
-  }
-
-  function confirmLyrics() {
-    if (session.phase !== 'ideas') return;
-    const { selected } = session;
-    if (selected?.production.stage !== 'lyrics-ready') return;
-    setSession({
-      ...session,
-      selected: {
-        idea: selected.idea,
-        production: {
-          stage: 'rendering',
-          lyrics: selected.production.lyrics,
-          renderedCuts: 0
-        }
-      }
-    });
-  }
+  const framed = useRef(false);
 
   // Nodes are derived from the session, so keep React Flow's measurements
   // here; otherwise every rebuilt node object would be measured again.
@@ -110,36 +75,35 @@ function IdeationCanvas({ initialPrompt }: { initialPrompt: string }) {
     }
   }
 
-  const flow = buildFlow(session, { selectIdea, confirmLyrics });
+  const flow = buildFlow(session, { confirmLyrics: onConfirmLyrics });
   const nodes = flow.nodes.map((node): FlowNode => {
     const size = measured[node.id];
     return size ? { ...node, measured: size } : node;
   });
 
   const focus = getCameraFocus(session);
-  const focusKey = Array.isArray(focus) ? focus.join(',') : (focus ?? '');
+  const focusKey = Array.isArray(focus) ? focus.join(',') : focus;
 
   useEffect(() => {
-    if (!focusKey) return;
     void fitView({
       ...FIT_VIEW_OPTIONS,
+      // The board opens already framed on the prompt and the chosen idea;
+      // only later steps glide the camera.
+      duration: framed.current ? FIT_VIEW_OPTIONS.duration : 0,
       nodes:
         focusKey === 'all'
           ? undefined
           : focusKey.split(',').map((id) => ({ id }))
+    }).then(() => {
+      framed.current = true;
     });
   }, [focusKey, fitView]);
 
-  const hint =
-    session.phase === 'ideas' && !session.selected
-      ? '마음에 드는 아이디어를 선택하세요'
-      : null;
-
   return (
-    <div className="dark absolute inset-0">
+    <div className="absolute inset-0 transition-opacity duration-500 ease-out starting:opacity-0">
       <ReactFlow
         aria-label="영상 제작 보드"
-        className="[--xy-background-color:transparent] [--xy-edge-stroke-width:1.5] [&_.react-flow\_\_edge-path]:[transition:stroke_300ms,opacity_300ms]"
+        className="[--xy-background-color:transparent] [--xy-edge-stroke-width:1.5] [&_.react-flow\_\_edge-path]:[transition:stroke_300ms]"
         nodes={nodes}
         edges={flow.edges}
         nodeTypes={nodeTypes}
@@ -163,40 +127,14 @@ function IdeationCanvas({ initialPrompt }: { initialPrompt: string }) {
         />
       </ReactFlow>
 
-      {(hint || isFullyPublished(session)) && (
+      {isFullyPublished(session) && (
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center px-16">
-          <output
-            key={hint ?? 'published'}
-            className="flex items-center gap-2 rounded-full bg-[#2c2c2e]/80 px-4 py-2 text-[13px] font-medium text-white/85 shadow-[0_8px_32px_rgba(0,0,0,0.4)] ring-1 ring-white/[0.08] backdrop-blur-xl transition-[opacity,translate] duration-500 ease-out starting:-translate-y-2 starting:opacity-0"
-          >
-            {hint ?? (
-              <>
-                <CircleCheck className="size-4 text-[#30d158]" />
-                TikTok · YouTube · Instagram에 게시했어요
-              </>
-            )}
+          <output className="flex items-center gap-2 rounded-full bg-[#2c2c2e]/80 px-4 py-2 text-[13px] font-medium text-white/85 shadow-[0_8px_32px_rgba(0,0,0,0.4)] ring-1 ring-white/[0.08] backdrop-blur-xl transition-[opacity,translate] duration-500 ease-out starting:-translate-y-2 starting:opacity-0">
+            <CircleCheck className="size-4 text-[#30d158]" />
+            TikTok · YouTube · Instagram에 게시했어요
           </output>
         </div>
       )}
-
-      <Link
-        href="/"
-        replace
-        aria-label="새로 시작"
-        title="새로 시작"
-        className="absolute top-0 right-0 z-10 flex size-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
-      >
-        <SquarePen className="size-4.5" />
-      </Link>
-
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center">
-        <div className="pointer-events-auto w-full max-w-3xl">
-          <ChatComposer
-            busy={session.phase === 'discovering'}
-            onSubmit={discover}
-          />
-        </div>
-      </div>
     </div>
   );
 }
@@ -206,9 +144,71 @@ export function IdeationWorkspace({
 }: {
   initialPrompt: string;
 }) {
+  const [session, setSession] = useState<Session>({
+    phase: 'discovering',
+    prompt: initialPrompt
+  });
+
+  // Advance the mock pipeline. Any session change (a picked idea, confirmed
+  // lyrics) or navigation away clears the pending timer.
+  useEffect(() => {
+    const step = getNextStep(session);
+    if (!step) return;
+    const timer = window.setTimeout(() => setSession(step.session), step.after);
+    return () => window.clearTimeout(timer);
+  }, [session]);
+
+  function pickIdea(idea: Idea) {
+    if (session.phase !== 'choosing' || session.picked) return;
+    setSession({ ...session, picked: idea });
+  }
+
+  function confirmLyrics() {
+    if (session.phase !== 'producing') return;
+    const { production } = session;
+    if (production.stage !== 'lyrics-ready') return;
+    setSession({
+      ...session,
+      production: {
+        stage: 'rendering',
+        lyrics: production.lyrics,
+        renderedCuts: 0
+      }
+    });
+  }
+
+  const producing = session.phase === 'producing';
+
   return (
-    <ReactFlowProvider>
-      <IdeationCanvas initialPrompt={initialPrompt} />
-    </ReactFlowProvider>
+    <div className="dark relative flex flex-1 flex-col">
+      {producing ? (
+        <ReactFlowProvider>
+          <ProductionCanvas session={session} onConfirmLyrics={confirmLyrics} />
+        </ReactFlowProvider>
+      ) : (
+        <IdeaChooser
+          prompt={session.prompt}
+          ideas={session.phase === 'choosing' ? session.ideas : null}
+          picked={session.phase === 'choosing' ? session.picked : null}
+          onPick={pickIdea}
+        />
+      )}
+
+      {/* Kept at the same position in the tree for both stages so a draft
+          typed while choosing survives the switch to the board. The board
+          docks it over the canvas; the cards keep it in the page flow so
+          it never covers them on short screens. */}
+      <div
+        className={
+          producing
+            ? 'pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center'
+            : 'mt-auto flex justify-center pt-6'
+        }
+      >
+        <div className="pointer-events-auto w-full max-w-3xl">
+          <ChatComposer busy={session.phase === 'discovering'} />
+        </div>
+      </div>
+    </div>
   );
 }
