@@ -1,25 +1,20 @@
 'use client';
 
 import { ArrowUp, LoaderCircle } from 'lucide-react';
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useActionState, useId, useState, type KeyboardEvent } from 'react';
 
-import { useStartFlow } from '../use-start-flow';
+import { startFlow } from '../start-flow';
 
 type ChatComposerProps = {
   busy: boolean;
 };
 
 export function ChatComposer({ busy }: ChatComposerProps) {
-  const { startFlow, pending, error } = useStartFlow();
+  const [error, action, pending] = useActionState(startFlow, '');
   const inputId = useId();
   const [value, setValue] = useState('');
   const prompt = value.trim();
   const canSubmit = prompt.length > 0 && !busy && !pending;
-
-  function submit() {
-    if (!canSubmit) return;
-    startFlow(prompt);
-  }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     // Ignore Enter while a Korean IME composition is still in progress.
@@ -29,17 +24,14 @@ export function ChatComposer({ busy }: ChatComposerProps) {
       !event.nativeEvent.isComposing
     ) {
       event.preventDefault();
-      submit();
+      if (canSubmit) event.currentTarget.form?.requestSubmit();
     }
   }
 
   return (
     <>
       <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }}
+        action={action}
         className="flex items-end gap-2 rounded-[28px] bg-[#1e2127] p-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-1 ring-white/[0.06]"
       >
         <label htmlFor={inputId} className="sr-only">
@@ -47,6 +39,7 @@ export function ChatComposer({ busy }: ChatComposerProps) {
         </label>
         <textarea
           id={inputId}
+          name="prompt"
           rows={1}
           value={value}
           placeholder="만들고 싶은 영상의 주제를 입력하세요"
@@ -67,7 +60,7 @@ export function ChatComposer({ busy }: ChatComposerProps) {
           )}
         </button>
       </form>
-      {error && (
+      {!pending && error && (
         <p role="alert" className="mt-2 text-sm text-red-300">
           {error}
         </p>

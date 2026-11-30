@@ -1,8 +1,8 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Check } from 'lucide-react';
-import { NodeStatusIndicator } from '@/features/ideation/components/node-status-indicator';
-import { PLATFORM_ICON_PATHS } from '@/features/ideation/components/platform-icon-paths';
-import type { Platform } from '@/features/ideation/shared/mock-production';
+import { NodeStatusIndicator } from './node-status-indicator';
+import { PLATFORM_ICON_PATHS } from './platform-icon-paths';
+import type { Platform } from '../model';
 
 export type PlatformNodeType = Node<
   {

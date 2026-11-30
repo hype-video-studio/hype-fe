@@ -1,7 +1,7 @@
-import { HypeCardLogo } from './hype-card-logo';
-import { InspirationCarousel } from './inspiration-carousel';
-import { ChatComposer } from '@/features/ideation/components/chat-composer';
-import { HeroMatrixLogo } from './hero-matrix-logo';
+import { HypeCardLogo } from '@/features/home/components/hype-card-logo';
+import { InspirationCarousel } from '@/features/home/components/inspiration-carousel';
+import { ChatComposer } from '@/features/flow/components/chat-composer';
+import { HeroMatrixLogo } from '@/features/home/components/hero-matrix-logo';
 
 export default function Home() {
   return (

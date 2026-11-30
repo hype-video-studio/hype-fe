@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import { useId, type CSSProperties, type PointerEvent } from 'react';
-import { IDEA_KIND_META } from '@/features/ideation/components/idea-kind-meta';
-import type { Idea } from '@/features/ideation/shared/mock-ideas';
+import { IDEA_KIND_META } from './idea-kind-meta';
+import type { Idea } from '../model';
 
 // Discovery always proposes three ideas, so face-down cards can hold their
 // slots before the ideas arrive.

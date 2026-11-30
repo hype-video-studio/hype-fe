@@ -1,12 +1,9 @@
-'use client';
-
 import '@xyflow/react/dist/style.css';
 
 import {
   Background,
   BackgroundVariant,
   ReactFlow,
-  ReactFlowProvider,
   useReactFlow,
   type Dimensions,
   type FitViewOptions,
@@ -15,24 +12,14 @@ import {
 } from '@xyflow/react';
 import { CircleCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { ChatComposer } from '@/features/ideation/components/chat-composer';
-import { CutNode } from '@/features/ideation/components/cut-node';
-import { DiscoveryNode } from '@/features/ideation/components/discovery-node';
-import { IdeaChooser } from '@/features/ideation/components/idea-chooser';
-import { IdeaNode } from '@/features/ideation/components/idea-node';
-import { LyricsNode } from '@/features/ideation/components/lyrics-node';
-import { PlatformNode } from '@/features/ideation/components/platform-node';
-import {
-  buildFlow,
-  getCameraFocus,
-  getNextStep,
-  isFullyPublished,
-  type FlowNode,
-  type ProducingSession,
-  type Session
-} from '@/features/ideation/components/production-flow';
-import { VideoNode } from '@/features/ideation/components/video-node';
-import type { Idea } from '@/features/ideation/shared/mock-ideas';
+import { CutNode } from './cut-node';
+import { DiscoveryNode } from './discovery-node';
+import { IdeaNode } from './idea-node';
+import { LyricsNode } from './lyrics-node';
+import { PlatformNode } from './platform-node';
+import { buildFlow, getCameraFocus, type FlowNode } from './flow-graph';
+import { isFullyPublished, type ProducingSession } from '../flow-session';
+import { VideoNode } from './video-node';
 
 const nodeTypes = {
   discovery: DiscoveryNode,
@@ -50,7 +37,7 @@ const FIT_VIEW_OPTIONS = {
   duration: 600
 } satisfies FitViewOptions;
 
-function ProductionCanvas({
+export function ProductionCanvas({
   session,
   onConfirmLyrics
 }: {
@@ -135,80 +122,6 @@ function ProductionCanvas({
           </output>
         </div>
       )}
-    </div>
-  );
-}
-
-export function IdeationWorkspace({
-  initialPrompt
-}: {
-  initialPrompt: string;
-}) {
-  const [session, setSession] = useState<Session>({
-    phase: 'discovering',
-    prompt: initialPrompt
-  });
-
-  // Advance the mock pipeline. Any session change (a picked idea, confirmed
-  // lyrics) or navigation away clears the pending timer.
-  useEffect(() => {
-    const step = getNextStep(session);
-    if (!step) return;
-    const timer = window.setTimeout(() => setSession(step.session), step.after);
-    return () => window.clearTimeout(timer);
-  }, [session]);
-
-  function pickIdea(idea: Idea) {
-    if (session.phase !== 'choosing' || session.picked) return;
-    setSession({ ...session, picked: idea });
-  }
-
-  function confirmLyrics() {
-    if (session.phase !== 'producing') return;
-    const { production } = session;
-    if (production.stage !== 'lyrics-ready') return;
-    setSession({
-      ...session,
-      production: {
-        stage: 'rendering',
-        lyrics: production.lyrics,
-        renderedCuts: 0
-      }
-    });
-  }
-
-  const producing = session.phase === 'producing';
-
-  return (
-    <div className="dark relative flex flex-1 flex-col">
-      {producing ? (
-        <ReactFlowProvider>
-          <ProductionCanvas session={session} onConfirmLyrics={confirmLyrics} />
-        </ReactFlowProvider>
-      ) : (
-        <IdeaChooser
-          prompt={session.prompt}
-          ideas={session.phase === 'choosing' ? session.ideas : null}
-          picked={session.phase === 'choosing' ? session.picked : null}
-          onPick={pickIdea}
-        />
-      )}
-
-      {/* Kept at the same position in the tree for both stages so a draft
-          typed while choosing survives the switch to the board. The board
-          docks it over the canvas; the cards keep it in the page flow so
-          it never covers them on short screens. */}
-      <div
-        className={
-          producing
-            ? 'pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center'
-            : 'mt-auto flex justify-center pt-6'
-        }
-      >
-        <div className="pointer-events-auto w-full max-w-3xl">
-          <ChatComposer busy={session.phase === 'discovering'} />
-        </div>
-      </div>
     </div>
   );
 }
