@@ -132,7 +132,10 @@ export function buildFlow(
       id: DISCOVERY_ID,
       type: 'discovery',
       position: { x: COLUMN_X.discovery, y: 0 },
-      data: { status: session.phase === 'discovering' ? 'loading' : 'initial' }
+      data: {
+        prompt: session.prompt,
+        status: session.phase === 'discovering' ? 'loading' : 'initial'
+      }
     }
   ];
   const edges: Edge[] = [];

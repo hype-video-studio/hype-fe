@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import { useStartFlow } from '@/features/ideation/use-start-flow';
 import { ChevronLeft, ChevronRight, Play } from 'lucide-react';
 import { HypeCardLogo } from './hype-card-logo';
 
@@ -16,6 +16,7 @@ const examples = [
 ] as const;
 
 export function InspirationCarousel() {
+  const { startFlow, pending, error } = useStartFlow();
   const track = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ start: true, end: false });
   useEffect(() => {
@@ -103,20 +104,26 @@ export function InspirationCarousel() {
                 <h3 className="min-w-0 truncate text-sm font-medium text-white">
                   {title}
                 </h3>
-                <Link
-                  href={{
-                    pathname: '/flow',
-                    query: { prompt: title + ' 스타일의 홍보 영상을 만들어줘' }
-                  }}
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() =>
+                    startFlow(title + ' 스타일의 홍보 영상을 만들어줘')
+                  }
                   className="ml-auto shrink-0 rounded-full border border-white/25 bg-black/50 px-4 py-2 text-sm text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
                 >
                   따라하기
-                </Link>
+                </button>
               </div>
             </article>
           );
         })}
       </div>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-red-300">
+          {error}
+        </p>
+      )}
     </section>
   );
 }

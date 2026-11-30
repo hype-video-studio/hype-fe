@@ -1,7 +1,6 @@
 import {
   Clapperboard,
   GraduationCap,
-  HeartHandshake,
   TrendingUp,
   type LucideIcon
 } from 'lucide-react';
@@ -42,13 +41,5 @@ export const IDEA_KIND_META: Record<IdeaKind, IdeaKindMeta> = {
     chipClass: 'bg-rose-400/10 text-rose-300',
     selectedClass: 'ring-rose-400/70',
     thumbnailClass: 'from-rose-500/70 via-orange-400/30 to-[#1c1c1e]'
-  },
-  emotion: {
-    label: '감성 · 브랜딩',
-    Icon: HeartHandshake,
-    stroke: '#fbbf24',
-    chipClass: 'bg-amber-400/10 text-amber-300',
-    selectedClass: 'ring-amber-400/70',
-    thumbnailClass: 'from-amber-400/70 via-orange-300/30 to-[#1c1c1e]'
   }
 };

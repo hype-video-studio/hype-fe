@@ -66,10 +66,6 @@ function IdeationCanvas({ initialPrompt }: { initialPrompt: string }) {
     return () => window.clearTimeout(timer);
   }, [session]);
 
-  function discover(prompt: string) {
-    setSession({ phase: 'discovering', prompt });
-  }
-
   function selectIdea(idea: Idea) {
     if (session.phase !== 'ideas') return;
     if (session.selected?.idea.kind === idea.kind) return;
@@ -191,10 +187,7 @@ function IdeationCanvas({ initialPrompt }: { initialPrompt: string }) {
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center">
         <div className="pointer-events-auto w-full max-w-3xl">
-          <ChatComposer
-            busy={session.phase === 'discovering'}
-            onSubmit={discover}
-          />
+          <ChatComposer busy={session.phase === 'discovering'} />
         </div>
       </div>
     </div>

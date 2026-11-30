@@ -44,11 +44,6 @@ const LYRICS_BY_KIND: Record<IdeaKind, Lyrics> = {
     title: '리믹스 나우',
     genre: '일렉트로 팝 · 124 BPM',
     lines: ['지금 이 순간 플레이', '박자 위에 몸을 맡겨', '모두 따라 해 챌린지']
-  },
-  emotion: {
-    title: '오래 남는 마음',
-    genre: '시네마틱 피아노 · 72 BPM',
-    lines: ['조용히 스며든 빛처럼', '네 곁에 머물던 순간', '마음은 오래 남아']
   }
 };
 
