@@ -10,7 +10,7 @@ import {
   useReactFlow,
   type Dimensions,
   type FitViewOptions,
-  type NodeChange,
+  type NodeChangeset,
   type NodeTypes
 } from '@xyflow/react';
 import { CircleCheck, SquarePen } from 'lucide-react';
@@ -98,7 +98,7 @@ function IdeationCanvas() {
 
   // Nodes are derived from the session, so keep React Flow's measurements
   // here; otherwise every rebuilt node object would be measured again.
-  function handleNodesChange(changes: NodeChange<FlowNode>[]) {
+  function handleNodesChange(changes: NodeChangeset<FlowNode>) {
     const sizes: Record<string, Dimensions> = {};
     for (const change of changes) {
       if (change.type === 'dimensions' && change.dimensions) {
@@ -137,10 +137,9 @@ function IdeationCanvas() {
       : null;
 
   return (
-    <div className="absolute inset-0">
+    <div className="dark absolute inset-0">
       <ReactFlow
         aria-label="영상 제작 보드"
-        colorMode="dark"
         style={{ backgroundColor: 'transparent' }}
         nodes={nodes}
         edges={flow.edges}
