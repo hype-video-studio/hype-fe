@@ -1,22 +1,30 @@
 @import 'tailwindcss';
 
-:root {
-  color-scheme: dark;
-  --background: #0a0a0a;
-  --surface-outer: #101013;
-  --foreground: #ededed;
-}
+@theme {
+  --color-background: #0a0a0a;
+  --color-surface-outer: #101013;
+  --color-foreground: #ededed;
+  --animate-hero-matrix-tilt: hero-matrix-tilt 4s ease-in-out infinite alternate;
+  --animate-hero-matrix-sweep: hero-matrix-sweep 6s ease-in-out infinite;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-}
+  @keyframes hero-matrix-tilt {
+    from {
+      rotate: 1 1 0 -6deg;
+    }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-}
+    to {
+      rotate: 1 1 0 6deg;
+    }
+  }
 
-code {
-  font-family: inherit;
+  @keyframes hero-matrix-sweep {
+    from {
+      mask-position: 100% 0;
+    }
+
+    65%,
+    to {
+      mask-position: 0 0;
+    }
+  }
 }

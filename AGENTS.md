@@ -14,3 +14,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Below 640px, use 16px on each side and 24px at the top and bottom.
 - At 640px and above (`sm`), use 20px on each side and 40px at the top and bottom.
 - Apply this padding once in the main content container. Use the larger of the standard bottom padding and `env(safe-area-inset-bottom)`.
+
+## Environment Variables
+
+- When adding, changing, renaming, or removing an environment variable, update `.env.example`, the local environment configuration, and the GitHub Actions `production` environment secrets in the same task.
+- Use placeholders for secrets in `.env.example`. Keep actual secret values out of version control.

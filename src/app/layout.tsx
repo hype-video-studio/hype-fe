@@ -29,10 +29,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="ko" className={`${pretendard.className} h-full antialiased`}>
-      <body className="flex min-h-dvh flex-col">
+    <html
+      lang="ko"
+      className={`${pretendard.className} h-full antialiased scheme-dark`}
+    >
+      <body className="flex min-h-dvh flex-col bg-background text-foreground [&_code]:[font-family:inherit]">
         <SiteHeader />
-        <div className="flex min-w-0 flex-1 flex-col bg-(--surface-outer) p-3">
+        <div className="flex min-w-0 flex-1 flex-col bg-surface-outer p-3">
           <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[12px] bg-[#17171c] px-4 pt-6 pb-[max(24px,env(safe-area-inset-bottom))] sm:px-5 sm:pt-10 sm:pb-[max(40px,env(safe-area-inset-bottom))]">
             <div className="relative flex min-w-0 flex-1 flex-col">
               {children}

@@ -139,7 +139,7 @@ function IdeationCanvas({ initialPrompt }: { initialPrompt: string }) {
     <div className="dark absolute inset-0">
       <ReactFlow
         aria-label="영상 제작 보드"
-        style={{ backgroundColor: 'transparent' }}
+        className="[--xy-background-color:transparent] [--xy-edge-stroke-width:1.5] [&_.react-flow\_\_edge-path]:[transition:stroke_300ms,opacity_300ms]"
         nodes={nodes}
         edges={flow.edges}
         nodeTypes={nodeTypes}
