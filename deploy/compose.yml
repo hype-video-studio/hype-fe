@@ -1,0 +1,25 @@
+services:
+  hype-fe:
+    image: ${HYPE_FE_IMAGE:?HYPE_FE_IMAGE is required}
+    restart: unless-stopped
+    networks:
+      - edge
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/').then(response => process.exit(response.ok ? 0 : 1), () => process.exit(1))"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 6
+    logging:
+      options:
+        max-size: '10m'
+        max-file: '3'
+
+networks:
+  edge:
+    external: true
