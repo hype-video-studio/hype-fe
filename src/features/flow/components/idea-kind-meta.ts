@@ -4,7 +4,7 @@ import {
   TrendingUp,
   type LucideIcon
 } from 'lucide-react';
-import type { IdeaKind } from '@/features/ideation/shared/mock-ideas';
+import type { IdeaKind } from '../model';
 
 type IdeaKindMeta = {
   label: string;

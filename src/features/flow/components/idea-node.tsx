@@ -1,7 +1,7 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Check } from 'lucide-react';
-import { IDEA_KIND_META } from '@/features/ideation/components/idea-kind-meta';
-import type { Idea } from '@/features/ideation/shared/mock-ideas';
+import { IDEA_KIND_META } from './idea-kind-meta';
+import type { Idea } from '../model';
 
 export type IdeaNodeType = Node<{ idea: Idea }, 'idea'>;
 

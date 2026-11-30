@@ -1,44 +1,20 @@
 import type { Edge } from '@xyflow/react';
-import type { CutNodeType } from '@/features/ideation/components/cut-node';
-import type { DiscoveryNodeType } from '@/features/ideation/components/discovery-node';
-import { IDEA_KIND_META } from '@/features/ideation/components/idea-kind-meta';
-import type { IdeaNodeType } from '@/features/ideation/components/idea-node';
-import type { LyricsNodeType } from '@/features/ideation/components/lyrics-node';
-import type { PlatformNodeType } from '@/features/ideation/components/platform-node';
-import type { VideoNodeType } from '@/features/ideation/components/video-node';
+import type { CutNodeType } from './cut-node';
+import type { DiscoveryNodeType } from './discovery-node';
+import { IDEA_KIND_META } from './idea-kind-meta';
+import type { IdeaNodeType } from './idea-node';
+import type { LyricsNodeType } from './lyrics-node';
+import type { PlatformNodeType } from './platform-node';
+import type { VideoNodeType } from './video-node';
+import { CUT_SECONDS, PLATFORMS, type IdeaKind, type Platform } from '../model';
+import { createCuts } from '../mocks/mock-production';
 import {
-  createMockIdeas,
-  type Idea,
-  type IdeaKind
-} from '@/features/ideation/shared/mock-ideas';
-import {
-  CUT_SECONDS,
-  createCuts,
-  createMockLyrics,
-  PLATFORMS,
-  type Lyrics,
-  type Platform
-} from '@/features/ideation/shared/mock-production';
-
-export type Production =
-  | { stage: 'writing' }
-  | { stage: 'lyrics-ready'; lyrics: Lyrics }
-  | { stage: 'rendering'; lyrics: Lyrics; renderedCuts: number }
-  | { stage: 'merging'; lyrics: Lyrics }
-  | { stage: 'publishing'; lyrics: Lyrics; published: Platform[] };
-
-export type Session =
-  | { phase: 'discovering'; prompt: string }
-  | {
-      phase: 'choosing';
-      prompt: string;
-      ideas: Idea[];
-      /** The card the user clicked, held on screen until the board opens. */
-      picked: Idea | null;
-    }
-  | { phase: 'producing'; prompt: string; idea: Idea; production: Production };
-
-export type ProducingSession = Extract<Session, { phase: 'producing' }>;
+  CUT_RENDER_MS,
+  PLATFORM_UPLOAD_MS,
+  isFullyPublished,
+  type Production,
+  type ProducingSession
+} from '../flow-session';
 
 export type FlowNode =
   | DiscoveryNodeType
@@ -51,23 +27,6 @@ export type FlowNode =
 type FlowActions = {
   confirmLyrics: () => void;
 };
-
-export const DISCOVERY_MS = 2000;
-/** Long enough for the picked card to rise and the others to fall away. */
-export const PICK_MS = 650;
-export const LYRICS_MS = 2000;
-export const CUT_RENDER_MS = 1500;
-export const MERGE_MS = 1200;
-export const PLATFORM_UPLOAD_MS: Record<Platform, number> = {
-  tiktok: 1400,
-  youtube: 2600,
-  instagram: 2000
-};
-
-// Platforms finish in order of their mock upload time.
-const UPLOAD_ORDER = [...PLATFORMS].sort(
-  (a, b) => PLATFORM_UPLOAD_MS[a] - PLATFORM_UPLOAD_MS[b]
-);
 
 const COLUMN_X = {
   discovery: 0,
@@ -267,14 +226,6 @@ export function buildFlow(
   return { nodes, edges };
 }
 
-export function isFullyPublished(session: Session): boolean {
-  return (
-    session.phase === 'producing' &&
-    session.production.stage === 'publishing' &&
-    session.production.published.length === PLATFORMS.length
-  );
-}
-
 /**
  * Node ids the camera should frame. The camera follows the running step and
  * pulls back to the whole journey once every platform is published.
@@ -300,96 +251,5 @@ export function getCameraFocus(session: ProducingSession): string[] | 'all' {
       return isFullyPublished(session)
         ? 'all'
         : [VIDEO_ID, ...PLATFORMS.map(platformId)];
-  }
-}
-
-function nextProduction(
-  idea: Idea,
-  production: Production
-): { after: number; production: Production } | null {
-  switch (production.stage) {
-    case 'writing':
-      return {
-        after: LYRICS_MS,
-        production: { stage: 'lyrics-ready', lyrics: createMockLyrics(idea) }
-      };
-    case 'lyrics-ready':
-      // Waits for the user to confirm the lyrics.
-      return null;
-    case 'rendering': {
-      const { lyrics, renderedCuts } = production;
-      const isLastCut = renderedCuts + 1 >= lyrics.lines.length;
-      return {
-        after: CUT_RENDER_MS,
-        production: isLastCut
-          ? { stage: 'merging', lyrics }
-          : { stage: 'rendering', lyrics, renderedCuts: renderedCuts + 1 }
-      };
-    }
-    case 'merging':
-      return {
-        after: MERGE_MS,
-        production: {
-          stage: 'publishing',
-          lyrics: production.lyrics,
-          published: []
-        }
-      };
-    case 'publishing': {
-      const { lyrics, published } = production;
-      const platform = UPLOAD_ORDER[published.length];
-      if (!platform) return null;
-      const previous = UPLOAD_ORDER[published.length - 1];
-      return {
-        after:
-          PLATFORM_UPLOAD_MS[platform] -
-          (previous ? PLATFORM_UPLOAD_MS[previous] : 0),
-        production: {
-          stage: 'publishing',
-          lyrics,
-          published: [...published, platform]
-        }
-      };
-    }
-  }
-}
-
-/** The mock pipeline's next automatic transition, or null when it must wait. */
-export function getNextStep(
-  session: Session
-): { after: number; session: Session } | null {
-  switch (session.phase) {
-    case 'discovering':
-      return {
-        after: DISCOVERY_MS,
-        session: {
-          phase: 'choosing',
-          prompt: session.prompt,
-          ideas: createMockIdeas(session.prompt),
-          picked: null
-        }
-      };
-    case 'choosing':
-      // Unpicked ideas are dropped here; only the chosen one reaches the board.
-      return session.picked
-        ? {
-            after: PICK_MS,
-            session: {
-              phase: 'producing',
-              prompt: session.prompt,
-              idea: session.picked,
-              production: { stage: 'writing' }
-            }
-          }
-        : null;
-    case 'producing': {
-      const step = nextProduction(session.idea, session.production);
-      return step
-        ? {
-            after: step.after,
-            session: { ...session, production: step.production }
-          }
-        : null;
-    }
   }
 }

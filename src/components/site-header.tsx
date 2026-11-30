@@ -1,17 +1,17 @@
 import { LogOut, User } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { cookies } from 'next/headers';
+import { getSessionCookieHeader } from '@/lib/session-cookie';
 
-const apiUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? 'http://localhost:8080';
+import { apiUrl } from '@/lib/api-url';
 
 async function getSignedInEmail(): Promise<string | null> {
-  const session = (await cookies()).get('HYPE_SESSION');
-  if (!session?.value) return null;
+  const cookie = await getSessionCookieHeader();
+  if (!cookie) return null;
 
   try {
     const response = await fetch(`${apiUrl}/api/auth/me`, {
-      headers: { Cookie: `HYPE_SESSION=${encodeURIComponent(session.value)}` },
+      headers: { Cookie: cookie },
       cache: 'no-store',
       redirect: 'error',
       signal: AbortSignal.timeout(3000)

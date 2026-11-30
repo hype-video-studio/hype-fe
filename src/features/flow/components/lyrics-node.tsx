@@ -1,10 +1,7 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { AudioLines, Check } from 'lucide-react';
-import { NodeStatusIndicator } from '@/features/ideation/components/node-status-indicator';
-import {
-  CUT_SECONDS,
-  type Lyrics
-} from '@/features/ideation/shared/mock-production';
+import { NodeStatusIndicator } from './node-status-indicator';
+import { CUT_SECONDS, type Lyrics } from '../model';
 
 export type LyricsNodeType = Node<
   | { status: 'writing' }

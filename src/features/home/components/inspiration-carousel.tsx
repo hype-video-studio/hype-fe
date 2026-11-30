@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useStartFlow } from '@/features/ideation/use-start-flow';
+import { useActionState, useEffect, useRef, useState } from 'react';
+import { startFlow } from '@/features/flow/start-flow';
 import { ChevronLeft, ChevronRight, Play } from 'lucide-react';
 import { HypeCardLogo } from './hype-card-logo';
 
@@ -16,8 +16,8 @@ const examples = [
 ] as const;
 
 export function InspirationCarousel() {
-  const { startFlow, pending, error } = useStartFlow();
-  const track = useRef<HTMLDivElement>(null);
+  const [error, action, pending] = useActionState(startFlow, '');
+  const track = useRef<HTMLFormElement>(null);
   const [edges, setEdges] = useState({ start: true, end: false });
   useEffect(() => {
     const el = track.current!;
@@ -77,7 +77,8 @@ export function InspirationCarousel() {
           ))}
         </div>
       </div>
-      <div
+      <form
+        action={action}
         ref={track}
         className="flex snap-x snap-mandatory gap-4 overflow-x-auto motion-safe:scroll-smooth [scrollbar-width:none]"
       >
@@ -105,13 +106,10 @@ export function InspirationCarousel() {
                   {title}
                 </h3>
                 <button
-                  type="button"
+                  type="submit"
+                  name="prompt"
+                  value={`「${title}」라는 제목으로 여행 홍보 영상을 만들어줘`}
                   disabled={pending}
-                  onClick={() =>
-                    startFlow(
-                      `「${title}」라는 제목으로 여행 홍보 영상을 만들어줘`
-                    )
-                  }
                   className="ml-auto shrink-0 rounded-full border border-white/25 bg-black/50 px-4 py-2 text-sm text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
                 >
                   따라하기
@@ -120,8 +118,8 @@ export function InspirationCarousel() {
             </article>
           );
         })}
-      </div>
-      {error && (
+      </form>
+      {!pending && error && (
         <p role="alert" className="mt-2 text-sm text-red-300">
           {error}
         </p>
