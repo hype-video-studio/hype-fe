@@ -30,11 +30,15 @@ export type Production =
 export type Session =
   | { phase: 'discovering'; prompt: string }
   | {
-      phase: 'ideas';
+      phase: 'choosing';
       prompt: string;
       ideas: Idea[];
-      selected: { idea: Idea; production: Production } | null;
-    };
+      /** The card the user clicked, held on screen until the board opens. */
+      picked: Idea | null;
+    }
+  | { phase: 'producing'; prompt: string; idea: Idea; production: Production };
+
+export type ProducingSession = Extract<Session, { phase: 'producing' }>;
 
 export type FlowNode =
   | DiscoveryNodeType
@@ -45,11 +49,12 @@ export type FlowNode =
   | PlatformNodeType;
 
 type FlowActions = {
-  selectIdea: (idea: Idea) => void;
   confirmLyrics: () => void;
 };
 
 export const DISCOVERY_MS = 2000;
+/** Long enough for the picked card to rise and the others to fall away. */
+export const PICK_MS = 650;
 export const LYRICS_MS = 2000;
 export const CUT_RENDER_MS = 1500;
 export const MERGE_MS = 1200;
@@ -72,7 +77,6 @@ const COLUMN_X = {
   video: 1392,
   platform: 1792
 };
-const IDEA_ROW_GAP = 216;
 const CUT_ROW_GAP = 212;
 const PLATFORM_ROW_GAP = 112;
 
@@ -96,7 +100,7 @@ function rowY(order: number, count: number, gap: number, anchor = 0) {
 function createEdge(
   source: string,
   target: string,
-  state: 'active' | 'done' | 'pending' | 'muted',
+  state: 'active' | 'done' | 'pending',
   color: string
 ): Edge {
   return {
@@ -107,9 +111,8 @@ function createEdge(
     // React Flow's built-in dash animation marks the step currently running.
     animated: state === 'active',
     style: {
-      stroke: state === 'pending' || state === 'muted' ? PENDING_STROKE : color,
-      strokeDasharray: state === 'pending' ? '4 6' : undefined,
-      opacity: state === 'muted' ? 0.5 : 1
+      stroke: state === 'pending' ? PENDING_STROKE : color,
+      strokeDasharray: state === 'pending' ? '4 6' : undefined
     }
   };
 }
@@ -124,62 +127,33 @@ function cutStatus(
 }
 
 export function buildFlow(
-  session: Session,
+  session: ProducingSession,
   actions: FlowActions
 ): { nodes: FlowNode[]; edges: Edge[] } {
+  const { idea, production } = session;
+  const color = IDEA_KIND_META[idea.kind].stroke;
+  // Only the chosen idea reaches the board, so every column centres on the
+  // prompt's row.
+  const anchorY = 0;
+
   const nodes: FlowNode[] = [
     {
       id: DISCOVERY_ID,
       type: 'discovery',
-      position: { x: COLUMN_X.discovery, y: 0 },
-      data: {
-        prompt: session.prompt,
-        status: session.phase === 'discovering' ? 'loading' : 'initial'
-      }
-    }
-  ];
-  const edges: Edge[] = [];
-
-  if (session.phase === 'discovering') return { nodes, edges };
-
-  const { ideas, selected } = session;
-
-  ideas.forEach((idea, order) => {
-    const isSelected = selected?.idea.kind === idea.kind;
-    nodes.push({
+      position: { x: COLUMN_X.discovery, y: anchorY },
+      data: { prompt: session.prompt }
+    },
+    {
       id: ideaId(idea.kind),
       type: 'idea',
-      className: INTERACTIVE_NODE_CLASS,
-      position: {
-        x: COLUMN_X.idea,
-        y: rowY(order, ideas.length, IDEA_ROW_GAP)
-      },
-      data: {
-        idea,
-        order,
-        selection: !selected ? 'none' : isSelected ? 'selected' : 'dimmed',
-        onSelect: () => actions.selectIdea(idea)
-      }
-    });
-    edges.push(
-      createEdge(
-        DISCOVERY_ID,
-        ideaId(idea.kind),
-        !selected ? 'active' : isSelected ? 'done' : 'muted',
-        IDEA_KIND_META[idea.kind].stroke
-      )
-    );
-  });
+      position: { x: COLUMN_X.idea, y: anchorY },
+      data: { idea }
+    }
+  ];
+  const edges: Edge[] = [
+    createEdge(DISCOVERY_ID, ideaId(idea.kind), 'done', color)
+  ];
 
-  if (!selected) return { nodes, edges };
-
-  const { idea, production } = selected;
-  const color = IDEA_KIND_META[idea.kind].stroke;
-  const anchorY = rowY(
-    ideas.findIndex((candidate) => candidate.kind === idea.kind),
-    ideas.length,
-    IDEA_ROW_GAP
-  );
   const hasConfirmedLyrics =
     production.stage !== 'writing' && production.stage !== 'lyrics-ready';
 
@@ -295,9 +269,9 @@ export function buildFlow(
 
 export function isFullyPublished(session: Session): boolean {
   return (
-    session.phase === 'ideas' &&
-    session.selected?.production.stage === 'publishing' &&
-    session.selected.production.published.length === PLATFORMS.length
+    session.phase === 'producing' &&
+    session.production.stage === 'publishing' &&
+    session.production.published.length === PLATFORMS.length
   );
 }
 
@@ -305,19 +279,13 @@ export function isFullyPublished(session: Session): boolean {
  * Node ids the camera should frame. The camera follows the running step and
  * pulls back to the whole journey once every platform is published.
  */
-export function getCameraFocus(session: Session): string[] | 'all' | null {
-  if (session.phase === 'discovering') return [DISCOVERY_ID];
-
-  const { ideas, selected } = session;
-  if (!selected) {
-    return [DISCOVERY_ID, ...ideas.map((idea) => ideaId(idea.kind))];
-  }
-
-  const { production } = selected;
+export function getCameraFocus(session: ProducingSession): string[] | 'all' {
+  const { idea, production } = session;
   switch (production.stage) {
     case 'writing':
     case 'lyrics-ready':
-      return [ideaId(selected.idea.kind), LYRICS_ID];
+      // Opening frame: prompt → chosen idea → lyrics, read left to right.
+      return [DISCOVERY_ID, ideaId(idea.kind), LYRICS_ID];
     case 'rendering':
       return [
         LYRICS_ID,
@@ -390,25 +358,38 @@ function nextProduction(
 export function getNextStep(
   session: Session
 ): { after: number; session: Session } | null {
-  if (session.phase === 'discovering') {
-    return {
-      after: DISCOVERY_MS,
-      session: {
-        phase: 'ideas',
-        prompt: session.prompt,
-        ideas: createMockIdeas(session.prompt),
-        selected: null
-      }
-    };
+  switch (session.phase) {
+    case 'discovering':
+      return {
+        after: DISCOVERY_MS,
+        session: {
+          phase: 'choosing',
+          prompt: session.prompt,
+          ideas: createMockIdeas(session.prompt),
+          picked: null
+        }
+      };
+    case 'choosing':
+      // Unpicked ideas are dropped here; only the chosen one reaches the board.
+      return session.picked
+        ? {
+            after: PICK_MS,
+            session: {
+              phase: 'producing',
+              prompt: session.prompt,
+              idea: session.picked,
+              production: { stage: 'writing' }
+            }
+          }
+        : null;
+    case 'producing': {
+      const step = nextProduction(session.idea, session.production);
+      return step
+        ? {
+            after: step.after,
+            session: { ...session, production: step.production }
+          }
+        : null;
+    }
   }
-  if (!session.selected) return null;
-
-  const { idea } = session.selected;
-  const step = nextProduction(idea, session.selected.production);
-  if (!step) return null;
-
-  return {
-    after: step.after,
-    session: { ...session, selected: { idea, production: step.production } }
-  };
 }

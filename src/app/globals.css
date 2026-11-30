@@ -6,6 +6,18 @@
   --color-foreground: #ededed;
   --animate-hero-matrix-tilt: hero-matrix-tilt 4s ease-in-out infinite alternate;
   --animate-hero-matrix-sweep: hero-matrix-sweep 6s ease-in-out infinite;
+  --animate-card-shimmer: card-shimmer 2.4s ease-in-out infinite;
+
+  @keyframes card-shimmer {
+    from {
+      translate: -100% 0;
+    }
+
+    60%,
+    to {
+      translate: 100% 0;
+    }
+  }
 
   @keyframes hero-matrix-tilt {
     from {
