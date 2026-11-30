@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
+import { SiteHeader } from '@/components/site-header';
 import './globals.css';
 
 const pretendard = localFont({
@@ -30,7 +31,14 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="ko" className={`${pretendard.className} h-full antialiased`}>
       <body className="flex min-h-dvh flex-col">
-        <main className="relative min-w-0 flex-1 bg-[#05080d]">{children}</main>
+        <SiteHeader />
+        <div className="flex min-w-0 flex-1 flex-col bg-(--surface-outer) p-3">
+          <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-[12px] bg-[#17171c] px-4 pt-6 pb-[max(24px,env(safe-area-inset-bottom))] sm:px-5 sm:pt-10 sm:pb-[max(40px,env(safe-area-inset-bottom))]">
+            <div className="relative flex min-w-0 flex-1 flex-col">
+              {children}
+            </div>
+          </main>
+        </div>
       </body>
     </html>
   );

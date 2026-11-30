@@ -14,6 +14,7 @@ import {
   type NodeTypes
 } from '@xyflow/react';
 import { CircleCheck, SquarePen } from 'lucide-react';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ChatComposer } from '@/features/ideation/components/chat-composer';
 import { CutNode } from '@/features/ideation/components/cut-node';
@@ -48,13 +49,16 @@ const FIT_VIEW_OPTIONS = {
   duration: 600
 } satisfies FitViewOptions;
 
-function IdeationCanvas() {
+function IdeationCanvas({ initialPrompt }: { initialPrompt: string }) {
   const { fitView } = useReactFlow<FlowNode>();
-  const [session, setSession] = useState<Session>({ phase: 'idle' });
+  const [session, setSession] = useState<Session>({
+    phase: 'discovering',
+    prompt: initialPrompt
+  });
   const [measured, setMeasured] = useState<Record<string, Dimensions>>({});
 
   // Advance the mock pipeline. Any session change (a new prompt, another
-  // idea, a reset) clears the pending timer, so stale steps never land.
+  // idea) or navigation away clears the pending timer.
   useEffect(() => {
     const step = getNextStep(session);
     if (!step) return;
@@ -92,10 +96,6 @@ function IdeationCanvas() {
     });
   }
 
-  function reset() {
-    setSession({ phase: 'idle' });
-  }
-
   // Nodes are derived from the session, so keep React Flow's measurements
   // here; otherwise every rebuilt node object would be measured again.
   function handleNodesChange(changes: NodeChangeset<FlowNode>) {
@@ -130,7 +130,6 @@ function IdeationCanvas() {
     });
   }, [focusKey, fitView]);
 
-  const isIdle = session.phase === 'idle';
   const hint =
     session.phase === 'ideas' && !session.selected
       ? '마음에 드는 아이디어를 선택하세요'
@@ -155,72 +154,61 @@ function IdeationCanvas() {
         minZoom={0.3}
         maxZoom={1.5}
       >
-        {!isIdle && (
-          <Background
-            variant={BackgroundVariant.Dots}
-            bgColor="transparent"
-            gap={24}
-            size={1}
-            color="rgba(148, 163, 184, 0.14)"
-          />
-        )}
+        <Background
+          variant={BackgroundVariant.Dots}
+          bgColor="transparent"
+          gap={24}
+          size={1}
+          color="rgba(148, 163, 184, 0.14)"
+        />
       </ReactFlow>
 
-      {isIdle ? (
-        <section className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center px-4 pb-[12vh]">
-          <h1 className="mb-8 text-[28px] font-medium tracking-tight break-keep text-slate-100">
-            어떤 영상을 만들고 싶나요?
-          </h1>
-          <div className="pointer-events-auto w-full max-w-3xl">
-            <ChatComposer busy={false} onSubmit={discover} />
-          </div>
-        </section>
-      ) : (
-        <>
-          {(hint || isFullyPublished(session)) && (
-            <div className="pointer-events-none absolute inset-x-0 top-4 z-10 flex justify-center px-16">
-              <output
-                key={hint ?? 'published'}
-                className="flex items-center gap-2 rounded-full bg-[#2c2c2e]/80 px-4 py-2 text-[13px] font-medium text-white/85 shadow-[0_8px_32px_rgba(0,0,0,0.4)] ring-1 ring-white/[0.08] backdrop-blur-xl transition-[opacity,translate] duration-500 ease-out starting:-translate-y-2 starting:opacity-0"
-              >
-                {hint ?? (
-                  <>
-                    <CircleCheck className="size-4 text-[#30d158]" />
-                    TikTok · YouTube · Instagram에 게시했어요
-                  </>
-                )}
-              </output>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={reset}
-            aria-label="새로 시작"
-            title="새로 시작"
-            className="absolute top-3 right-3 z-10 flex size-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+      {(hint || isFullyPublished(session)) && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-center px-16">
+          <output
+            key={hint ?? 'published'}
+            className="flex items-center gap-2 rounded-full bg-[#2c2c2e]/80 px-4 py-2 text-[13px] font-medium text-white/85 shadow-[0_8px_32px_rgba(0,0,0,0.4)] ring-1 ring-white/[0.08] backdrop-blur-xl transition-[opacity,translate] duration-500 ease-out starting:-translate-y-2 starting:opacity-0"
           >
-            <SquarePen className="size-4.5" />
-          </button>
-
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-6">
-            <div className="pointer-events-auto w-full max-w-3xl">
-              <ChatComposer
-                busy={session.phase === 'discovering'}
-                onSubmit={discover}
-              />
-            </div>
-          </div>
-        </>
+            {hint ?? (
+              <>
+                <CircleCheck className="size-4 text-[#30d158]" />
+                TikTok · YouTube · Instagram에 게시했어요
+              </>
+            )}
+          </output>
+        </div>
       )}
+
+      <Link
+        href="/"
+        replace
+        aria-label="새로 시작"
+        title="새로 시작"
+        className="absolute top-0 right-0 z-10 flex size-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-slate-100 focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:outline-none"
+      >
+        <SquarePen className="size-4.5" />
+      </Link>
+
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center">
+        <div className="pointer-events-auto w-full max-w-3xl">
+          <ChatComposer
+            busy={session.phase === 'discovering'}
+            onSubmit={discover}
+          />
+        </div>
+      </div>
     </div>
   );
 }
 
-export function IdeationWorkspace() {
+export function IdeationWorkspace({
+  initialPrompt
+}: {
+  initialPrompt: string;
+}) {
   return (
     <ReactFlowProvider>
-      <IdeationCanvas />
+      <IdeationCanvas initialPrompt={initialPrompt} />
     </ReactFlowProvider>
   );
 }

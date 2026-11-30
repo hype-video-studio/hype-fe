@@ -29,7 +29,6 @@ export type Production =
   | { stage: 'publishing'; lyrics: Lyrics; published: Platform[] };
 
 export type Session =
-  | { phase: 'idle' }
   | { phase: 'discovering'; prompt: string }
   | {
       phase: 'ideas';
@@ -131,8 +130,6 @@ export function buildFlow(
   session: Session,
   actions: FlowActions
 ): { nodes: FlowNode[]; edges: Edge[] } {
-  if (session.phase === 'idle') return { nodes: [], edges: [] };
-
   const nodes: FlowNode[] = [
     {
       id: DISCOVERY_ID,
@@ -309,7 +306,6 @@ export function isFullyPublished(session: Session): boolean {
  * pulls back to the whole journey once every platform is published.
  */
 export function getCameraFocus(session: Session): string[] | 'all' | null {
-  if (session.phase === 'idle') return null;
   if (session.phase === 'discovering') return [DISCOVERY_ID];
 
   const { ideas, selected } = session;
@@ -394,7 +390,6 @@ function nextProduction(
 export function getNextStep(
   session: Session
 ): { after: number; session: Session } | null {
-  if (session.phase === 'idle') return null;
   if (session.phase === 'discovering') {
     return {
       after: DISCOVERY_MS,

@@ -20,16 +20,16 @@ Choose the smallest set of checks that verifies the changed behavior and its con
 - For overlapping rows, combine applicable checks once. After they pass, stop unless later edits or new evidence invalidate the result. Do not repeat the same browser assertions interactively after a covering E2E test passes.
 - A full production build is not a routine final check.
 
-| Scope             | Example command                                                                                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Changed documents | `npx prettier --write AGENTS.md .agents/rules/test.md`                                                                                |
-| Changed code      | `npx prettier --write app/page.tsx` then `npx oxlint app/page.tsx --max-warnings 0 --report-unused-disable-directives-severity error` |
-| Application types | `npm run typecheck`                                                                                                                   |
-| One unit test     | `npm test -- test/video/timeline.test.ts`                                                                                             |
-| One domain        | `npm test -- test/video`                                                                                                              |
-| Full unit suite   | `npm test`                                                                                                                            |
-| One E2E file      | `npm run test:e2e -- test/e2e/home.spec.ts`                                                                                           |
-| E2E on other port | `PLAYWRIGHT_BASE_URL=http://localhost:3004 npm run test:e2e`                                                                          |
+| Scope             | Example command                                                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Changed documents | `npx prettier --write AGENTS.md .agents/rules/test.md`                                                                                                  |
+| Changed code      | `npx prettier --write src/app/flow/page.tsx` then `npx oxlint src/app/flow/page.tsx --max-warnings 0 --report-unused-disable-directives-severity error` |
+| Application types | `npm run typecheck`                                                                                                                                     |
+| One unit test     | `npm test -- test/video/timeline.test.ts`                                                                                                               |
+| One domain        | `npm test -- test/video`                                                                                                                                |
+| Full unit suite   | `npm test`                                                                                                                                              |
+| One E2E file      | `npm run test:e2e -- test/e2e/home.spec.ts`                                                                                                             |
+| E2E on other port | `PLAYWRIGHT_BASE_URL=http://localhost:3004 npm run test:e2e`                                                                                            |
 
 Use actual changed paths and affected domains in these examples. `npm test` runs Vitest once and does not need a browser or development server; arguments after `--` select files or domains. Successful formatting with `--write` needs no separate formatting check on unchanged files.
 
