@@ -8,3 +8,9 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Main Content Spacing
+
+- Below 640px, use 16px on each side and 24px at the top and bottom.
+- At 640px and above (`sm`), use 20px on each side and 40px at the top and bottom.
+- Apply this padding once in the main content container. Use the larger of the standard bottom padding and `env(safe-area-inset-bottom)`.
