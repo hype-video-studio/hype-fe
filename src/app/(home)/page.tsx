@@ -1,16 +1,7 @@
-'use client';
-
-import { useRouter } from 'next/navigation';
-import { ChatComposer } from '@/features/ideation/components/chat-composer';
+import { HomeComposer } from './home-composer';
 import { HeroMatrixLogo } from './hero-matrix-logo';
 
 export default function Home() {
-  const router = useRouter();
-
-  function startFlow(prompt: string) {
-    router.push(`/flow?${new URLSearchParams({ prompt })}`);
-  }
-
   return (
     <section className="flex flex-1 flex-col items-center">
       <HeroMatrixLogo />
@@ -18,7 +9,7 @@ export default function Home() {
         어떤 영상을 만들고 싶나요?
       </h1>
       <div className="w-full max-w-3xl">
-        <ChatComposer busy={false} onSubmit={startFlow} />
+        <HomeComposer />
       </div>
     </section>
   );
