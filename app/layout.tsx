@@ -7,9 +7,23 @@ const pretendard = localFont({
   weight: '45 920'
 });
 
+const description = 'Hype에서 아이디어를 영상으로 만들어 보세요.';
+
 export const metadata: Metadata = {
-  title: 'Your AI Video Maker',
-  description: 'Your AI Video Maker'
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3003'
+  ),
+  title: 'Hype',
+  description,
+  applicationName: 'Hype',
+  openGraph: {
+    title: 'Hype',
+    description,
+    siteName: 'Hype',
+    type: 'website',
+    locale: 'ko_KR'
+  },
+  twitter: { card: 'summary_large_image' }
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
