@@ -110,7 +110,7 @@ export function InspirationCarousel() {
                   }}
                   className="ml-auto shrink-0 rounded-full border border-white/25 bg-black/50 px-4 py-2 text-sm text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
                 >
-                  Try prompt
+                  따라하기
                 </Link>
               </div>
             </article>
