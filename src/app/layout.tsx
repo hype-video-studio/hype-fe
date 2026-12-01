@@ -1,12 +1,6 @@
 import type { Metadata } from 'next';
-import localFont from 'next/font/local';
 import { SiteHeader } from '@/components/site-header';
 import './globals.css';
-
-const pretendard = localFont({
-  src: './fonts/PretendardVariable.woff2',
-  weight: '45 920'
-});
 
 const description = 'Hype에서 아이디어를 영상으로 만들어 보세요.';
 
@@ -29,10 +23,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html
-      lang="ko"
-      className={`${pretendard.className} h-full antialiased scheme-dark`}
-    >
+    <html lang="ko" className="h-full font-sans antialiased scheme-dark">
       <body className="flex h-dvh flex-col overflow-hidden bg-background text-foreground [&_code]:[font-family:inherit]">
         <SiteHeader />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface-outer p-3">
