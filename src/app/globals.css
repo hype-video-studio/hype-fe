@@ -1,6 +1,11 @@
 @import 'tailwindcss';
+@import './fonts/pretendard.css';
 
 @theme {
+  --font-sans:
+    'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont,
+    system-ui, Roboto, 'Helvetica Neue', 'Segoe UI', 'Apple SD Gothic Neo',
+    'Noto Sans KR', 'Malgun Gothic', sans-serif;
   --color-background: #0a0a0a;
   --color-surface-outer: #101013;
   --color-foreground: #ededed;
