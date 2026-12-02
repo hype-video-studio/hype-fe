@@ -7,7 +7,7 @@ import {
 } from '../model';
 
 const LYRICS_BY_KIND: Record<IdeaKind, Lyrics> = {
-  story: {
+  kind1: {
     title: '처음의 온도',
     genre: '어쿠스틱 팝 · 84 BPM',
     lines: [
@@ -16,7 +16,7 @@ const LYRICS_BY_KIND: Record<IdeaKind, Lyrics> = {
       '우린 다시 시작을 노래해'
     ]
   },
-  education: {
+  kind2: {
     title: '한 걸음씩',
     genre: 'Lo-fi 힙합 · 90 BPM',
     lines: [
@@ -25,7 +25,7 @@ const LYRICS_BY_KIND: Record<IdeaKind, Lyrics> = {
       '이제 너도 알 수 있어'
     ]
   },
-  trend: {
+  kind3: {
     title: '리믹스 나우',
     genre: '일렉트로 팝 · 124 BPM',
     lines: ['지금 이 순간 플레이', '박자 위에 몸을 맡겨', '모두 따라 해 챌린지']
@@ -38,8 +38,8 @@ const CUT_SCENES = [
   '엔딩 · 여운과 마무리'
 ];
 
-export function createMockLyrics(idea: Idea): Lyrics {
-  return LYRICS_BY_KIND[idea.kind];
+export function getIdeaLyrics(idea: Idea): Lyrics {
+  return idea.lyrics ?? LYRICS_BY_KIND[idea.kind];
 }
 
 export function createCuts(lyrics: Lyrics): Cut[] {

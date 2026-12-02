@@ -1,11 +1,13 @@
-export const IDEA_KINDS = ['story', 'education', 'trend'] as const;
+export const IDEA_KINDS = ['kind1', 'kind2', 'kind3'] as const;
 
 export type IdeaKind = (typeof IDEA_KINDS)[number];
 
 export type Idea = {
   kind: IdeaKind;
+  topic?: string | null; // Older saved cards only have a title.
   title: string;
   hook: string;
+  lyrics?: Lyrics | null; // Older saved cards predate generated lyrics.
 };
 
 export const CUT_SECONDS = 10;

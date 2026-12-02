@@ -1,5 +1,6 @@
 'use client';
 
+import { apiUrl } from '@/lib/api-url';
 import { ReactFlowProvider } from '@xyflow/react';
 import { useEffect, useState } from 'react';
 import { ChatComposer } from './chat-composer';
@@ -8,11 +9,70 @@ import { ProductionCanvas } from './production-canvas';
 import { getNextStep, type Session } from '../flow-session';
 import type { Idea } from '../model';
 
-export function FlowWorkspace({ initialPrompt }: { initialPrompt: string }) {
-  const [session, setSession] = useState<Session>({
-    phase: 'discovering',
-    prompt: initialPrompt
-  });
+export function FlowWorkspace({
+  id,
+  initialPrompt,
+  initialIdeas
+}: {
+  id: string;
+  initialPrompt: string;
+  initialIdeas: Idea[] | null;
+}) {
+  const [session, setSession] = useState<Session>(() =>
+    initialIdeas
+      ? {
+          phase: 'choosing',
+          prompt: initialPrompt,
+          ideas: initialIdeas,
+          picked: null
+        }
+      : { phase: 'discovering', prompt: initialPrompt }
+  );
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (initialIdeas) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function load() {
+      try {
+        const response = await fetch(
+          `${apiUrl}/api/flows/${encodeURIComponent(id)}/ideas`,
+          {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
+            signal: controller.signal
+          }
+        );
+        if (controller.signal.aborted) return;
+        if (response.status === 202) {
+          timer = setTimeout(load, 2000);
+          return;
+        }
+        if (!response.ok) throw new Error();
+        const { ideas } = await response.json();
+        if (!controller.signal.aborted) {
+          setSession({
+            phase: 'choosing',
+            prompt: initialPrompt,
+            ideas,
+            picked: null
+          });
+        }
+      } catch {
+        if (!controller.signal.aborted)
+          setError('아이디어를 불러오지 못했습니다.');
+      }
+    }
+    void load();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [id, initialPrompt, initialIdeas, attempt]);
 
   // Advance the mock pipeline. Any session change (a picked idea, confirmed
   // lyrics) or navigation away clears the pending timer.
@@ -50,6 +110,20 @@ export function FlowWorkspace({ initialPrompt }: { initialPrompt: string }) {
         <ReactFlowProvider>
           <ProductionCanvas session={session} onConfirmLyrics={confirmLyrics} />
         </ReactFlowProvider>
+      ) : error ? (
+        <div role="alert" className="py-10 text-center">
+          <p>{error}</p>
+          <button
+            type="button"
+            className="mt-3 rounded-lg bg-white/10 px-4 py-2"
+            onClick={() => {
+              setError('');
+              setAttempt((value) => value + 1);
+            }}
+          >
+            다시 시도
+          </button>
+        </div>
       ) : (
         <IdeaChooser
           prompt={session.prompt}
@@ -71,7 +145,7 @@ export function FlowWorkspace({ initialPrompt }: { initialPrompt: string }) {
         }
       >
         <div className="pointer-events-auto w-full max-w-3xl">
-          <ChatComposer busy={session.phase === 'discovering'} />
+          <ChatComposer busy={session.phase === 'discovering' && !error} />
         </div>
       </div>
     </div>

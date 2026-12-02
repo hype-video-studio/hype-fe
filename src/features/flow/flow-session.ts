@@ -1,6 +1,5 @@
 import { PLATFORMS, type Idea, type Lyrics, type Platform } from './model';
-import { createMockIdeas } from './mocks/mock-ideas';
-import { createMockLyrics } from './mocks/mock-production';
+import { getIdeaLyrics } from './mocks/mock-production';
 
 export type Production =
   | { stage: 'writing' }
@@ -22,7 +21,6 @@ export type Session =
 
 export type ProducingSession = Extract<Session, { phase: 'producing' }>;
 
-export const DISCOVERY_MS = 2000;
 /** Long enough for the picked card to rise and the others to fall away. */
 export const PICK_MS = 650;
 export const LYRICS_MS = 2000;
@@ -55,7 +53,7 @@ function nextProduction(
     case 'writing':
       return {
         after: LYRICS_MS,
-        production: { stage: 'lyrics-ready', lyrics: createMockLyrics(idea) }
+        production: { stage: 'lyrics-ready', lyrics: getIdeaLyrics(idea) }
       };
     case 'lyrics-ready':
       // Waits for the user to confirm the lyrics.
@@ -104,15 +102,7 @@ export function getNextStep(
 ): { after: number; session: Session } | null {
   switch (session.phase) {
     case 'discovering':
-      return {
-        after: DISCOVERY_MS,
-        session: {
-          phase: 'choosing',
-          prompt: session.prompt,
-          ideas: createMockIdeas(session.prompt),
-          picked: null
-        }
-      };
+      return null;
     case 'choosing':
       // Unpicked ideas are dropped here; only the chosen one reaches the board.
       return session.picked

@@ -15,17 +15,17 @@ export function createMockIdeas(prompt: string): Idea[] {
 
   return [
     {
-      kind: 'story',
+      kind: 'kind1',
       title: `${topic}, 그 시작의 순간`,
       hook: '평범한 하루에서 출발해 전환점을 맞는 3막 구성으로 끝까지 몰입하게 만듭니다.'
     },
     {
-      kind: 'education',
+      kind: 'kind2',
       title: `1분 만에 이해하는 ${topic}`,
       hook: '핵심을 세 단계로 나누고 모션 그래픽으로 시각화해 저장과 공유를 이끌어냅니다.'
     },
     {
-      kind: 'trend',
+      kind: 'kind3',
       title: `${topic} 챌린지 리믹스`,
       hook: '첫 2초 훅, 빠른 컷 전환, 트렌딩 사운드로 추천 피드 노출을 노립니다.'
     }

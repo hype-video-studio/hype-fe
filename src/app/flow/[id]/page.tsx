@@ -18,6 +18,13 @@ export default async function FlowPage({ params }: PageProps<'/flow/[id]'>) {
   if (response.status === 401) redirect('/');
   if (response.status === 400 || response.status === 404) notFound();
   if (!response.ok) throw new Error('저장된 주제를 불러오지 못했습니다.');
-  const { prompt } = await response.json();
-  return <FlowWorkspace key={id} initialPrompt={prompt} />;
+  const { prompt, ideas } = await response.json();
+  return (
+    <FlowWorkspace
+      key={id}
+      id={id}
+      initialPrompt={prompt}
+      initialIdeas={ideas}
+    />
+  );
 }

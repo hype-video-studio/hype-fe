@@ -1,3 +1,4 @@
+import { getIdeaLyrics } from '../mocks/mock-production';
 import Image from 'next/image';
 import { useId, type CSSProperties, type PointerEvent } from 'react';
 import { IDEA_KIND_META } from './idea-kind-meta';
@@ -137,11 +138,13 @@ function CardFront({
   picked: boolean;
   onPick: (idea: Idea) => void;
 }) {
+  const lyrics = getIdeaLyrics(idea);
+  const lyricsId = useId();
   const kindId = useId();
   const titleId = useId();
   const hookId = useId();
   const actionId = useId();
-  const { label, Icon, stroke, chipClass } = IDEA_KIND_META[idea.kind];
+  const { Icon, stroke, chipClass } = IDEA_KIND_META[idea.kind];
 
   // The tilt follows a mouse only; touch keeps the card flat.
   function tilt(event: PointerEvent<HTMLButtonElement>) {
@@ -166,7 +169,7 @@ function CardFront({
     <button
       type="button"
       aria-labelledby={`${actionId} ${kindId} ${titleId}`}
-      aria-describedby={hookId}
+      aria-describedby={`${hookId} ${lyricsId}`}
       onClick={(event) => {
         // The row turns inert once a card is picked, so no pointerleave
         // would arrive to level the card.
@@ -176,7 +179,7 @@ function CardFront({
       onPointerMove={tilt}
       onPointerLeave={(event) => resetTilt(event.currentTarget)}
       style={{ '--kind': stroke } as CSSProperties}
-      className="group/card relative flex aspect-[5/8] cursor-pointer flex-col rounded-[22px] text-center perspective-distant backface-hidden [grid-area:1/1] self-stretch focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--kind)"
+      className="group/card relative flex cursor-pointer flex-col rounded-[22px] text-center perspective-distant backface-hidden [grid-area:1/1] self-stretch focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--kind)"
     >
       {/* Keep the button's hit area fixed while the card face moves. */}
       <span
@@ -198,7 +201,7 @@ function CardFront({
             className={`inline-flex w-fit self-center items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${chipClass}`}
           >
             <Icon aria-hidden className="size-3" />
-            {label}
+            {idea.topic ?? idea.title}
           </span>
           <span
             id={titleId}
@@ -211,6 +214,22 @@ function CardFront({
             className="mt-2 text-[13px] leading-relaxed text-pretty break-keep text-white/55"
           >
             {idea.hook}
+          </span>
+          <span
+            id={lyricsId}
+            className="mt-4 flex flex-col gap-2 border-t border-white/10 pt-3 text-left"
+          >
+            <span className="text-xs font-semibold text-white/60">
+              30초 가사 · {lyrics.title}
+            </span>
+            {lyrics.lines.map((line, index) => (
+              <span
+                key={index}
+                className="text-[13px] leading-relaxed whitespace-pre-line break-keep wrap-anywhere text-white/85"
+              >
+                {line}
+              </span>
+            ))}
           </span>
           <span className="-mx-4.5 mt-auto flex justify-center pt-5">
             <span
@@ -230,7 +249,7 @@ function CardBack({ index }: { index: number }) {
   return (
     <span
       aria-hidden
-      className="relative overflow-hidden rounded-[22px] bg-[#1c1c1e] ring-1 ring-white/[0.08] backface-hidden rotate-y-180 [grid-area:1/1]"
+      className="relative min-h-full aspect-[5/8] w-full overflow-hidden rounded-[22px] bg-[#1c1c1e] ring-1 ring-white/[0.08] backface-hidden rotate-y-180 [grid-area:1/1]"
     >
       <span className="absolute inset-2.5 rounded-[14px] bg-[radial-gradient(rgb(255_255_255/0.07)_1px,transparent_1px)] bg-size-[14px_14px] ring-1 ring-white/[0.05] ring-inset" />
       <span className="absolute inset-0 flex items-center justify-center">

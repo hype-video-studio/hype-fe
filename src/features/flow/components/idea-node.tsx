@@ -7,7 +7,7 @@ export type IdeaNodeType = Node<{ idea: Idea }, 'idea'>;
 
 export function IdeaNode({ data }: NodeProps<IdeaNodeType>) {
   const { idea } = data;
-  const { label, Icon, chipClass, selectedClass } = IDEA_KIND_META[idea.kind];
+  const { Icon, chipClass, selectedClass } = IDEA_KIND_META[idea.kind];
 
   return (
     <div className="w-[300px]">
@@ -19,7 +19,7 @@ export function IdeaNode({ data }: NodeProps<IdeaNodeType>) {
             className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${chipClass}`}
           >
             <Icon className="size-3" />
-            {label}
+            {idea.topic ?? idea.title}
           </span>
           <span className="flex items-center gap-1 text-[11px] font-medium text-white/45">
             <Check className="size-3" strokeWidth={3} />
