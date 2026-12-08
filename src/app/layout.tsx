@@ -27,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <body className="flex h-dvh flex-col overflow-hidden bg-background text-foreground [&_code]:[font-family:inherit]">
         <SiteHeader />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-surface-outer p-3">
-          <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-[12px] bg-[#17171c] px-4 pt-6 pb-[max(24px,env(safe-area-inset-bottom))] [scrollbar-color:rgb(216_223_237_/_30%)_transparent] [scrollbar-gutter:stable] [scrollbar-width:thin] sm:px-5 sm:pt-10 sm:pb-[max(40px,env(safe-area-inset-bottom))]">
+          <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-[12px] bg-[#17171c] px-4 pt-6 pb-[max(24px,env(safe-area-inset-bottom))] [scrollbar-color:rgb(216_223_237_/_30%)_transparent] [scrollbar-gutter:stable] has-[[data-edit-workspace]]:[scrollbar-gutter:auto] has-[[data-edit-workspace]]:p-0 [scrollbar-width:thin] sm:px-5 sm:pt-10 sm:pb-[max(40px,env(safe-area-inset-bottom))]">
             <div className="relative flex min-w-0 flex-1 flex-col">
               {children}
             </div>

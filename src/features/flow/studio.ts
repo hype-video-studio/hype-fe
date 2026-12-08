@@ -1,0 +1,82 @@
+import { apiUrl } from '@/lib/api-url';
+import type { Idea } from './model';
+
+export const TOTAL_SECONDS = 30;
+
+export type Photo = {
+  url: string;
+  sourceUrl: string;
+  credit: string;
+  license: string;
+};
+
+export type ScriptCut = {
+  title: string;
+  place: string;
+  scene: string;
+  motion: string;
+  lyric: string | null;
+  photo: Photo | null;
+  startSecond: number;
+  endSecond: number;
+  continuePrevious: boolean;
+};
+
+export type Script = {
+  title: string;
+  musicStyle: string | null;
+  cuts: ScriptCut[];
+};
+
+export type AudioMode = 'SILENT' | 'INSTRUMENTAL' | 'VOCAL';
+
+export type Selection = Idea & { audioMode: AudioMode };
+
+export type SegmentStatus = 'WAITING' | 'SUBMITTING' | 'SUBMITTED' | 'READY';
+
+export type VideoPlan = {
+  segments: {
+    startSecond: number;
+    endSecond: number;
+    renderSeconds: number;
+    shots: { cutIndex: number; startSecond: number; endSecond: number }[];
+  }[];
+  segmentStatuses?: SegmentStatus[];
+  readySegments: number;
+  maximumSeconds: number | null;
+  maximumReferences: number | null;
+};
+
+export type StudioView = {
+  prompt: string;
+  status:
+    | 'SCRIPT_PENDING'
+    | 'SCRIPT_FAILED'
+    | 'REVIEW'
+    | 'VIDEO_PENDING'
+    | 'VIDEO_FAILED'
+    | 'VIDEO_UNCERTAIN'
+    | 'COMPLETE'
+    | null;
+  selection: Selection | null;
+  script: Script | null;
+  scriptRevision: string | null;
+  scriptEditable: boolean;
+  videoPlan: VideoPlan | null;
+  readyAssets: number;
+  totalAssets: number;
+  uploadedAudio: boolean;
+  errorCode: string | null;
+};
+
+export function studioUrl(id: string) {
+  return apiUrl + '/api/flows/' + encodeURIComponent(id) + '/studio';
+}
+
+export function studioEditorHref(id: string) {
+  return '/edit?flow=' + encodeURIComponent(id);
+}
+
+export function timecode(seconds: number) {
+  return '00:' + String(seconds).padStart(2, '0');
+}
