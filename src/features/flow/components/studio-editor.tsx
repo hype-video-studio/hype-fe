@@ -164,9 +164,11 @@ export function StudioEditor({
   const audioRecoverable = view.audioRecoverable ?? review;
   const preparing = view.status === 'SCRIPT_PENDING' || (view.status === 'SCRIPT_FAILED' && generating);
   const busy = !preparing && (generating || view.status === 'VIDEO_PENDING');
-  const distinctPhotos = new Set(cuts.flatMap((cut, index) =>
-    cut.photo && !failedPhotos.has(photoSrc(index)) ? [cut.photo.contentHash ?? cut.photo.url] : []
-  )).size;
+  const photoKeys = cuts.map((cut) => cut.photo?.contentHash ?? cut.photo?.url);
+  const assignedPhotos = new Set(photoKeys.filter(Boolean)).size;
+  const unreadablePhotos = cuts.filter((cut, index) => cut.photo && !hasPhoto(index)).length;
+  const distinctPhotos = new Set(photoKeys.filter((key, index) => key && hasPhoto(index))).size;
+  const unassignedPhotos = cuts.length - assignedPhotos;
   const missing = cuts.length - distinctPhotos;
   const preparationPercent = script ? Math.floor((1 + distinctPhotos) * 100 / (1 + cuts.length)) : 0;
   const preparationLabel = script ? `실제 사진 ${distinctPhotos}/${cuts.length}` : '대본 준비';
@@ -196,6 +198,11 @@ export function StudioEditor({
           title: `영상 ${index + 1}`,
           detail: lastCut === firstCut ? `컷 ${firstCut}` : `컷 ${firstCut}–${lastCut}`,
           cover,
+          photoMessage: cutIndices.some((cutIndex) => hasPhoto(cutIndex))
+            ? '별도 참조 사진 없음'
+            : cutIndices.some((cutIndex) => cuts[cutIndex].photo)
+              ? '사진 불러오기 실패'
+              : '사용 가능한 사진 없음',
           progress: clipProgressFor(view, index, generating)
         };
       })
@@ -205,6 +212,7 @@ export function StudioEditor({
         title: cut.title,
         detail: null,
         cover: hasPhoto(index) ? index : undefined,
+        photoMessage: cut.photo ? '사진 불러오기 실패' : '사용 가능한 사진 없음',
         progress: null
       }));
   const activeMedia = Math.max(0, mediaCards.findLastIndex((card) => card.start <= time));
@@ -331,7 +339,7 @@ export function StudioEditor({
                     ) : (
                       <span className="flex flex-col items-center gap-1 text-[10px] text-(--edit-secondary)">
                         <Film size={18} aria-hidden />
-                        사진 없음
+                        {card.photoMessage}
                       </span>
                     )}
                     {card.progress && (
@@ -438,15 +446,23 @@ export function StudioEditor({
             )}
             {saving && !draft ? (
               <output className="block text-xs text-(--edit-secondary)">대본 저장 및 실제 사진 확인 중…</output>
-            ) : missing > 0 && editable ? (
+            ) : unassignedPhotos > 0 && editable ? (
               <div className="flex flex-wrap items-baseline justify-between gap-1 text-xs">
-                <output>서로 다른 실제 사진이 필요한 컷 {missing}개</output>
+                <output>서로 다른 실제 사진이 필요한 컷 {unassignedPhotos}개</output>
                 {!draft && script && (
                   <button type="button" className="cursor-pointer text-(--edit-accent) underline underline-offset-4"
                     onClick={() => void saveCurrentScript(script)}>
                     사진 다시 찾기
                   </button>
                 )}
+              </div>
+            ) : !preparing && unreadablePhotos > 0 ? (
+              <div className="flex flex-wrap items-baseline justify-between gap-1 text-xs">
+                <output>사진을 불러오지 못한 컷 {unreadablePhotos}개</output>
+                <button type="button" className="cursor-pointer text-(--edit-accent) underline underline-offset-4"
+                  onClick={() => setFailedPhotos(new Set())}>
+                  사진 다시 불러오기
+                </button>
               </div>
             ) : notice && (
               <output className="block text-xs text-(--edit-secondary)">{notice}</output>
@@ -611,7 +627,7 @@ export function StudioEditor({
                 className="animate-spin text-(--edit-secondary) motion-reduce:animate-none" />
             ) : current ? (
               <p className="text-sm text-(--edit-secondary)">
-                실제 사진을 불러오지 못했어요
+                {current.photo ? '실제 사진을 불러오지 못했어요' : '사용 가능한 실제 사진을 찾지 못했어요'}
               </p>
             ) : <Film size={30} aria-hidden className="text-(--edit-secondary)" />}
           </div>
