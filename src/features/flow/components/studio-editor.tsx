@@ -492,7 +492,9 @@ export function StudioEditor({
                     ? '외부 모델의 접수 여부를 확인할 수 없어요.'
                     : view.errorCode === 'MUSIC_FAILED'
                       ? '음악 생성을 완료하지 못했어요. 무음이나 MP3를 선택해 이어서 만들 수 있어요.'
-                      : '영상 생성을 완료하지 못했어요.')}
+                      : view.errorCode === 'VIDEO_QUOTA_EXHAUSTED'
+                        ? '무료 영상 할당량을 다 썼어요. 완성된 클립은 저장되어 있어요.'
+                        : '영상 생성을 완료하지 못했어요.')}
               </p>
             )}
             {view.status === 'VIDEO_UNCERTAIN' && view.videoRevision && !audioRecoverable && (
