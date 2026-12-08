@@ -165,9 +165,13 @@ export function StudioEditor({
   const preparing = view.status === 'SCRIPT_PENDING' || (view.status === 'SCRIPT_FAILED' && generating);
   const busy = !preparing && (generating || view.status === 'VIDEO_PENDING');
   const distinctPhotos = new Set(cuts.flatMap((cut, index) =>
-    cut.photo && !failedPhotos.has(photoSrc(index)) ? [cut.photo.url] : []
+    cut.photo && !failedPhotos.has(photoSrc(index)) ? [cut.photo.contentHash ?? cut.photo.url] : []
   )).size;
   const missing = cuts.length - distinctPhotos;
+  const preparationPercent = script ? Math.floor((1 + distinctPhotos) * 100 / (1 + cuts.length)) : 0;
+  const preparationLabel = script ? `실제 사진 ${distinctPhotos}/${cuts.length}` : '대본 준비';
+  const firstReadyPhoto = preparing && time === 0 && !hasPhoto(active) ? cuts.findIndex((_, index) => hasPhoto(index)) : -1;
+  const previewPhoto = firstReadyPhoto >= 0 ? firstReadyPhoto : active;
   const videoPlan = view.scriptEditable && missing > 0 ? null : view.videoPlan;
   const cannotGroup = view.scriptEditable && missing === 0 && view.videoPlan === null;
   const editable = view.scriptEditable && !busy && !uploading;
@@ -206,7 +210,8 @@ export function StudioEditor({
   const activeMedia = Math.max(0, mediaCards.findLastIndex((card) => card.start <= time));
 
   function photoSrc(index: number) {
-    return url + '/photos/' + index + '?v=' + (view.scriptRevision ?? '');
+    const photo = cuts[index]?.photo;
+    return url + '/photos/' + index + '?v=' + encodeURIComponent(photo?.contentHash ?? photo?.url ?? '');
   }
 
   function hasPhoto(index: number) {
@@ -290,6 +295,14 @@ export function StudioEditor({
             aria-label={videoPlan ? '영상 클립' : '참조 사진'}
             className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-3"
           >
+            {preparing && !script && Array.from({ length: 3 }, (_, index) => (
+              <li key={index} aria-hidden className="space-y-2">
+                <div className="grid aspect-video place-items-center rounded-md border border-(--edit-separator) bg-black/20">
+                  <LoaderCircle size={17} className="animate-spin text-(--edit-secondary) motion-reduce:animate-none" />
+                </div>
+                <div className="h-2 w-2/3 rounded-sm bg-white/10" />
+              </li>
+            ))}
             {mediaCards.map((card, index) => (
               <li key={card.start}>
                 <button
@@ -312,10 +325,13 @@ export function StudioEditor({
                           if (card.cover !== undefined) markPhotoFailed(card.cover);
                         }}
                       />
+                    ) : preparing ? (
+                      <LoaderCircle size={17} aria-hidden
+                        className="animate-spin text-(--edit-secondary) motion-reduce:animate-none" />
                     ) : (
                       <span className="flex flex-col items-center gap-1 text-[10px] text-(--edit-secondary)">
                         <Film size={18} aria-hidden />
-                        {preparing ? '사진 준비 중' : '사진 없음'}
+                        사진 없음
                       </span>
                     )}
                     {card.progress && (
@@ -386,15 +402,32 @@ export function StudioEditor({
                 onSave={saveCurrentScript}
               />
             ) : (
-              <h1 className="text-base font-semibold break-keep">{selection.title}</h1>
+              <>
+                <h1 className="text-base font-semibold break-keep">{selection.title}</h1>
+                {preparing && (
+                  <div aria-hidden className="mt-4 space-y-3">
+                    <div className="h-3 w-2/3 rounded-sm bg-white/10" />
+                    <div className="h-2 w-full rounded-sm bg-white/10" />
+                    <div className="h-2 w-4/5 rounded-sm bg-white/10" />
+                  </div>
+                )}
+              </>
             )}
           </div>
           <div className="shrink-0 space-y-2 border-t border-(--edit-separator) px-3 py-2">
-            {preparing && (
-              <output className="flex items-center gap-2 py-2 text-xs text-(--edit-secondary)">
-                <LoaderCircle size={14} className="shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />
-                {script ? '장면에 맞는 실제 사진을 찾고 있어요.' : '영상 대본과 사진을 준비하고 있어요.'}
-              </output>
+            {(preparing || (review && missing > 0)) && (
+              <div className="space-y-1.5 py-1.5">
+                <div className="flex items-center justify-between gap-2 text-xs text-(--edit-secondary)">
+                  <span className="inline-flex items-center gap-2">
+                    {preparing && <LoaderCircle size={13} className="shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />}
+                    {preparationLabel}
+                  </span>
+                  <span className="font-medium tabular-nums text-[CanvasText]">{preparationPercent}%</span>
+                </div>
+                <progress aria-label="대본과 사진 준비" max={100} value={preparationPercent}
+                  aria-valuetext={`${preparationLabel}, ${preparationPercent}%`}
+                  className="block h-1 w-full appearance-none overflow-hidden rounded-full bg-white/10 [&::-moz-progress-bar]:bg-(--edit-accent) [&::-webkit-progress-bar]:bg-white/10 [&::-webkit-progress-value]:bg-(--edit-accent) motion-safe:[&::-webkit-progress-value]:transition-[width]" />
+              </div>
             )}
             {view.status === 'SCRIPT_FAILED' && !generating && !error && (
               <p role="alert" className="text-xs text-red-300">
@@ -556,18 +589,27 @@ export function StudioEditor({
                   src={url + '/captions'}
                 />
               </video>
-            ) : current && hasPhoto(active) ? (
-              // The authenticated endpoint serves the approved source image.
-              // oxlint-disable-next-line nextjs/no-img-element
-              <img
-                className="absolute inset-0 size-full object-contain"
-                src={photoSrc(active)}
-                alt={current.place + ' 실제 사진'}
-                onError={() => markPhotoFailed(active)}
-              />
+            ) : hasPhoto(previewPhoto) ? (
+              <>
+                {/* oxlint-disable-next-line nextjs/no-img-element */}
+                <img
+                  className="absolute inset-0 size-full object-contain"
+                  src={photoSrc(previewPhoto)}
+                  alt={cuts[previewPhoto].place + ' 실제 사진'}
+                  onError={() => markPhotoFailed(previewPhoto)}
+                />
+                {previewPhoto !== active && (
+                  <span className="absolute bottom-2 left-2 rounded-sm bg-black/80 px-2 py-1 text-xs text-white">
+                    컷 {previewPhoto + 1} · {cuts[previewPhoto].place}
+                  </span>
+                )}
+              </>
+            ) : preparing ? (
+              <LoaderCircle size={26} aria-hidden
+                className="animate-spin text-(--edit-secondary) motion-reduce:animate-none" />
             ) : current ? (
               <p className="text-sm text-(--edit-secondary)">
-                {preparing ? '실제 사진을 준비하고 있어요' : '실제 사진을 불러오지 못했어요'}
+                실제 사진을 불러오지 못했어요
               </p>
             ) : <Film size={30} aria-hidden className="text-(--edit-secondary)" />}
           </div>

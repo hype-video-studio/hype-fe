@@ -9,6 +9,7 @@ export type Photo = {
   credit: string;
   license: string;
   licenseUrl?: string | null;
+  contentHash?: string | null;
 };
 
 export type ScriptCut = {

@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, LoaderCircle } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { timecode, type Script, type ScriptCut } from '../studio';
 import { StudioPhotoChoices } from './studio-photo-choices';
@@ -140,9 +140,9 @@ export function StudioScript({
           const cut = editingCut ? draft.values : saved;
           const placeChanged = cut.place.trim() !== saved.place;
           const source = placeChanged ? null : photoSource(index);
-          const photoStatus = placeChanged
-            ? (saving ? '사진 검색 중' : '저장 후 검색')
-            : saved.photo ? '사진 불러오기 실패' : preparing ? '사진 준비 중' : '사진 없음';
+          const fetchingPhoto = (placeChanged && saving) || (preparing && !saved.photo);
+          const photoStatus = placeChanged ? '저장 후 검색'
+            : saved.photo ? '사진 불러오기 실패' : '사용 가능한 사진 없음';
 
           return (
             <li key={saved.startSecond} className="py-3 first:pt-1">
@@ -163,6 +163,9 @@ export function StudioScript({
                           if (image?.complete && image.naturalWidth === 0) onPhotoError(index);
                         }}
                         onError={() => onPhotoError(index)} />
+                    ) : fetchingPhoto ? (
+                      <LoaderCircle size={15} aria-hidden
+                        className="animate-spin text-(--edit-secondary) motion-reduce:animate-none" />
                     ) : (
                       <span className="px-1 text-center text-[10px] leading-3 break-keep text-(--edit-secondary)">
                         {photoStatus}
