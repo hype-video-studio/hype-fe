@@ -85,7 +85,7 @@ const desktopRows = [
   { defaultSize: '30%', minSize: 170 }
 ];
 const mobileRows = [
-  { defaultSize: 160, minSize: 100 },
+  { defaultSize: 216, minSize: 100 },
   { minSize: 260 },
   { defaultSize: '30%', minSize: 170 }
 ];
@@ -356,10 +356,13 @@ export function StudioEditor({
                 revision={view.scriptRevision}
                 draft={draft}
                 editable={editable}
+                preparing={preparing}
                 saving={saving}
                 error={saveError}
                 music={generatedMusic}
                 lyrics={lyrics}
+                photoSource={(index) => hasPhoto(index) ? photoSrc(index) : null}
+                onPhotoError={markPhotoFailed}
                 onSelect={seek}
                 onEdit={editDraft}
                 onSave={saveCurrentScript}

@@ -18,17 +18,21 @@ type Props = {
   revision: string | null;
   draft: ScriptDraft | null;
   editable: boolean;
+  preparing: boolean;
   saving: boolean;
   error: string;
   lyrics: boolean;
   music: boolean;
+  photoSource: (index: number) => string | null;
+  onPhotoError: (index: number) => void;
   onSelect: (seconds: number) => void;
   onEdit: (draft: ScriptDraft | null) => void;
   onSave: (script: Script, revision: string | null) => Promise<void>;
 };
 
 export function StudioScript({
-  script, active, revision, draft, editable, saving, error, lyrics, music, onSelect, onEdit, onSave
+  script, active, revision, draft, editable, preparing, saving, error, lyrics, music,
+  photoSource, onPhotoError, onSelect, onEdit, onSave
 }: Props) {
   const id = useId();
   const target = draft?.kind === 'cut' ? draft.values.startSecond : draft?.kind;
@@ -130,6 +134,11 @@ export function StudioScript({
         {script.cuts.map((saved, index) => {
           const editingCut = draft?.kind === 'cut' && target === saved.startSecond;
           const cut = editingCut ? draft.values : saved;
+          const placeChanged = cut.place.trim() !== saved.place;
+          const source = placeChanged ? null : photoSource(index);
+          const photoStatus = placeChanged
+            ? (saving ? '사진 검색 중' : '저장 후 검색')
+            : saved.photo ? '사진 불러오기 실패' : preparing ? '사진 준비 중' : '사진 없음';
 
           return (
             <li key={saved.startSecond} className="py-3 first:pt-1">
@@ -137,12 +146,30 @@ export function StudioScript({
                 <button
                   type="button"
                   aria-current={index === active ? 'true' : undefined}
-                  className="flex min-w-0 flex-1 cursor-pointer flex-wrap items-baseline justify-between gap-x-2 rounded-sm text-left focus-visible:outline-(--edit-accent) aria-current:text-(--edit-accent)"
+                  className="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left focus-visible:outline-(--edit-accent) aria-current:text-(--edit-accent)"
                   onClick={() => onSelect(saved.startSecond)}
                 >
-                  <span className="text-sm font-semibold break-keep">{saved.title}</span>
-                  <span className="text-xs tabular-nums text-(--edit-secondary) whitespace-nowrap">
-                    {timecode(saved.startSecond)}–{timecode(saved.endSecond)}
+                  <span className="grid aspect-video w-16 shrink-0 place-items-center overflow-hidden rounded-md border border-(--edit-separator) bg-black/20 group-aria-current:border-(--edit-accent) sm:w-20">
+                    {source ? (
+                      // The studio serves licensed photos through its authenticated endpoint.
+                      // oxlint-disable-next-line nextjs/no-img-element
+                      <img src={source} alt={`${saved.place} 참조 사진`} width={80} height={45}
+                        loading="lazy" decoding="async" className="size-full object-cover"
+                        ref={(image) => {
+                          if (image?.complete && image.naturalWidth === 0) onPhotoError(index);
+                        }}
+                        onError={() => onPhotoError(index)} />
+                    ) : (
+                      <span className="px-1 text-center text-[10px] leading-3 break-keep text-(--edit-secondary)">
+                        {photoStatus}
+                      </span>
+                    )}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold break-keep">{saved.title}</span>
+                    <span className="block text-xs tabular-nums text-(--edit-secondary) whitespace-nowrap">
+                      {timecode(saved.startSecond)}–{timecode(saved.endSecond)}
+                    </span>
                   </span>
                 </button>
                 {editable && !editingCut && (
@@ -211,7 +238,7 @@ export function StudioScript({
                   )}
                 </>
               )}
-              {saved.photo && cut.place === saved.place && (
+              {saved.photo && !placeChanged && (
                 <a className="mt-2 inline-flex cursor-pointer flex-wrap items-center gap-x-1 text-xs text-(--edit-secondary) underline underline-offset-4"
                   href={saved.photo.sourceUrl} target="_blank" rel="noreferrer">
                   {saved.photo.credit} · {saved.photo.license} <ArrowUpRight size={12} aria-hidden />
