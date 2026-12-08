@@ -117,6 +117,10 @@ type Props = {
   onSave: (script: Script, revision: string | null) => Promise<string | null>;
   uploading: boolean;
   onAudioChange: (file: File | null) => void;
+  recovering: boolean;
+  onMute: () => void;
+  onRecover: () => void;
+  onChoosePhoto: (index: number, id: string, revision: string) => Promise<boolean>;
 };
 
 export function StudioEditor({
@@ -131,7 +135,11 @@ export function StudioEditor({
   onGenerate,
   onRetryScript,
   saving,
-  onSave
+  onSave,
+  recovering,
+  onMute,
+  onRecover,
+  onChoosePhoto
 }: Props) {
   const editHintId = useId();
   const video = useRef<HTMLVideoElement>(null);
@@ -153,6 +161,7 @@ export function StudioEditor({
   const current = cuts[active];
   const complete = view.status === 'COMPLETE';
   const review = view.status === 'REVIEW' || view.status === 'VIDEO_FAILED';
+  const audioRecoverable = view.audioRecoverable ?? review;
   const preparing = view.status === 'SCRIPT_PENDING' || (view.status === 'SCRIPT_FAILED' && generating);
   const busy = !preparing && (generating || view.status === 'VIDEO_PENDING');
   const distinctPhotos = new Set(cuts.flatMap((cut, index) =>
@@ -363,6 +372,15 @@ export function StudioEditor({
                 lyrics={lyrics}
                 photoSource={(index) => hasPhoto(index) ? photoSrc(index) : null}
                 onPhotoError={markPhotoFailed}
+                optionsUrl={view.videoRevision ? url : undefined}
+                onChoosePhoto={async (index, id, revision) => {
+                  const saved = await onChoosePhoto(index, id, revision);
+                  if (saved) {
+                    setFailedPhotos(new Set());
+                    setNotice('컷의 사진을 저장했어요.');
+                  }
+                  return saved;
+                }}
                 onSelect={seek}
                 onEdit={editDraft}
                 onSave={saveCurrentScript}
@@ -379,7 +397,11 @@ export function StudioEditor({
               </output>
             )}
             {view.status === 'SCRIPT_FAILED' && !generating && !error && (
-              <p role="alert" className="text-xs text-red-300">대본을 만들지 못했어요.</p>
+              <p role="alert" className="text-xs text-red-300">
+                {view.errorCode === 'SCRIPT_RESPONSE_UNCERTAIN'
+                  ? '이전 대본 요청의 결과를 확인할 수 없어요. 다시 시도하면 새 요청이 전송돼요.'
+                  : '대본을 만들지 못했어요.'}
+              </p>
             )}
             {saving && !draft ? (
               <output className="block text-xs text-(--edit-secondary)">대본 저장 및 실제 사진 확인 중…</output>
@@ -396,14 +418,19 @@ export function StudioEditor({
             ) : notice && (
               <output className="block text-xs text-(--edit-secondary)">{notice}</output>
             )}
-            {missingLyrics && editable && !draft && (
-              <p className="text-xs text-(--edit-secondary)">노래에 들어갈 가사를 한 컷 이상 입력해 주세요.</p>
+            {missingLyrics && editable && !draft && view.videoRevision && (
+              <p className="text-xs text-(--edit-secondary)">가사를 비우면 허밍이 들어간 노래로 만들어요.</p>
             )}
             {draft && (
               <p id={editHintId} className="text-xs text-(--edit-secondary)">수정을 완료하거나 취소한 뒤 영상을 생성할 수 있어요.</p>
             )}
             {cannotGroup && (
               <p className="text-xs text-(--edit-secondary)">현재 영상 모델의 한도 안에서 컷을 묶을 수 없어요.</p>
+            )}
+            {!!videoPlan?.continuityBreaks?.length && review && (
+              <p className="text-xs text-(--edit-secondary)">
+                {videoPlan.continuityBreaks.map(timecode).join(' · ')}에서 영상 요청이 나뉘어요.
+              </p>
             )}
             {busy && (
               <output className="block text-xs text-(--edit-secondary)">
@@ -416,7 +443,9 @@ export function StudioEditor({
                     : '영상 모델 대기열이 가득 찼어요. 자리가 나면 이어서 요청해요.'
                   : view.totalAssets > 0 && view.readyAssets >= view.totalAssets
                     ? '영상 파일을 합치는 중이에요.'
-                    : videoPlan?.segmentStatuses?.includes('SUBMITTED')
+                    : view.errorCode === 'RESULT_RETRY'
+                      ? '접수된 작업의 결과 확인을 다시 시도하고 있어요.'
+                      : videoPlan?.segmentStatuses?.includes('SUBMITTED')
                       ? '영상 모델에서 생성 결과를 기다리는 중이에요.'
                       : view.totalAssets > 0 && videoPlan && videoPlan.readySegments === videoPlan.segments.length
                         ? '음악을 생성하는 중이에요.'
@@ -427,9 +456,19 @@ export function StudioEditor({
               <p role="alert" className="text-xs text-red-300">
                 {error || (!draft && saveError) ||
                   (view.status === 'VIDEO_UNCERTAIN'
-                    ? '외부 모델의 접수 여부를 확인하는 동안 생성을 보류했어요.'
-                    : '영상 생성을 완료하지 못했어요.')}
+                    ? '외부 모델의 접수 여부를 확인할 수 없어요.'
+                    : view.errorCode === 'MUSIC_FAILED'
+                      ? '음악 생성을 완료하지 못했어요. 무음이나 MP3를 선택해 이어서 만들 수 있어요.'
+                      : '영상 생성을 완료하지 못했어요.')}
               </p>
+            )}
+            {view.status === 'VIDEO_UNCERTAIN' && view.videoRevision && !audioRecoverable && (
+              <details className="text-xs text-(--edit-secondary)">
+                <summary className="cursor-pointer">외부 요청 확인</summary>
+                <p className="mt-1">제공자 작업 내역에서 해당 요청이 접수되지 않았음을 확인한 경우에만 선택해 주세요.</p>
+                <button type="button" className="mt-2 min-h-8 cursor-pointer text-(--edit-accent) underline underline-offset-4"
+                  disabled={recovering} onClick={onRecover}>미접수 확인</button>
+              </details>
             )}
             <div className="flex flex-wrap justify-end gap-2">
               {view.status === 'SCRIPT_FAILED' && !preparing ? (
@@ -441,7 +480,8 @@ export function StudioEditor({
               ) : (
                 <button className={action} type="button" onClick={onGenerate}
                   aria-describedby={draft ? editHintId : undefined}
-                  disabled={Boolean(draft) || !review || (view.scriptEditable && missing > 0) || cannotGroup || missingLyrics || busy || uploading || saving}>
+                  disabled={Boolean(draft) || !review || (view.scriptEditable && missing > 0) || cannotGroup
+                    || (missingLyrics && !view.videoRevision) || busy || uploading || saving || recovering}>
                   {busy && <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
                   {busy ? '영상 만드는 중' : view.status === 'VIDEO_FAILED' ? '영상 다시 시도' : '영상 생성'}
                 </button>
@@ -737,7 +777,7 @@ export function StudioEditor({
                   className="h-7 min-w-28 max-w-56 flex-1"
                 />
               )}
-              {review && (
+              {audioRecoverable && (
                 <>
                   <label className="ml-auto inline-flex min-h-8 cursor-pointer items-center gap-1.5 px-2 has-focus-visible:outline-2 has-focus-visible:outline-(--edit-accent)">
                     <Upload size={14} aria-hidden />
@@ -750,7 +790,7 @@ export function StudioEditor({
                       type="file"
                       accept=".mp3,audio/mpeg"
                       className="sr-only"
-                      disabled={uploading || generating}
+                      disabled={uploading || generating || Boolean(draft) || saving || recovering}
                       onChange={(event) => {
                         const file = event.currentTarget.files?.[0];
                         if (file) onAudioChange(file);
@@ -763,10 +803,17 @@ export function StudioEditor({
                       type="button"
                       aria-label="업로드한 MP3 제거"
                       onClick={() => onAudioChange(null)}
-                      disabled={uploading || generating}
+                      disabled={uploading || generating || Boolean(draft) || saving || recovering}
                       className={tool}
                     >
                       <X size={15} />
+                    </button>
+                  )}
+                  {view.videoRevision && (generatedMusic || view.uploadedAudio) && (
+                    <button type="button" onClick={onMute}
+                      disabled={uploading || generating || Boolean(draft) || saving || recovering}
+                      className="min-h-8 cursor-pointer px-2 text-(--edit-accent) disabled:opacity-45">
+                      무음으로 전환
                     </button>
                   )}
                 </>

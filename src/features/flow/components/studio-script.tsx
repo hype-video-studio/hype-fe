@@ -1,6 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
-import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { timecode, type Script, type ScriptCut } from '../studio';
+import { StudioPhotoChoices } from './studio-photo-choices';
 
 const field =
   'mt-1 block w-full rounded-md border border-(--edit-separator) bg-black/20 px-2 py-1.5 text-sm text-[CanvasText] outline-offset-2 focus-visible:outline-(--edit-accent)';
@@ -25,6 +26,8 @@ type Props = {
   music: boolean;
   photoSource: (index: number) => string | null;
   onPhotoError: (index: number) => void;
+  optionsUrl?: string;
+  onChoosePhoto: (index: number, id: string, revision: string) => Promise<boolean>;
   onSelect: (seconds: number) => void;
   onEdit: (draft: ScriptDraft | null) => void;
   onSave: (script: Script, revision: string | null) => Promise<void>;
@@ -32,11 +35,12 @@ type Props = {
 
 export function StudioScript({
   script, active, revision, draft, editable, preparing, saving, error, lyrics, music,
-  photoSource, onPhotoError, onSelect, onEdit, onSave
+  photoSource, onPhotoError, optionsUrl, onChoosePhoto, onSelect, onEdit, onSave
 }: Props) {
   const id = useId();
   const target = draft?.kind === 'cut' ? draft.values.startSecond : draft?.kind;
   const previousTarget = useRef(target);
+  const [photoCut, setPhotoCut] = useState<number | null>(null);
   const editLocked = Boolean(draft) || saving || !editable;
   const valid = draft?.kind === 'cut'
     ? [draft.values.title, draft.values.place, draft.values.scene, draft.values.motion].every((value) => value.trim())
@@ -243,6 +247,30 @@ export function StudioScript({
                   href={saved.photo.sourceUrl} target="_blank" rel="noreferrer">
                   {saved.photo.credit} · {saved.photo.license} <ArrowUpRight size={12} aria-hidden />
                 </a>
+              )}
+              {saved.photo?.licenseUrl && !placeChanged && (
+                <a href={saved.photo.licenseUrl} target="_blank" rel="noreferrer"
+                  className="ml-2 text-xs text-(--edit-secondary) underline underline-offset-4">이용 조건</a>
+              )}
+              {optionsUrl && revision && editable && !draft && (
+                <div className="mt-1">
+                  <button type="button" aria-expanded={photoCut === saved.startSecond}
+                    aria-label={`컷 ${index + 1} ${photoCut === saved.startSecond ? '사진 후보 닫기' : '사진 후보 보기'}`}
+                    className="min-h-8 cursor-pointer rounded-sm text-xs text-(--edit-accent) focus-visible:outline-(--edit-accent)"
+                    disabled={saving}
+                    onClick={() => setPhotoCut(photoCut === saved.startSecond ? null : saved.startSecond)}>
+                    {photoCut === saved.startSecond ? '사진 후보 닫기' : '사진 후보 보기'}
+                  </button>
+                  {photoCut === saved.startSecond && (
+                    <StudioPhotoChoices key={revision} url={optionsUrl + '/photos/' + index + '/choices'}
+                      saving={saving} selectedUrl={saved.photo?.url}
+                      onChoose={async (id) => {
+                        const saved = await onChoosePhoto(index, id, revision);
+                        if (saved) setPhotoCut(null);
+                        return saved;
+                      }} />
+                  )}
+                </div>
               )}
             </li>
           );

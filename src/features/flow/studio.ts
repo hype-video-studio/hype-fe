@@ -8,6 +8,7 @@ export type Photo = {
   sourceUrl: string;
   credit: string;
   license: string;
+  licenseUrl?: string | null;
 };
 
 export type ScriptCut = {
@@ -32,7 +33,7 @@ export type AudioMode = 'SILENT' | 'INSTRUMENTAL' | 'VOCAL';
 
 export type Selection = Idea & { audioMode: AudioMode };
 
-export type SegmentStatus = 'WAITING' | 'SUBMITTING' | 'SUBMITTED' | 'READY';
+export type SegmentStatus = 'WAITING' | 'SUBMITTING' | 'SUBMITTED' | 'READY' | 'FAILED';
 
 export type VideoPlan = {
   segments: {
@@ -45,6 +46,7 @@ export type VideoPlan = {
   readySegments: number;
   maximumSeconds: number | null;
   maximumReferences: number | null;
+  continuityBreaks?: number[];
 };
 
 export type StudioView = {
@@ -61,11 +63,13 @@ export type StudioView = {
   selection: Selection | null;
   script: Script | null;
   scriptRevision: string | null;
+  videoRevision?: string | null;
   scriptEditable: boolean;
   videoPlan: VideoPlan | null;
   readyAssets: number;
   totalAssets: number;
   uploadedAudio: boolean;
+  audioRecoverable?: boolean;
   errorCode: string | null;
 };
 

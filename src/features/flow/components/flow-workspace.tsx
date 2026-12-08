@@ -52,6 +52,7 @@ export function FlowWorkspace({
   const [error, setError] = useState('');
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const waiting =
     view.status === 'SCRIPT_PENDING' || view.status === 'VIDEO_PENDING';
   const editorReady = Boolean(view.selection);
@@ -118,7 +119,7 @@ export function FlowWorkspace({
     action: 'script' | 'video',
     body: Selection | { confirmed: true; revision: string | null }
   ) {
-    if (pending) return;
+    if (pending || uploading || saving || recovering) return;
     setPending(true);
     setError('');
     try {
@@ -130,6 +131,8 @@ export function FlowWorkspace({
       });
       if (response.status === 401) {
         setError('로그인한 뒤 다시 시도해 주세요.');
+      } else if (response.status === 429 && action === 'script') {
+        setError('오늘의 대본 생성 한도에 도달했어요. 내일 다시 시도해 주세요.');
       } else if (response.status === 503) {
         setError(
           action === 'script'
@@ -137,7 +140,9 @@ export function FlowWorkspace({
             : '영상 또는 음악 생성 서비스에 연결할 수 없어요. 편집 화면에서 MP3를 넣을 수 있어요.'
         );
       } else if (response.status === 409 && action === 'video') {
-        setError('저장된 대본이나 장면 사진을 확인한 뒤 다시 시도해 주세요.');
+        const latest = await fetch(url, { credentials: 'include', cache: 'no-store' });
+        if (latest.ok) setView(await latest.json());
+        setError('최신 대본, 사진, 음원과 영상 요청 계획을 확인한 뒤 다시 시도해 주세요.');
       } else if (!response.ok) {
         throw new Error();
       } else {
@@ -170,6 +175,7 @@ export function FlowWorkspace({
       if (response.status === 409) {
         return '다른 곳에서 대본이나 생성 상태가 바뀌었어요. 수정 내용을 복사한 뒤 새로고침해 주세요.';
       }
+      if (response.status === 422) return '장소와 장면 설명, 영상 생성 지시가 같은 장소를 가리키는지 확인해 주세요.';
       if (response.status === 401) return '로그인한 뒤 다시 시도해 주세요.';
       if (!response.ok) throw new Error();
       setView(await response.json());
@@ -182,7 +188,7 @@ export function FlowWorkspace({
   }
 
   async function updateAudio(file: File | null) {
-    if (uploading || pending || saving) return;
+    if (uploading || pending || saving || recovering) return;
     if (
       file &&
       (!file.name.toLowerCase().endsWith('.mp3') || file.size > 20_000_000)
@@ -216,6 +222,51 @@ export function FlowWorkspace({
     }
   }
 
+  async function recover(action: 'audio/silent' | 'video/recover') {
+    if (uploading || pending || saving || recovering) return;
+    const changeAudio = action === 'audio/silent';
+    const setBusy = changeAudio ? setUploading : setRecovering;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await fetch(url + '/' + action, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(changeAudio ? {} : {
+          providerConfirmedMissing: true,
+          revision: view.videoRevision
+        })
+      });
+      if (!response.ok) throw new Error();
+      setView(await response.json());
+    } catch {
+      setError(changeAudio ? '무음 설정을 저장하지 못했어요.' : '접수 상태를 갱신하지 못했어요. 다시 확인해 주세요.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function choosePhoto(index: number, choiceId: string, revision: string) {
+    if (saving || uploading || pending || recovering) return false;
+    setSaving(true);
+    try {
+      const response = await fetch(url + '/photos/' + index + '/choices/' + encodeURIComponent(choiceId), {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ revision })
+      });
+      if (!response.ok) return false;
+      setView(await response.json());
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
   if (view.selection) {
     if (!editing) return <output>편집 화면을 여는 중이에요.</output>;
     const selection = view.selection;
@@ -227,12 +278,16 @@ export function FlowWorkspace({
         selection={selection}
         generating={pending}
         error={error}
-        onGenerate={() => request('video', { confirmed: true, revision: view.scriptRevision })}
+        onGenerate={() => request('video', { confirmed: true, revision: view.videoRevision ?? view.scriptRevision })}
         onRetryScript={() => request('script', selection)}
         saving={saving}
         onSave={saveScript}
         uploading={uploading}
         onAudioChange={updateAudio}
+        recovering={recovering}
+        onMute={() => recover('audio/silent')}
+        onRecover={() => recover('video/recover')}
+        onChoosePhoto={choosePhoto}
       />
     );
   }
