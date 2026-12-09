@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { Music2, VolumeX } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, shallowRef } from 'vue';
 import type { AudioEditor } from '~/composables/useAudioEditor';
 import {
   AUDIO_CLIP_DRAG,
   AUDIO_MEDIA_DRAG,
+  AUDIO_TRACKS,
+  audioTrack,
+  fitAudioFades,
   EDITOR_FPS,
   TOTAL_FRAMES,
   endFrame,
-  type AudioClip
+  type AudioClip,
+  type AudioTrack
 } from '#shared/studio-audio';
 
 const props = defineProps<{
   editor: AudioEditor;
   frame: number;
+  busy?: boolean;
   selected: string | null;
 }>();
 const emit = defineEmits<{ select: [id: string | null] }>();
@@ -21,7 +26,7 @@ const smallButton =
   'inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-(--edit-accent) disabled:cursor-default disabled:opacity-40';
 const gripOffset = 'application/x-hype-audio-offset';
 const disabled = computed(
-  () => !props.editor.ready || Boolean(props.editor.operation)
+  () => props.busy || !props.editor.ready || Boolean(props.editor.operation)
 );
 const active = computed(() =>
   props.editor.draft.clips.find((item) => item.id === props.selected)
@@ -35,6 +40,22 @@ const clipRows = computed(() =>
     name: mediaById.value.get(clip.mediaId)?.name ?? '음악'
   }))
 );
+const secondTrack = shallowRef(false);
+const showSecondTrack = computed(
+  () =>
+    secondTrack.value ||
+    props.editor.draft.clips.some((clip) => audioTrack(clip) === 1)
+);
+const tracks = computed(() =>
+  showSecondTrack.value ? AUDIO_TRACKS : AUDIO_TRACKS.slice(0, 1)
+);
+const rowsForTrack = computed(() =>
+  tracks.value.map((track) => ({
+    track,
+    clips: clipRows.value.filter(({ clip }) => audioTrack(clip) === track)
+  }))
+);
+const showFades = shallowRef(false);
 const fields = computed(() => {
   const clip = active.value;
   const asset = clip && mediaById.value.get(clip.mediaId);
@@ -61,7 +82,19 @@ const fields = computed(() => {
         asset.durationFrames - clip.sourceInFrame
       )
     },
-    { key: 'volume', label: '클립 음량(%)', min: 0, max: 100 }
+    { key: 'volume', label: '클립 음량(%)', min: 0, max: 100 },
+    {
+      key: 'fadeInFrames',
+      label: '페이드 인(프레임)',
+      min: 0,
+      max: clip.durationFrames - (clip.fadeOutFrames ?? 0)
+    },
+    {
+      key: 'fadeOutFrames',
+      label: '페이드 아웃(프레임)',
+      min: 0,
+      max: clip.durationFrames - (clip.fadeInFrames ?? 0)
+    }
   ] as const;
 });
 const canTrim = computed(
@@ -86,7 +119,7 @@ function allowDrop(event: DragEvent) {
   event.preventDefault();
   data.dropEffect = data.types.includes(AUDIO_CLIP_DRAG) ? 'move' : 'copy';
 }
-function drop(event: DragEvent) {
+function drop(event: DragEvent, track: AudioTrack) {
   const data = event.dataTransfer;
   if (
     !data?.types.some(
@@ -112,11 +145,11 @@ function drop(event: DragEvent) {
   );
   if (moved) {
     const offset = Number(data.getData(gripOffset));
-    if (props.editor.upsert({ ...moved, startFrame: at - offset }))
+    if (props.editor.upsert({ ...moved, startFrame: at - offset, track }))
       emit('select', moved.id);
     return;
   }
-  const id = props.editor.place(data.getData(AUDIO_MEDIA_DRAG), at);
+  const id = props.editor.place(data.getData(AUDIO_MEDIA_DRAG), at, track);
   if (id) emit('select', id);
 }
 function startDrag(event: DragEvent, clip: AudioClip) {
@@ -142,17 +175,25 @@ function nudge(event: KeyboardEvent, clip: AudioClip, direction: number) {
 function changeField(
   event: Event,
   clip: AudioClip,
-  key: 'startFrame' | 'sourceInFrame' | 'durationFrames' | 'volume'
+  key:
+    | 'startFrame'
+    | 'sourceInFrame'
+    | 'durationFrames'
+    | 'volume'
+    | 'fadeInFrames'
+    | 'fadeOutFrames'
 ) {
   const input = event.currentTarget as HTMLInputElement;
   const value = input.valueAsNumber;
-  if (value === clip[key]) return;
+  if (value === (clip[key] ?? 0)) return;
+  const next = { ...clip, [key]: value };
   if (
     !input.validity.valid ||
     !Number.isInteger(value) ||
-    !props.editor.upsert({ ...clip, [key]: value })
-  )
-    input.value = String(clip[key]);
+    !props.editor.upsert(key === 'durationFrames' ? fitAudioFades(next) : next)
+  ) {
+    input.value = String(clip[key] ?? 0);
+  }
 }
 function trim(clip: AudioClip, fromStart: boolean) {
   if (!canTrim.value) return;
@@ -164,7 +205,7 @@ function trim(clip: AudioClip, fromStart: boolean) {
         durationFrames: endFrame(clip) - props.frame
       }
     : { durationFrames: elapsed };
-  props.editor.upsert({ ...clip, ...sliced });
+  props.editor.upsert(fitAudioFades({ ...clip, ...sliced }));
 }
 function remove(clip: AudioClip) {
   props.editor.edit({
@@ -202,6 +243,15 @@ function remove(clip: AudioClip) {
         >영상에 들어 있는 목소리와 배경음도 꺼져요.</span
       >
       <button
+        v-if="!showSecondTrack"
+        type="button"
+        :class="smallButton"
+        :disabled="disabled"
+        @click="secondTrack = true"
+      >
+        오디오 트랙 추가
+      </button>
+      <button
         type="button"
         :class="smallButton + ' ml-auto'"
         :disabled="!editor.canUndo || disabled"
@@ -219,18 +269,22 @@ function remove(clip: AudioClip) {
       </button>
     </div>
     <div
-      aria-label="오디오 클립 놓기"
-      class="relative h-9 rounded border border-dashed border-(--edit-separator) bg-black/10"
+      v-for="{ track, clips: laneClips } in rowsForTrack"
+      :key="track"
+      :aria-label="track === 0 ? '오디오 클립 놓기' : '오디오 2 클립 놓기'"
+      class="relative mb-1 h-9 rounded border border-dashed border-(--edit-separator) bg-black/10"
       @dragover="allowDrop"
-      @drop="drop"
+      @drop="drop($event, track)"
     >
       <span
-        v-if="!clipRows.length"
+        v-if="!laneClips.length"
         class="pointer-events-none absolute left-2 top-2.5 text-[10px] text-(--edit-secondary)"
-        >미디어에서 음악을 끌어다 놓으세요.</span
+        >{{
+          track === 0 ? '미디어에서 음악을 끌어다 놓으세요.' : '오디오 2'
+        }}</span
       >
       <button
-        v-for="{ clip, name } in clipRows"
+        v-for="{ clip, name } in laneClips"
         :key="clip.id"
         type="button"
         :aria-label="`${name} · ${frameLabel(clip.startFrame)}부터`"
@@ -262,19 +316,21 @@ function remove(clip: AudioClip) {
       aria-label="선택한 음악 클립 편집"
     >
       <label
-        v-for="{ key, label, min, max } in fields"
+        v-for="{ key, label, min, max } in fields.filter(
+          ({ key }) => showFades || !key.startsWith('fade')
+        )"
         :key="active.id + key"
         class="flex items-center gap-1"
       >
         {{ label }}
         <input
-          :key="active[key]"
+          :key="active[key] ?? 0"
           :aria-label="label"
           type="number"
           :min="min"
           :max="max"
           step="1"
-          :value="active[key]"
+          :value="active[key] ?? 0"
           :disabled="disabled"
           class="w-14 rounded border border-(--edit-separator) bg-black/15 px-1 py-0.5 tabular-nums focus-visible:outline-(--edit-accent)"
           @keydown.enter.prevent="
@@ -283,6 +339,37 @@ function remove(clip: AudioClip) {
           @blur="changeField($event, active, key)"
         />
       </label>
+      <label class="flex items-center gap-1">
+        트랙
+        <select
+          aria-label="음악 클립 트랙"
+          :value="audioTrack(active)"
+          :disabled="disabled"
+          class="min-h-7 rounded border border-(--edit-separator) bg-(--edit-panel) px-1.5"
+          @change="
+            (event) => {
+              const track = Number(
+                (event.currentTarget as HTMLSelectElement).value
+              ) as AudioTrack;
+              if (!editor.upsert({ ...active!, track }))
+                (event.currentTarget as HTMLSelectElement).value = String(
+                  audioTrack(active!)
+                );
+            }
+          "
+        >
+          <option :value="0">오디오 1</option>
+          <option :value="1">오디오 2</option>
+        </select>
+      </label>
+      <button
+        type="button"
+        :class="smallButton"
+        :aria-expanded="showFades"
+        @click="showFades = !showFades"
+      >
+        페이드
+      </button>
       <button
         type="button"
         :class="smallButton"

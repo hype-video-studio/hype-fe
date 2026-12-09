@@ -13,6 +13,7 @@ import {
   type Arrangement,
   type AudioClip,
   type AudioMedia,
+  type AudioTrack,
   type AudioView
 } from '#shared/studio-audio';
 
@@ -114,7 +115,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
       !canPlace(clip, others, asset.durationFrames)
     ) {
       error.value =
-        '다른 음악과 겹치거나 영상·음원 길이를 벗어나는 위치에는 놓을 수 없어요.';
+        '같은 트랙의 다른 음악과 겹치거나 영상·음원 길이를 벗어나는 위치에는 놓을 수 없어요.';
       return false;
     }
     edit({
@@ -124,7 +125,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     return true;
   }
 
-  function place(id: string, frame: number) {
+  function place(id: string, frame: number, track: AudioTrack = 0) {
     const asset = media.value.find((item) => item.id === id);
     if (!asset || operation.value) return null;
     const clip = {
@@ -133,6 +134,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
       startFrame: frame,
       sourceInFrame: 0,
       durationFrames: Math.min(asset.durationFrames, TOTAL_FRAMES - frame),
+      track,
       volume: 70,
       muted: false
     };
