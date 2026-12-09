@@ -50,6 +50,7 @@ export type VideoPlan = {
     shots: { cutIndex: number; startSecond: number; endSecond: number }[];
   }[];
   segmentStatuses?: SegmentStatus[];
+  segmentProgress?: (number | null)[];
   readySegments: number;
   maximumSeconds: number | null;
   maximumReferences: number | null;

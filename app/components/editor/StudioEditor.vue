@@ -88,7 +88,12 @@ function clipProgressFor(view: StudioView, index: number, generating: boolean) {
     return clipProgress.ready;
   }
   if (generating || view.status === 'VIDEO_PENDING') {
-    if (status === 'SUBMITTED') return clipProgress.generating;
+    if (status === 'SUBMITTED') {
+      const percent = plan?.segmentProgress?.[index];
+      return percent === null || percent === undefined
+        ? clipProgress.generating
+        : { ...clipProgress.generating, label: '생성 중 · ' + percent + '%' };
+    }
     if (
       status === 'SUBMITTING' ||
       (generating && index === (plan?.readySegments ?? 0))
@@ -558,6 +563,19 @@ function editDraft(next: ScriptDraft | null) {
   saveError.value = '';
   draft.value = next;
 }
+const generationPercent = computed(() => {
+  const indices = renderingIndices.value;
+  if (!indices.length) return 0;
+  const plan = videoPlan.value;
+  const total = indices.reduce(
+    (sum, index) =>
+      sum +
+      (plan?.segmentProgress?.[index] ??
+        (plan?.segmentStatuses?.[index] === 'READY' ? 100 : 0)),
+    0
+  );
+  return Math.floor(total / indices.length);
+});
 const generatedMusic = computed(
   () => !props.view.uploadedAudio && props.selection.audioMode !== 'SILENT'
 );
@@ -1304,10 +1322,14 @@ const newRequestId = () => crypto.randomUUID();
               class="mb-1 block tabular-nums"
               >{{ attempt ? '새 클립' : '영상' }} {{ renderedClips }} /{{ ' '
               }}{{ renderingIndices.length }} 완료 ·
-              {{
-                Math.floor((100 * renderedClips) / renderingIndices.length)
-              }}%</span
-            >{{
+              {{ generationPercent }}%</span
+            ><progress
+              v-if="renderingIndices.length > 0"
+              :value="generationPercent"
+              max="100"
+              aria-label="영상 클립 진행률"
+              class="mb-1 block h-1 w-full accent-(--edit-accent)"
+            />{{
               view.errorCode === 'QUEUE_FULL'
                 ? videoPlan &&
                   videoPlan.readySegments === videoPlan.segments.length
