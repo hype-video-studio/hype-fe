@@ -1,9 +1,10 @@
-import { HypeCardLogo } from '@/features/home/components/hype-card-logo';
+import { Suspense } from 'react';
 import { InspirationCarousel } from '@/features/home/components/inspiration-carousel';
 import { ChatComposer } from '@/features/flow/components/chat-composer';
 import { HeroMatrixLogo } from '@/features/home/components/hero-matrix-logo';
+import { RecentHype } from '@/features/home/components/recent-hype';
 
-export default function Home() {
+export default function Home({ searchParams }: PageProps<'/'>) {
   return (
     <>
       <section className="flex flex-col items-center">
@@ -23,12 +24,9 @@ export default function Home() {
         <h2 id="recent-hype-title" className="mb-4 text-2xl font-normal">
           최근 제작한 Hype
         </h2>
-        <div className="relative isolate flex h-[360px] w-80 max-w-full items-center justify-center overflow-hidden rounded-2xl bg-black p-6">
-          <HypeCardLogo />
-          <p className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/60 via-black/30 to-transparent px-4 pt-6 pb-4 text-sm font-medium text-white">
-            아직 제작한 Hype가 없습니다.
-          </p>
-        </div>
+        <Suspense fallback={<output className="text-sm text-white/65">최근 작업을 불러오고 있어요.</output>}>
+          <RecentHype searchParams={searchParams} />
+        </Suspense>
       </section>
     </>
   );

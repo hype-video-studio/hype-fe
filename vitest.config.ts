@@ -8,7 +8,6 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.{ts,tsx}'],
     environment: 'node',
-    passWithNoTests: true,
     restoreMocks: true
   }
 });

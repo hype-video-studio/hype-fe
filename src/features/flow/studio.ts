@@ -1,0 +1,111 @@
+import { apiUrl } from '@/lib/api-url';
+import type { Idea } from './model';
+
+export const TOTAL_SECONDS = 30;
+
+export type Photo = {
+  url: string;
+  sourceUrl: string | null;
+  credit: string;
+  license: string;
+  licenseUrl?: string | null;
+  contentHash?: string | null;
+  origin?: 'AI' | 'UPLOAD' | null;
+};
+
+export type ScriptCut = {
+  title: string;
+  place: string;
+  scene: string;
+  motion: string;
+  lyric: string | null;
+  photo: Photo | null;
+  startSecond: number;
+  endSecond: number;
+  continuePrevious: boolean;
+};
+
+export type Script = {
+  title: string;
+  musicStyle: string | null;
+  cuts: ScriptCut[];
+};
+
+export type AudioMode = 'SILENT' | 'INSTRUMENTAL' | 'VOCAL';
+
+export type Selection = Pick<Idea, 'title' | 'hook'> & {
+  kind: Idea['kind'] | 'story' | 'education' | 'trend';
+  audioMode: AudioMode;
+};
+
+export type SegmentStatus = 'WAITING' | 'SUBMITTING' | 'SUBMITTED' | 'READY' | 'FAILED';
+
+export type ClipRedo = { index: number; segments: number[]; cuts: number[] };
+
+export type VideoPlan = {
+  segments: {
+    startSecond: number;
+    endSecond: number;
+    renderSeconds: number;
+    shots: { cutIndex: number; startSecond: number; endSecond: number }[];
+  }[];
+  segmentStatuses?: SegmentStatus[];
+  readySegments: number;
+  maximumSeconds: number | null;
+  maximumReferences: number | null;
+  continuityBreaks?: number[];
+};
+
+export type StudioView = {
+  prompt: string;
+  status:
+    | 'SCRIPT_PENDING'
+    | 'SCRIPT_FAILED'
+    | 'REVIEW'
+    | 'VIDEO_PENDING'
+    | 'VIDEO_FAILED'
+    | 'VIDEO_UNCERTAIN'
+    | 'COMPLETE'
+    | null;
+  selection: Selection | null;
+  script: Script | null;
+  scriptRevision: string | null;
+  videoRevision?: string | null;
+  scriptEditable: boolean;
+  videoPlan: VideoPlan | null;
+  readyAssets: number;
+  totalAssets: number;
+  uploadedAudio: boolean;
+  audioRecoverable?: boolean;
+  localPhotoVideo?: boolean;
+  errorCode: string | null;
+  renders?: {
+    published: string | null;
+    attempt: string | null;
+    replacedSegments: number[];
+    versions: {
+      id: string;
+      legacy: boolean;
+      segments: VideoPlan['segments'];
+      replacedSegments: number[];
+    }[];
+    plan: {
+      provider: string;
+      available: boolean;
+      fullRequests: number | null;
+      clips: ClipRedo[];
+    } | null;
+  } | null;
+};
+
+export function studioUrl(id: string) {
+  return apiUrl + '/api/flows/' + encodeURIComponent(id) + '/studio';
+}
+
+export function studioEditorHref(id: string) {
+  return '/edit?flow=' + encodeURIComponent(id);
+}
+
+export function timecode(seconds: number) {
+  return '00:' + String(seconds).padStart(2, '0');
+}

@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { apiUrl } from '@/lib/api-url';
 import { getSessionCookieHeader } from '@/lib/session-cookie';
@@ -30,5 +31,6 @@ export async function startFlow(_previousError: string, formData: FormData) {
     return '주제를 저장하지 못했습니다. 다시 시도해 주세요.';
   }
 
+  revalidatePath('/');
   redirect(`/flow/${encodeURIComponent(id)}`);
 }
