@@ -3,6 +3,7 @@ import {
   followsSource,
   picturePositions,
   pictureNeedsRender,
+  samePictureEdit,
   type PictureArrangement,
   type PictureTimelineView
 } from '#shared/studio-timeline';
@@ -39,11 +40,7 @@ export function usePictureTimeline(endpoint: () => string | null) {
   const loading = shallowRef(false);
   const saving = shallowRef(false);
   const reloadCount = shallowRef(0);
-  const dirty = computed(
-    () =>
-      draft.value?.clips !== saved.value?.clips ||
-      draft.value?.markers !== saved.value?.markers
-  );
+  const dirty = computed(() => !samePictureEdit(draft.value, saved.value));
   const edited = computed(() => {
     if (!draft.value || !view.value) return false;
     const original = view.value.original.clips;
@@ -120,8 +117,11 @@ export function usePictureTimeline(endpoint: () => string | null) {
             view.value = data;
             saved.value = data?.arrangement ?? null;
             const local = saved.value ? readDraft(url) : null;
-            draft.value = local ?? saved.value;
-            if (local && local.revision !== saved.value?.revision) {
+            const recovered =
+              local && !samePictureEdit(local, saved.value) ? local : null;
+            draft.value = recovered ?? saved.value;
+            if (!recovered) syncDraftStorage();
+            if (recovered && recovered.revision !== saved.value?.revision) {
               conflict.value = true;
               error.value = '다른 창에서 영상 타임라인이 변경됐어요.';
             }

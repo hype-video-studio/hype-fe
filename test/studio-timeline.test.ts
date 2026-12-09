@@ -6,6 +6,7 @@ import {
   pictureAt,
   picturePositions,
   rollPicture,
+  samePictureEdit,
   snapPictureFrame,
   splitPicture
 } from '../shared/studio-timeline';
@@ -59,5 +60,29 @@ describe('picture timeline', () => {
     expect(captionsFile(fragments, labels)).toContain(
       '00:00:05.000 --> 00:00:09.000\nA &lt; B'
     );
+  });
+  it('recognizes an already committed draft when only the revision and default fade fields differ', () => {
+    const draft = {
+      revision: 0,
+      clips,
+      markers: [{ frame: 6, label: 'Marker' }]
+    };
+    const saved = {
+      ...draft,
+      revision: 1,
+      clips: clips.map((clip) => ({
+        ...clip,
+        fadeInFrames: null,
+        fadeOutFrames: 0
+      }))
+    };
+    expect(samePictureEdit(draft, saved)).toBe(true);
+    expect(
+      samePictureEdit(draft, {
+        ...saved,
+        clips: movePicture(saved.clips, 'one', 3)
+      })
+    ).toBe(false);
+    expect(samePictureEdit(draft, { ...saved, markers: [] })).toBe(false);
   });
 });

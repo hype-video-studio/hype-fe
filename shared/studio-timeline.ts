@@ -35,6 +35,39 @@ export type PictureTimelineView = {
   arrangement: PictureArrangement;
 };
 
+export function samePictureEdit(
+  left: PictureArrangement | null,
+  right: PictureArrangement | null
+) {
+  if (left === right) return true;
+  if (
+    !left ||
+    !right ||
+    left.clips.length !== right.clips.length ||
+    left.markers.length !== right.markers.length
+  )
+    return false;
+  const sameClips = left.clips.every((clip, index) => {
+    const other = right.clips[index];
+    return (
+      clip.id === other.id &&
+      clip.cutIndex === other.cutIndex &&
+      clip.sourceInFrame === other.sourceInFrame &&
+      clip.sourceOutFrame === other.sourceOutFrame &&
+      (clip.fadeInFrames ?? 0) === (other.fadeInFrames ?? 0) &&
+      (clip.fadeOutFrames ?? 0) === (other.fadeOutFrames ?? 0)
+    );
+  });
+  return (
+    sameClips &&
+    left.markers.every(
+      (marker, index) =>
+        marker.frame === right.markers[index].frame &&
+        marker.label === right.markers[index].label
+    )
+  );
+}
+
 export function picturePositions(clips: PictureClip[]) {
   let endFrame = 0;
   return clips.map((clip) => {
