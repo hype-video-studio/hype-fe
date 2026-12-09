@@ -180,14 +180,18 @@ export function timelineCaptions(
     endFrame: number;
     text: string;
   }> = [];
-  for (const { clip, startFrame, endFrame } of picturePositions(clips)) {
-    const text = cuts[clip.cutIndex]?.caption.trim();
-    if (!text) continue;
-    const previous = captions.at(-1);
-    if (previous?.endFrame === startFrame && previous.text === text) {
-      previous.endFrame = endFrame;
-    } else {
-      captions.push({ startFrame, endFrame, text });
+  for (const { clip, startFrame: timelineStart } of picturePositions(clips)) {
+    for (const source of cuts) {
+      const first = Math.max(clip.sourceInFrame, source.startFrame);
+      const end = Math.min(clip.sourceOutFrame, source.endFrame);
+      const text = source.caption?.trim();
+      if (first >= end || !text) continue;
+      const startFrame = timelineStart + first - clip.sourceInFrame;
+      const endFrame = timelineStart + end - clip.sourceInFrame;
+      const previous = captions.at(-1);
+      if (previous?.endFrame === startFrame && previous.text === text)
+        previous.endFrame = endFrame;
+      else captions.push({ startFrame, endFrame, text });
     }
   }
   return captions;

@@ -46,11 +46,11 @@ describe('picture timeline', () => {
     expect(snapPictureFrame(101, [0, 96, 216], 3)).toBe(101);
   });
   it('remaps captions to the moved clips and joins matching adjacent fragments', () => {
-    const labels = ['A < B', 'B & C', 'C', 'D'].map((caption) => ({
+    const labels = ['A < B', 'B & C', 'C', 'D'].map((caption, index) => ({
       title: caption,
       caption,
-      startFrame: 0,
-      endFrame: 0
+      startFrame: clips[index].sourceInFrame,
+      endFrame: clips[index].sourceOutFrame
     }));
     const fragments = splitPicture(movePicture(clips, 'two', 0), 1, 'fragment');
     expect(captionsFile(fragments, labels)).toContain(

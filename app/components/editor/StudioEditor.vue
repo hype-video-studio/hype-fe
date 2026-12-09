@@ -242,7 +242,7 @@ onMounted(() => {
 const cuts = computed(() => props.script?.cuts ?? []);
 const active = computed(() => {
   return (
-    currentPicture.value?.clip.cutIndex ??
+    sourceCutIndex.value ??
     Math.max(
       0,
       cuts.value.findLastIndex((cut) => cut.startSecond <= time.value)
@@ -316,10 +316,19 @@ const captionVisible = shallowRef(false);
 const currentPicture = computed(() =>
   pictureAt(pictureTimeline.positions, audioFrame.value)
 );
-const caption = computed(() => {
-  const clip = currentPicture.value?.clip;
-  return clip && pictureTimeline.view?.sourceCuts[clip.cutIndex]?.caption;
+const sourceCutIndex = computed(() => {
+  const source = currentPicture.value?.sourceFrame;
+  if (source === undefined || !pictureTimeline.view) return undefined;
+  const index = pictureTimeline.view.sourceCuts.findIndex(
+    (cut) => cut.startFrame <= source && source < cut.endFrame
+  );
+  return index >= 0 ? index : undefined;
 });
+const caption = computed(() =>
+  sourceCutIndex.value === undefined
+    ? undefined
+    : pictureTimeline.view?.sourceCuts[sourceCutIndex.value]?.caption
+);
 const zoom = shallowRef(1);
 const snap = shallowRef(true);
 const exporting = shallowRef(false);
