@@ -217,7 +217,10 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     return next;
   }
 
-  async function commit(picture?: { version: string | null }) {
+  async function commit(picture?: {
+    version: string | null;
+    timelineRevision?: number;
+  }) {
     if (operation.value || !saved.value) return;
     const signal = project;
     const current = endpoint.value;
@@ -232,7 +235,8 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           revision: snapshot.revision,
-          pictureVersion: picture.version
+          pictureVersion: picture.version,
+          timelineRevision: picture.timelineRevision
         }),
         signal
       });

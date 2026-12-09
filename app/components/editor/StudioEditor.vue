@@ -9,6 +9,8 @@ import {
 } from 'vue';
 import {
   ArrowDownToLine,
+  Captions,
+  FileText,
   Film,
   FolderOpen,
   ListVideo,
@@ -45,7 +47,15 @@ import StudioAudioLane from '~/components/editor/StudioAudioLane.vue';
 import StudioAudioMedia from '~/components/editor/StudioAudioMedia.vue';
 import StudioAudioPlayback from '~/components/editor/StudioAudioPlayback.vue';
 import { useAudioEditor } from '~/composables/useAudioEditor';
-import { EDITOR_FPS as fps } from '#shared/studio-audio';
+import StudioPictureLane from '~/components/editor/StudioPictureLane.vue';
+import { usePictureTimeline } from '~/composables/usePictureTimeline';
+import { usePicturePreview } from '~/composables/usePicturePreview';
+import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
+import {
+  captionsFile,
+  pictureAt,
+  snapPictureFrame
+} from '#shared/studio-timeline';
 const heading =
   'flex h-11 shrink-0 items-center gap-2 px-4 text-xs font-semibold';
 const panel =
@@ -207,12 +217,15 @@ onMounted(() => {
   onBeforeUnmount(() => query.removeEventListener('change', update));
 });
 const cuts = computed(() => props.script?.cuts ?? []);
-const active = computed(() =>
-  Math.max(
-    0,
-    cuts.value.findLastIndex((cut) => cut.startSecond <= time.value)
-  )
-);
+const active = computed(() => {
+  return (
+    currentPicture.value?.clip.cutIndex ??
+    Math.max(
+      0,
+      cuts.value.findLastIndex((cut) => cut.startSecond <= time.value)
+    )
+  );
+});
 const current = computed(() => cuts.value[active.value]);
 const renders = computed(() => props.view.renders);
 const versions = computed(() => renders.value?.versions ?? []);
@@ -249,6 +262,45 @@ const canPreview = computed(
 );
 watch(canPreview, (available) => {
   if (!available) stopPlayback();
+});
+const timelineEndpoint = computed(() =>
+  complete.value && !viewingAttempt.value
+    ? props.url + '/timeline' + versionQuery.value
+    : null
+);
+const pictureTimeline = usePictureTimeline(() => timelineEndpoint.value);
+const {
+  rendered: renderedPicture,
+  preparing: preparingPicture,
+  error: pictureError,
+  signature: pictureSignature,
+  prepare: preparePicture
+} = usePicturePreview(
+  () => props.url,
+  () => versionQuery.value,
+  pictureTimeline
+);
+const pictureUrl = computed(
+  () => renderedPicture.value ?? props.url + '/video' + versionQuery.value
+);
+const needsPictureRender = computed(
+  () => pictureTimeline.reordered && !renderedPicture.value
+);
+const captionVisible = shallowRef(false);
+const currentPicture = computed(() =>
+  pictureAt(pictureTimeline.positions, audioFrame.value)
+);
+const caption = computed(() => {
+  const clip = currentPicture.value?.clip;
+  return clip && pictureTimeline.view?.sourceCuts[clip.cutIndex]?.caption;
+});
+const zoom = shallowRef(1);
+const snap = shallowRef(true);
+const exporting = shallowRef(false);
+
+watch(pictureSignature, () => {
+  stopPlayback();
+  seek(time.value);
 });
 const displayDefault = computed(() => currentPreview.value === published.value);
 const review = computed(
@@ -383,12 +435,14 @@ const mediaCards = computed(() => {
         progress: null
       }));
 });
-const activeMedia = computed(() =>
-  Math.max(
+const activeMedia = computed(() => {
+  const source = currentPicture.value;
+  const seconds = source ? source.sourceFrame / fps : time.value;
+  return Math.max(
     0,
-    mediaCards.value.findLastIndex((card) => card.start <= time.value)
-  )
-);
+    mediaCards.value.findLastIndex((card) => card.start <= seconds)
+  );
+});
 const selectedMedia = computed(() =>
   chosenMedia.value !== null && chosenMedia.value < mediaCards.value.length
     ? chosenMedia.value
@@ -510,8 +564,93 @@ watch(
 );
 function seek(seconds: number) {
   const next = Math.min(TOTAL_SECONDS, Math.max(0, seconds));
-  if (video.value?.readyState) video.value.currentTime = next;
   time.value = next;
+  const player = video.value;
+  if (!player?.readyState) return;
+  const mapped = needsPictureRender.value
+    ? pictureAt(pictureTimeline.positions, Math.floor(next * fps + 0.000001))
+    : null;
+  player.currentTime = mapped ? (mapped.sourceFrame + 0.5) / fps : next;
+}
+function seekSource(seconds: number) {
+  const frame = Math.min(TOTAL_FRAMES - 1, Math.round(seconds * fps));
+  const entry = pictureTimeline.positions.find(
+    ({ clip }) => clip.sourceInFrame <= frame && frame < clip.sourceOutFrame
+  );
+  seek(
+    entry
+      ? (entry.startFrame + frame - entry.clip.sourceInFrame) / fps
+      : seconds
+  );
+}
+function seekRuler(event: Event) {
+  const input = event.currentTarget as HTMLInputElement;
+  const frame = Math.round(input.valueAsNumber * fps);
+  const points = [
+    ...pictureTimeline.positions.map(({ startFrame }) => startFrame),
+    ...(pictureTimeline.draft?.markers.map((marker) => marker.frame) ?? []),
+    TOTAL_FRAMES
+  ];
+  const width = input.getBoundingClientRect().width;
+  const drag = pointerScrub.value && width > 0;
+  seek(
+    (snap.value && drag
+      ? snapPictureFrame(frame, points, Math.ceil((7 * TOTAL_FRAMES) / width))
+      : frame) / fps
+  );
+}
+const pointerScrub = shallowRef(false);
+function refreshTime(event: Event) {
+  const player = event.currentTarget as HTMLVideoElement;
+  if (needsPictureRender.value || player.currentSrc !== pictureUrl.value)
+    return;
+  time.value = player.currentTime;
+}
+function metadataLoaded() {
+  seek(time.value);
+}
+function timelineThumbnail(index: number) {
+  return hasPhoto(index) ? photoSrc(index) : undefined;
+}
+function timelineFrame(frame: number) {
+  return props.url + '/timeline/frames/' + frame + versionQuery.value;
+}
+function downloadCaptions() {
+  if (!pictureTimeline.draft || !pictureTimeline.view) return;
+  const captions = captionsFile(
+    pictureTimeline.draft.clips,
+    pictureTimeline.view.sourceCuts
+  );
+  const url = URL.createObjectURL(new Blob([captions], { type: 'text/vtt' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'hype-captions.vtt';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+async function downloadEdit() {
+  if (exporting.value || audioEditor.operation) return;
+  exporting.value = true;
+  const source = timelineEndpoint.value;
+  const version = effectiveVersion.value ?? null;
+  try {
+    const picture = pictureTimeline.draft
+      ? await pictureTimeline.persist()
+      : null;
+    if (
+      source !== timelineEndpoint.value ||
+      (pictureTimeline.draft && !picture)
+    )
+      return;
+    await audioEditor.commit({
+      version,
+      timelineRevision: picture?.revision
+    });
+  } finally {
+    exporting.value = false;
+  }
 }
 function stopPlayback() {
   video.value?.pause();
@@ -519,7 +658,7 @@ function stopPlayback() {
   previewFrame = 0;
   playing.value = false;
 }
-function togglePlayback() {
+async function togglePlayback() {
   const player = video.value;
   if (playing.value) {
     stopPlayback();
@@ -527,6 +666,13 @@ function togglePlayback() {
   }
   if (time.value >= TOTAL_SECONDS) seek(0);
   if (player) {
+    if (needsPictureRender.value) {
+      const source = await preparePicture();
+      if (!source) return;
+      await nextTick();
+      if (pictureUrl.value !== source || video.value !== player) return;
+      player.load();
+    }
     void player.play().catch(() => (playing.value = false));
     return;
   }
@@ -696,7 +842,7 @@ const newRequestId = () => crypto.randomUUID();
                 () => {
                   chosenMedia = index;
                   redo = null;
-                  seek(card.start);
+                  seekSource(card.start);
                 }
               "
               class="block w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
@@ -935,7 +1081,7 @@ const newRequestId = () => crypto.randomUUID();
                     return message;
                   }
             "
-            :onSelect="seek"
+            :onSelect="seekSource"
             :onEdit="editDraft"
             :onSave="saveCurrentScript"
           /><template v-else
@@ -1147,64 +1293,21 @@ const newRequestId = () => crypto.randomUUID();
             >
               대본 다시 시도</button
             ><button
-              v-if="complete && audioEditor.modifiedSound"
+              v-if="
+                complete &&
+                (audioEditor.modifiedSound || pictureTimeline.reordered)
+              "
               :class="action"
               type="button"
-              :disabled="Boolean(audioEditor.operation)"
-              @click="audioEditor.commit({ version: effectiveVersion ?? null })"
+              :disabled="
+                Boolean(audioEditor.operation) ||
+                pictureTimeline.saving ||
+                exporting
+              "
+              @click="downloadEdit"
             >
               <ArrowDownToLine :size="14" aria-hidden="true" />
-              {{
-                audioEditor.operation === 'export'
-                  ? '음악 합치는 중…'
-                  : '편집 영상 다운로드'
-              }}</button
-            ><a
-              v-else-if="complete"
-              :class="action"
-              :href="
-                url +
-                '/video' +
-                (versionQuery ? versionQuery + '&' : '?') +
-                'download=true'
-              "
-              ><ArrowDownToLine :size="14" aria-hidden="true" /> 영상
-              다운로드</a
-            ><button
-              v-if="
-                !preparing &&
-                script &&
-                view.status !== 'SCRIPT_FAILED' &&
-                (!complete || view.status === 'VIDEO_FAILED')
-              "
-              :class="action"
-              type="button"
-              @click="onGenerate"
-              :aria-describedby="draft ? editHintId : undefined"
-              :disabled="
-                Boolean(draft) ||
-                !review ||
-                (view.scriptEditable && missing > 0) ||
-                cannotGroup ||
-                unsupportedLocalPhotos ||
-                (missingLyrics && !view.videoRevision) ||
-                busy ||
-                uploading ||
-                saving ||
-                recovering
-              "
-            >
-              <LoaderCircle
-                v-if="videoPlan?.segmentStatuses?.includes('SUBMITTED')"
-                class="size-4 animate-spin motion-reduce:animate-none"
-                aria-hidden="true"
-              />{{
-                busy
-                  ? '영상 만드는 중'
-                  : view.status === 'VIDEO_FAILED'
-                    ? '영상 다시 시도'
-                    : '영상 생성'
-              }}
+              {{ exporting ? '편집 영상 만드는 중…' : '편집 영상 다운로드' }}
             </button>
           </div>
         </div></Cell
@@ -1236,31 +1339,22 @@ const newRequestId = () => crypto.randomUUID();
           <video
             v-if="complete"
             ref="video"
-            :src="url + '/video' + versionQuery"
+            :src="pictureUrl"
             :poster="hasPhoto(active) ? photoSrc(active) : undefined"
             aria-label="완성된 홍보 영상"
             playsinline
             preload="metadata"
             crossorigin="use-credentials"
-            @loadedmetadata="
-              ({ currentTarget }) => {
-                (currentTarget as HTMLVideoElement).currentTime = time;
-              }
-            "
-            @timeupdate="
-              ({ currentTarget }) =>
-                (time = (currentTarget as HTMLVideoElement).currentTime)
-            "
-            @seeked="
-              ({ currentTarget }) =>
-                (time = (currentTarget as HTMLVideoElement).currentTime)
-            "
+            @loadedmetadata="metadataLoaded"
+            @timeupdate="refreshTime"
+            @seeked="refreshTime"
             @play="() => (playing = true)"
             @pause="() => (playing = false)"
             @ended="() => (playing = false)"
             class="absolute inset-0 size-full object-contain"
           >
             <track
+              v-if="!pictureTimeline.view"
               kind="captions"
               label="한국어"
               srclang="ko"
@@ -1304,6 +1398,31 @@ const newRequestId = () => crypto.randomUUID();
                   aria-hidden="true"
                   class="text-(--edit-secondary)" /></template></template
           ></template>
+          <div
+            v-if="preparingPicture"
+            role="status"
+            class="absolute inset-0 flex items-center justify-center gap-2 bg-black/45 text-xs"
+          >
+            <LoaderCircle
+              :size="16"
+              aria-hidden="true"
+              class="animate-spin motion-reduce:animate-none"
+            />
+            편집 영상 준비 중
+          </div>
+          <p
+            v-if="pictureError"
+            role="alert"
+            class="absolute inset-x-4 bottom-3 rounded bg-black/80 px-3 py-2 text-xs text-red-300"
+          >
+            {{ pictureError }}
+          </p>
+          <p
+            v-if="captionVisible && caption"
+            class="pointer-events-none absolute bottom-[10%] max-w-[min(85%,48vh)] rounded bg-black/85 px-2 py-1 text-center text-sm text-white"
+          >
+            {{ caption }}
+          </p>
           <StudioAudioPlayback
             v-if="audioEditor.draft.clips.length"
             :url="url"
@@ -1321,14 +1440,14 @@ const newRequestId = () => crypto.randomUUID();
             type="button"
             :class="tool"
             aria-label="이전 프레임"
-            @click="() => seek((video?.currentTime ?? time) - 1 / fps)"
+            @click="() => seek((audioFrame - 1) / fps)"
           >
             <SkipBack :size="14" /></button
           ><button
             type="button"
             :class="tool"
             :aria-label="playing ? '일시 정지' : '재생'"
-            :disabled="!canPreview"
+            :disabled="!canPreview || preparingPicture"
             @click="togglePlayback"
           >
             <Pause v-if="playing" :size="16" /><Play
@@ -1339,7 +1458,7 @@ const newRequestId = () => crypto.randomUUID();
             type="button"
             :class="tool"
             aria-label="다음 프레임"
-            @click="() => seek((video?.currentTime ?? time) + 1 / fps)"
+            @click="() => seek((audioFrame + 1) / fps)"
           >
             <SkipForward :size="14" />
           </button>
@@ -1384,6 +1503,26 @@ const newRequestId = () => crypto.randomUUID();
             </div>
           </div>
           <button
+            v-if="pictureTimeline.view"
+            type="button"
+            :class="tool"
+            aria-label="자막"
+            :aria-pressed="captionVisible"
+            @click="captionVisible = !captionVisible"
+          >
+            <Captions :size="15" aria-hidden="true" />
+          </button>
+          <button
+            v-if="pictureTimeline.view"
+            type="button"
+            :class="tool"
+            aria-label="편집 자막 다운로드"
+            title="자막 파일 다운로드"
+            @click="downloadCaptions"
+          >
+            <FileText :size="14" aria-hidden="true" />
+          </button>
+          <button
             type="button"
             :class="tool"
             aria-label="전체 화면"
@@ -1402,11 +1541,39 @@ const newRequestId = () => crypto.randomUUID();
         :row="desktop ? 1 : 2"
         :class="panel"
         ><h2 :class="heading">
-          <ListVideo :size="16" /> 타임라인<span
-            class="ml-auto font-normal text-(--edit-secondary)"
+          <ListVideo :size="16" /> 타임라인
+          <span v-if="pictureTimeline.view" class="flex items-center gap-1">
+            <button
+              type="button"
+              :class="tool"
+              aria-label="타임라인 축소"
+              :disabled="zoom <= 1"
+              @click="zoom--"
+            >
+              −
+            </button>
+            <button
+              type="button"
+              :class="tool"
+              aria-label="타임라인 확대"
+              :disabled="zoom >= 4"
+              @click="zoom++"
+            >
+              +
+            </button>
+            <button
+              type="button"
+              class="rounded border border-(--edit-separator) px-1.5 py-0.5 text-[11px] aria-pressed:text-(--edit-accent)"
+              :aria-pressed="snap"
+              @click="snap = !snap"
+            >
+              스냅
+            </button>
+          </span>
+          <span class="ml-auto font-normal text-(--edit-secondary)"
             ><span
               v-if="videoPlan"
-              class="mr-3"
+              class="mr-3 hidden sm:inline"
               :title="
                 videoPlan.maximumSeconds && videoPlan.maximumReferences
                   ? `요청당 최대 ${videoPlan.maximumSeconds}초 · 사진 ${videoPlan.maximumReferences}장`
@@ -1417,107 +1584,130 @@ const newRequestId = () => crypto.randomUUID();
           >
         </h2>
         <div class="min-h-0 flex-1 overflow-auto px-4 pb-3">
-          <div class="relative min-w-[360px]">
-            <div
-              class="relative flex h-7 justify-between border-b border-(--edit-separator) text-[10px] text-(--edit-secondary)"
-            >
-              <span v-for="s in [0, 5, 10, 15, 20, 25, 30]" :key="s">{{
-                timecode(s)
-              }}</span><input
-                aria-label="타임라인 재생 위치"
-                type="range"
-                :min="0"
-                :max="TOTAL_SECONDS"
-                :step="1 / fps"
-                :value="Math.min(time, TOTAL_SECONDS)"
-                @input="
-                  (event) =>
-                    seek(
-                      (event.currentTarget as HTMLInputElement).valueAsNumber
-                    )
-                "
-                class="absolute inset-0 size-full cursor-crosshair opacity-0 focus-visible:opacity-100"
-              />
-            </div>
-            <ol class="mt-2 flex gap-0.5" aria-label="대본 장면 타임라인">
-              <li
-                v-for="(cut, index) in cuts"
-                :key="cut.startSecond"
-                class="min-w-0 basis-0"
-                :style="{ flexGrow: cut.endSecond - cut.startSecond }"
+          <div
+            :style="{ width: zoom * 100 + '%', minWidth: zoom * 360 + 'px' }"
+          >
+            <div class="relative">
+              <div
+                class="relative flex h-7 justify-between border-b border-(--edit-separator) text-[10px] text-(--edit-secondary)"
               >
-                <button
-                  type="button"
-                  :aria-pressed="active === index"
-                  :title="cut.title"
-                  @click="seek(cut.startSecond)"
-                  class="relative flex h-12 w-full cursor-pointer items-end overflow-hidden rounded-sm border border-(--edit-separator) bg-[#34343a] bg-cover bg-center text-left aria-pressed:border-(--edit-accent) focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
-                  :style="
-                    hasPhoto(index)
-                      ? { backgroundImage: `url(${photoSrc(index)})` }
-                      : undefined
-                  "
+                <span v-for="s in [0, 5, 10, 15, 20, 25, 30]" :key="s">{{
+                  timecode(s)
+                }}</span><input
+                  aria-label="타임라인 재생 위치"
+                  type="range"
+                  :min="0"
+                  :max="TOTAL_SECONDS"
+                  :step="1 / fps"
+                  :value="Math.min(time, TOTAL_SECONDS)"
+                  @pointerdown="pointerScrub = true"
+                  @pointerup="pointerScrub = false"
+                  @pointercancel="pointerScrub = false"
+                  @blur="pointerScrub = false"
+                  @input="seekRuler"
+                  class="absolute inset-0 size-full cursor-crosshair opacity-0 focus-visible:opacity-100"
+                />
+              </div>
+              <StudioPictureLane
+                v-if="pictureTimeline.view"
+                :timeline="pictureTimeline"
+                :busy="exporting"
+                :frame="audioFrame"
+                :thumbnail="timelineThumbnail"
+                :exact-frame="timelineFrame"
+                @seek="(frame) => seek(frame / fps)"
+              />
+              <p
+                v-else-if="pictureTimeline.error"
+                role="alert"
+                class="mt-1 text-xs text-red-300"
+              >
+                {{ pictureTimeline.error }}
+              </p>
+              <ol
+                v-if="!pictureTimeline.view"
+                class="mt-2 flex gap-0.5"
+                aria-label="대본 장면 타임라인"
+              >
+                <li
+                  v-for="(cut, index) in cuts"
+                  :key="cut.startSecond"
+                  class="min-w-0 basis-0"
+                  :style="{ flexGrow: cut.endSecond - cut.startSecond }"
                 >
-                  <span
-                    class="w-full truncate bg-black/65 px-1.5 py-0.5 text-[10px] text-white"
-                    >{{ cut.title }}</span
+                  <button
+                    type="button"
+                    :aria-pressed="active === index"
+                    :title="cut.title"
+                    @click="seek(cut.startSecond)"
+                    class="relative flex h-12 w-full cursor-pointer items-end overflow-hidden rounded-sm border border-(--edit-separator) bg-[#34343a] bg-cover bg-center text-left aria-pressed:border-(--edit-accent) focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
+                    :style="
+                      hasPhoto(index)
+                        ? { backgroundImage: `url(${photoSrc(index)})` }
+                        : undefined
+                    "
                   >
-                </button>
-              </li>
-            </ol>
-            <ol
-              v-if="videoPlan"
-              class="mt-1 flex gap-0.5"
-              aria-label="영상 생성 요청 묶음"
-            >
-              <li
-                v-for="{
-                  segment,
-                  index,
-                  fromCut,
-                  toCut,
-                  cutRange,
-                  label
-                } in timelineSegments"
-                :key="segment.startSecond"
-                class="min-w-0 basis-0"
+                    <span
+                      class="w-full truncate bg-black/65 px-1.5 py-0.5 text-[10px] text-white"
+                      >{{ cut.title }}</span
+                    >
+                  </button>
+                </li>
+              </ol>
+              <ol
+                v-if="videoPlan && !pictureTimeline.reordered"
+                class="mt-1 flex gap-0.5"
+                aria-label="영상 생성 요청 묶음"
+              >
+                <li
+                  v-for="{
+                    segment,
+                    index,
+                    fromCut,
+                    toCut,
+                    cutRange,
+                    label
+                  } in timelineSegments"
+                  :key="segment.startSecond"
+                  class="min-w-0 basis-0"
+                  :style="{
+                    flexGrow: segment.endSecond - segment.startSecond
+                  }"
+                >
+                  <button
+                    type="button"
+                    :title="label"
+                    :aria-label="label"
+                    @click="seekSource(segment.startSecond)"
+                    class="block h-7 w-full cursor-pointer truncate rounded-sm bg-(--edit-accent)/15 px-1.5 text-left text-[11px] text-[CanvasText] hover:bg-(--edit-accent)/25 focus-visible:outline-(--edit-accent)"
+                  >
+                    {{ segment.renderSeconds }}초{{ ' '
+                    }}<span class="text-(--edit-secondary)"
+                      >· {{ cutRange }}</span
+                    >
+                  </button>
+                </li>
+              </ol>
+              <div
+                class="pointer-events-none absolute inset-y-0 w-px bg-current"
+                aria-hidden="true"
                 :style="{
-                  flexGrow: segment.endSecond - segment.startSecond
+                  left:
+                    (Math.min(time, TOTAL_SECONDS) / TOTAL_SECONDS) * 100 + '%'
                 }"
               >
-                <button
-                  type="button"
-                  :title="label"
-                  :aria-label="label"
-                  @click="seek(segment.startSecond)"
-                  class="block h-7 w-full cursor-pointer truncate rounded-sm bg-(--edit-accent)/15 px-1.5 text-left text-[11px] text-[CanvasText] hover:bg-(--edit-accent)/25 focus-visible:outline-(--edit-accent)"
-                >
-                  {{ segment.renderSeconds }}초{{ ' '
-                  }}<span class="text-(--edit-secondary)"
-                    >· {{ cutRange }}</span
-                  >
-                </button>
-              </li>
-            </ol>
-            <div
-              class="pointer-events-none absolute inset-y-0 w-px bg-current"
-              aria-hidden="true"
-              :style="{
-                left:
-                  (Math.min(time, TOTAL_SECONDS) / TOTAL_SECONDS) * 100 + '%'
-              }"
-            >
-              <div class="size-2 -translate-x-1/2 rotate-45 bg-current" />
+                <div class="size-2 -translate-x-1/2 rotate-45 bg-current" />
+              </div>
             </div>
+            <StudioAudioLane
+              v-if="audioEditor.available"
+              class="min-w-[360px]"
+              :editor="audioEditor"
+              :frame="audioFrame"
+              :selected="selectedAudio"
+              @select="selectedAudio = $event"
+            />
           </div>
-          <StudioAudioLane
-            v-if="audioEditor.available"
-            class="min-w-[360px]"
-            :editor="audioEditor"
-            :frame="audioFrame"
-            :selected="selectedAudio"
-            @select="selectedAudio = $event"
-          />
           <div
             class="mt-2 flex min-h-8 flex-wrap items-center gap-2 text-xs text-(--edit-secondary)"
           >
