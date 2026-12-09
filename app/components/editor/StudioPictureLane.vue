@@ -37,8 +37,12 @@ const props = defineProps<{
   thumbnail: (cutIndex: number) => string | undefined;
   exactFrame: (sourceFrame: number) => string;
   sceneAnalysisUrl: string;
+  loopingFrame: number | null;
 }>();
-const emit = defineEmits<{ seek: [frame: number] }>();
+const emit = defineEmits<{
+  seek: [frame: number];
+  reviewJoin: [frame: number];
+}>();
 const selected = defineModel<string | null>('selected', { required: true });
 const movementAnnouncement = shallowRef('');
 const dragged = shallowRef<string | null>(null);
@@ -537,6 +541,19 @@ function removeMarker() {
         "
       >
         경계 비교
+      </button>
+      <button
+        v-if="comparison"
+        type="button"
+        :class="action"
+        :aria-pressed="loopingFrame === selectedPosition.endFrame"
+        @click="emit('reviewJoin', selectedPosition.endFrame)"
+      >
+        {{
+          loopingFrame === selectedPosition.endFrame
+            ? '경계 반복 끄기'
+            : '경계 반복 재생'
+        }}
       </button>
     </div>
     <div

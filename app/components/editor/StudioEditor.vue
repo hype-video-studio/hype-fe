@@ -192,6 +192,11 @@ const failedPhotos = shallowRef<Set<string>>(new Set());
 const failedThumbnails = shallowRef<Set<string>>(new Set());
 const notice = shallowRef('');
 const playing = shallowRef(false);
+const joinLoop = shallowRef<{
+  frame: number;
+  start: number;
+  end: number;
+} | null>(null);
 const audioEditor = useAudioEditor(() => props.url);
 const mediaTab = shallowRef<'video' | 'cut' | 'audio'>('video');
 const selectedPicture = shallowRef<string | null>(null);
@@ -622,6 +627,32 @@ function refreshTime(event: Event) {
     return;
   time.value = player.currentTime;
 }
+watch(
+  [playing, video, joinLoop],
+  ([running, player, range], _previous, onCleanup) => {
+    if (!running || !player || !range) return;
+    const media = player;
+    const { start, end } = range;
+    function repeat(at: number) {
+      if (at >= end - 0.5 / fps && !media.seeking) seek(start);
+    }
+    if (typeof media.requestVideoFrameCallback === 'function') {
+      let pending = 0;
+      function check(_now: number, metadata: VideoFrameCallbackMetadata) {
+        repeat(metadata.mediaTime);
+        if (playing.value && joinLoop.value === range)
+          pending = media.requestVideoFrameCallback(check);
+      }
+      pending = media.requestVideoFrameCallback(check);
+      onCleanup(() => media.cancelVideoFrameCallback(pending));
+    } else {
+      const check = () => repeat(media.currentTime);
+      media.addEventListener('timeupdate', check);
+      onCleanup(() => media.removeEventListener('timeupdate', check));
+    }
+  }
+);
+
 function metadataLoaded() {
   seek(time.value);
 }
@@ -675,17 +706,28 @@ async function downloadEdit() {
   }
 }
 function stopPlayback() {
+  joinLoop.value = null;
   video.value?.pause();
   cancelAnimationFrame(previewFrame);
   previewFrame = 0;
   playing.value = false;
 }
-async function togglePlayback() {
+function togglePlayback() {
+  if (playing.value) stopPlayback();
+  else void startPlayback();
+}
+function reviewJoin(frame: number) {
+  const stop = joinLoop.value?.frame === frame;
+  stopPlayback();
+  if (stop) return;
+  const start = Math.max(0, frame - fps / 2) / fps;
+  const end = Math.min(TOTAL_FRAMES, frame + fps / 2) / fps;
+  joinLoop.value = { frame, start, end };
+  seek(start);
+  void startPlayback();
+}
+async function startPlayback() {
   const player = video.value;
-  if (playing.value) {
-    stopPlayback();
-    return;
-  }
   if (time.value >= TOTAL_SECONDS) seek(0);
   if (player) {
     if (needsPictureRender.value) {
@@ -1722,6 +1764,8 @@ const newRequestId = () => crypto.randomUUID();
                 :scene-analysis-url="
                   url + '/timeline/scene-changes' + versionQuery
                 "
+                :looping-frame="joinLoop?.frame ?? null"
+                @review-join="reviewJoin"
                 @seek="(frame) => seek(frame / fps)"
               />
               <p
