@@ -644,11 +644,12 @@ async function revealAudioTrack(clipId?: string) {
     clipId ? `[data-audio-clip="${CSS.escape(clipId)}"]` : '[data-audio-track]'
   );
   if (!viewport || !target) return;
-  const visible = viewport.getBoundingClientRect();
+  const visibleTop = viewport.getBoundingClientRect().top + viewport.clientTop;
+  const visibleBottom = visibleTop + viewport.clientHeight;
   const track = target.getBoundingClientRect();
-  if (track.top < visible.top) viewport.scrollTop += track.top - visible.top;
-  else if (track.bottom > visible.bottom)
-    viewport.scrollTop += track.bottom - visible.bottom + 8;
+  if (track.top < visibleTop) viewport.scrollTop += track.top - visibleTop;
+  else if (track.bottom > visibleBottom)
+    viewport.scrollTop += track.bottom - visibleBottom + 8;
 }
 async function setTimelineZoom(step: number) {
   zoom.value = Math.max(1, Math.min(4, zoom.value + step));
