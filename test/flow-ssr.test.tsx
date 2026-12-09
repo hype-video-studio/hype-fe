@@ -1,7 +1,9 @@
 import { renderToString } from 'react-dom/server';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { FlowWorkspace } from '@/features/flow/components/flow-workspace';
 import { IDEA_KINDS, type Lyrics } from '@/features/flow/model';
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 
 it('renders previously generated choices in the server HTML', () => {
   const ideas = IDEA_KINDS.map((kind) => ({
@@ -18,7 +20,11 @@ it('renders previously generated choices in the server HTML', () => {
   const html = renderToString(
     <FlowWorkspace
       id="flow-id"
-      initialPrompt="강릉 여행"
+      initial={{
+        prompt: '강릉 여행', status: null, selection: null, script: null,
+        scriptRevision: null, scriptEditable: false, videoPlan: null,
+        readyAssets: 0, totalAssets: 0, uploadedAudio: false, errorCode: null
+      }}
       initialIdeas={ideas}
     />
   );

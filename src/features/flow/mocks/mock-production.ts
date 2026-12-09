@@ -1,10 +1,4 @@
-import {
-  CUT_SECONDS,
-  type Cut,
-  type Idea,
-  type IdeaKind,
-  type Lyrics
-} from '../model';
+import type { Idea, IdeaKind, Lyrics } from '../model';
 
 const LYRICS_BY_KIND: Record<IdeaKind, Lyrics> = {
   kind1: {
@@ -32,22 +26,6 @@ const LYRICS_BY_KIND: Record<IdeaKind, Lyrics> = {
   }
 };
 
-const CUT_SCENES = [
-  '오프닝 · 시선을 끄는 훅',
-  '전개 · 핵심 메시지',
-  '엔딩 · 여운과 마무리'
-];
-
 export function getIdeaLyrics(idea: Idea): Lyrics {
   return idea.lyrics ?? LYRICS_BY_KIND[idea.kind];
-}
-
-export function createCuts(lyrics: Lyrics): Cut[] {
-  return lyrics.lines.map((lyric, index) => ({
-    index,
-    startSecond: index * CUT_SECONDS,
-    endSecond: (index + 1) * CUT_SECONDS,
-    scene: CUT_SCENES[index] ?? '',
-    lyric
-  }));
 }
