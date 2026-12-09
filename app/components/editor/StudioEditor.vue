@@ -330,7 +330,13 @@ const caption = computed(() =>
     : pictureTimeline.view?.sourceCuts[sourceCutIndex.value]?.caption
 );
 const zoom = shallowRef(1);
+const timelineViewport = shallowRef<HTMLDivElement | null>(null);
 const snap = shallowRef(true);
+const snapTargets = computed(() => [
+  ...pictureTimeline.positions.map(({ startFrame }) => startFrame),
+  ...(pictureTimeline.draft?.markers.map((marker) => marker.frame) ?? []),
+  TOTAL_FRAMES
+]);
 const exporting = shallowRef(false);
 
 watch(pictureSignature, () => {
@@ -631,22 +637,33 @@ function seekSource(seconds: number) {
       : seconds
   );
 }
+async function setTimelineZoom(step: number) {
+  zoom.value = Math.max(1, Math.min(4, zoom.value + step));
+  await nextTick();
+  const viewport = timelineViewport.value;
+  if (!viewport) return;
+  viewport.scrollLeft = Math.max(
+    0,
+    (audioFrame.value / TOTAL_FRAMES) * viewport.scrollWidth -
+      viewport.clientWidth / 2
+  );
+}
 function seekRuler(event: Event) {
   const input = event.currentTarget as HTMLInputElement;
   const frame = Math.round(input.valueAsNumber * fps);
-  const points = [
-    ...pictureTimeline.positions.map(({ startFrame }) => startFrame),
-    ...(pictureTimeline.draft?.markers.map((marker) => marker.frame) ?? []),
-    TOTAL_FRAMES
-  ];
   const width = input.getBoundingClientRect().width;
   const drag = pointerScrub.value && width > 0;
   seek(
     (snap.value && drag
-      ? snapPictureFrame(frame, points, Math.ceil((7 * TOTAL_FRAMES) / width))
+      ? snapPictureFrame(
+          frame,
+          snapTargets.value,
+          Math.ceil((7 * TOTAL_FRAMES) / width)
+        )
       : frame) / fps
   );
 }
+
 const pointerScrub = shallowRef(false);
 function refreshTime(event: Event) {
   const player = event.currentTarget as HTMLVideoElement;
@@ -1724,7 +1741,7 @@ const newRequestId = () => crypto.randomUUID();
               :class="tool"
               aria-label="타임라인 축소"
               :disabled="zoom <= 1"
-              @click="zoom--"
+              @click="setTimelineZoom(-1)"
             >
               −
             </button>
@@ -1733,7 +1750,7 @@ const newRequestId = () => crypto.randomUUID();
               :class="tool"
               aria-label="타임라인 확대"
               :disabled="zoom >= 4"
-              @click="zoom++"
+              @click="setTimelineZoom(1)"
             >
               +
             </button>
@@ -1759,7 +1776,10 @@ const newRequestId = () => crypto.randomUUID();
             >{{ frameTimecode(TOTAL_SECONDS) }}</span
           >
         </h2>
-        <div class="min-h-0 flex-1 overflow-auto px-4 pb-3">
+        <div
+          ref="timelineViewport"
+          class="min-h-0 flex-1 overflow-auto px-4 pb-3"
+        >
           <div
             :style="{ width: zoom * 100 + '%', minWidth: zoom * 360 + 'px' }"
           >
@@ -1900,6 +1920,8 @@ const newRequestId = () => crypto.randomUUID();
             </div>
             <StudioAudioLane
               :busy="exporting"
+              :snap="snap"
+              :snap-targets="snapTargets"
               v-if="audioEditor.available"
               class="min-w-[360px]"
               :url="url"

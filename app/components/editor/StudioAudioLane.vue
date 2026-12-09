@@ -16,11 +16,15 @@ import {
   type AudioTrack
 } from '#shared/studio-audio';
 
+import { snapPictureFrame } from '#shared/studio-timeline';
+
 const props = defineProps<{
   editor: AudioEditor;
   url: string;
   frame: number;
   busy?: boolean;
+  snap: boolean;
+  snapTargets: number[];
   selected: string | null;
 }>();
 const emit = defineEmits<{ select: [id: string | null] }>();
@@ -200,13 +204,37 @@ function drop(event: DragEvent, track: AudioTrack) {
   const moved = props.editor.draft.clips.find(
     (item) => item.id === data.getData(AUDIO_CLIP_DRAG)
   );
+  const mediaId = data.getData(AUDIO_MEDIA_DRAG);
+  const start = moved ? at - Number(data.getData(gripOffset)) : at;
+  const duration =
+    moved?.durationFrames ?? mediaById.value.get(mediaId)?.durationFrames ?? 0;
+  const boundaries = [
+    ...props.snapTargets,
+    ...props.editor.draft.clips.flatMap((clip) =>
+      clip.id !== moved?.id && audioTrack(clip) === track
+        ? [clip.startFrame, endFrame(clip)]
+        : []
+    )
+  ];
+  const candidates = boundaries
+    .flatMap((boundary) => [boundary, boundary - duration])
+    .filter(
+      (candidate) => candidate >= 0 && candidate + duration <= TOTAL_FRAMES
+    );
+  const snapped =
+    props.snap && !event.altKey
+      ? snapPictureFrame(
+          start,
+          candidates,
+          Math.ceil((7 * TOTAL_FRAMES) / width)
+        )
+      : start;
   if (moved) {
-    const offset = Number(data.getData(gripOffset));
-    if (props.editor.upsert({ ...moved, startFrame: at - offset, track }))
+    if (props.editor.upsert({ ...moved, startFrame: snapped, track }))
       emit('select', moved.id);
     return;
   }
-  const id = props.editor.place(data.getData(AUDIO_MEDIA_DRAG), at, track);
+  const id = props.editor.place(mediaId, snapped, track);
   if (id) emit('select', id);
 }
 function startDrag(event: DragEvent, clip: AudioClip) {
