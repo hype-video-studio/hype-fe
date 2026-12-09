@@ -356,6 +356,7 @@ function remove(clip: AudioClip) {
     <div
       v-for="{ track, clips: laneClips } in rowsForTrack"
       :key="track"
+      data-audio-track
       :aria-label="track === 0 ? '오디오 클립 놓기' : '오디오 2 클립 놓기'"
       class="relative mb-1 h-9 rounded border border-dashed border-(--edit-separator) bg-black/10"
       @dragover="allowDrop"
@@ -371,6 +372,7 @@ function remove(clip: AudioClip) {
       <button
         v-for="{ clip, name, waveform } in laneClips"
         :key="clip.id"
+        :data-audio-clip="clip.id"
         type="button"
         :aria-label="`${name} · ${frameLabel(clip.startFrame)}부터`"
         :title="name"

@@ -637,6 +637,19 @@ function seekSource(seconds: number) {
       : seconds
   );
 }
+async function revealAudioTrack(clipId?: string) {
+  await nextTick();
+  const viewport = timelineViewport.value;
+  const target = viewport?.querySelector<HTMLElement>(
+    clipId ? `[data-audio-clip="${CSS.escape(clipId)}"]` : '[data-audio-track]'
+  );
+  if (!viewport || !target) return;
+  const visible = viewport.getBoundingClientRect();
+  const track = target.getBoundingClientRect();
+  if (track.top < visible.top) viewport.scrollTop += track.top - visible.top;
+  else if (track.bottom > visible.bottom)
+    viewport.scrollTop += track.bottom - visible.bottom + 8;
+}
 async function setTimelineZoom(step: number) {
   zoom.value = Math.max(1, Math.min(4, zoom.value + step));
   await nextTick();
@@ -906,7 +919,12 @@ const newRequestId = () => crypto.randomUUID();
             v-if="audioEditor.available"
             type="button"
             :aria-pressed="mediaTab === 'audio'"
-            @click="mediaTab = 'audio'"
+            @click="
+              () => {
+                mediaTab = 'audio';
+                void revealAudioTrack();
+              }
+            "
             class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
           >
             음악
@@ -919,7 +937,12 @@ const newRequestId = () => crypto.randomUUID();
           :frame="audioFrame"
           :playing="playing"
           @audition="stopPlayback"
-          @placed="selectedAudio = $event"
+          @placed="
+            (id) => {
+              selectedAudio = id;
+              void revealAudioTrack(id);
+            }
+          "
         />
         <StudioPictureMedia
           v-else-if="showPictureMedia"
