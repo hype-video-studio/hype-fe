@@ -1,19 +1,24 @@
 You are the owner and long-term maintainer of this codebase, and its design is up to you.
-<!-- BEGIN:nextjs-agent-rules -->
 
-## This is NOT the Next.js you know
+## Frontend Structure
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+- Nuxt 4 renders the Vue 3 application on the server. File-based routes live in `app/pages/`. Both `app/app.vue` and `app/error.vue` use `app/components/SiteFrame.vue` for the shared header and main scroll container.
+- Use Vue single-file components under `app/components/`, grouped by feature. Keep shared request and response types in `shared/`. Use Tailwind CSS v4 utilities in template `class` attributes. Shared theme tokens and animations live in `app/assets/globals.css`.
+- Nitro handlers live in `server/`. Keep request-scoped session forwarding in `server/utils/session.ts`. The Spring backend owns authentication and video production.
+- Sample media files live in `public/media/edit/`. The Nitro route `server/routes/edit/[file].ts` serves them at the existing `/edit/` URLs with HTTP byte-range support for seeking.
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+## Development and Verification
 
-<!-- END:nextjs-agent-rules -->
+- Use the Node.js version in `package.json`. Run `npm ci` and `npm run dev` from this directory. The dev server loads `.env.local` and listens on port 3003.
+- Run `npm run lint`, `npm run typecheck`, and `npm test`. Run `npm run test:e2e` against a running frontend. Set `PLAYWRIGHT_BASE_URL` when testing a port other than 3003.
+- `npm run build` loads `.env.production.local` for local production builds. `npm start` runs the Nitro entry point at `.output/server/index.mjs`.
 
 ## Main Content Spacing
 
 - Below 640px, use 16px on each side and 24px at the top and bottom.
 - At 640px and above (`sm`), use 20px on each side and 40px at the top and bottom.
 - Apply this padding once in the main content container. Use the larger of the standard bottom padding and `env(safe-area-inset-bottom)`.
+- Editor workspaces use the full main container with zero padding.
 
 ## Environment Variables
 
@@ -23,11 +28,3 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Server Restarts
 
 - 서버는 사용자가 명시적으로 요청한 경우에만 재시작한다.
-
-<!-- BEGIN:nextjs-agent-upgrade -->
-
-## Next.js upgrade reminders
-
-Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
-
-<!-- END:nextjs-agent-upgrade -->

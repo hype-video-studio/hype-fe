@@ -1,0 +1,47 @@
+@import 'tailwindcss';
+@source '../../nuxt.config.ts';
+
+@theme {
+  --font-sans: system-ui, sans-serif;
+  --color-background: #0a0a0a;
+  --color-surface-outer: #101013;
+  --color-foreground: #ededed;
+  --animate-hero-matrix-tilt: hero-matrix-tilt 4s ease-in-out infinite alternate;
+  --animate-hero-matrix-sweep: hero-matrix-sweep 6s ease-in-out infinite;
+  --animate-card-shimmer: card-shimmer 2.4s ease-in-out infinite;
+
+  @keyframes card-shimmer {
+    from {
+      translate: -100% 0;
+    }
+
+    60%,
+    to {
+      translate: 100% 0;
+    }
+  }
+
+  @keyframes hero-matrix-tilt {
+    from {
+      rotate: 1 1 0 -6deg;
+    }
+
+    to {
+      rotate: 1 1 0 6deg;
+    }
+  }
+
+  @keyframes hero-matrix-sweep {
+    from {
+      mask-position: 100% 0;
+    }
+
+    65%,
+    to {
+      mask-position: 0 0;
+    }
+  }
+}
+#__nuxt {
+  display: contents;
+}

@@ -2,7 +2,7 @@
   "recommendations": [
     "esbenp.prettier-vscode",
     "oxc.oxc-vscode",
-    "TypeScriptTeam.native-preview",
+    "Vue.volar",
     "bradlc.vscode-tailwindcss",
     "vitest.explorer",
     "ms-playwright.playwright"

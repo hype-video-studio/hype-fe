@@ -1,0 +1,26 @@
+<script setup lang="ts">
+import SiteHeader from '~/components/SiteHeader.vue';
+const {
+  public: { appUrl }
+} = useRuntimeConfig();
+const shareImage = new URL('/opengraph-image.jpg', appUrl).href;
+useSeoMeta({ ogImage: shareImage, twitterImage: shareImage });
+const formResult = useState<{ source: string; error: string } | undefined>(
+  'submitted-flow',
+  () => useRequestEvent()?.context.flowForm
+);
+provide('flow-form-result', formResult.value);
+const { data: email } = await useFetch('/api/account');
+</script>
+<template>
+  <SiteHeader :email="email ?? null" />
+  <div class="flex min-h-0 min-w-0 flex-1 flex-col bg-surface-outer p-3">
+    <main
+      class="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-[12px] bg-[#17171c] px-4 pt-6 pb-[max(24px,env(safe-area-inset-bottom))] [scrollbar-color:rgb(216_223_237_/_30%)_transparent] [scrollbar-gutter:stable] has-[[data-edit-workspace]]:[scrollbar-gutter:auto] has-[[data-edit-workspace]]:p-0 [scrollbar-width:thin] sm:px-5 sm:pt-10 sm:pb-[max(40px,env(safe-area-inset-bottom))]"
+    >
+      <div class="relative flex min-w-0 flex-1 flex-col">
+        <slot />
+      </div>
+    </main>
+  </div>
+</template>

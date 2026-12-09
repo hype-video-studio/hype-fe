@@ -1,0 +1,1481 @@
+<script setup lang="ts">
+import { onBeforeUnmount, shallowRef, useId, onMounted, computed } from 'vue';
+import {
+  ArrowDownToLine,
+  Film,
+  FolderOpen,
+  ListVideo,
+  LoaderCircle,
+  Maximize,
+  Monitor,
+  Music2,
+  Pause,
+  Play,
+  RotateCcw,
+  SkipBack,
+  SkipForward,
+  Sparkle,
+  Upload,
+  Volume1,
+  Volume2,
+  VolumeX,
+  X
+} from '@lucide/vue';
+import Cell from '~/components/grid/Cell.vue';
+import Grid from '~/components/grid/Grid.vue';
+import Gridline from '~/components/grid/Gridline.vue';
+import {
+  TOTAL_SECONDS,
+  timecode,
+  type ClipRedo,
+  type Script,
+  type Selection,
+  type StudioView
+} from '#shared/studio';
+import StudioScript from '~/components/editor/StudioScript.vue';
+import type { ScriptDraft } from '#shared/studio';
+const fps = 24;
+const heading =
+  'flex h-11 shrink-0 items-center gap-2 px-4 text-xs font-semibold';
+const panel =
+  'flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl bg-(--edit-panel)';
+const tool =
+  'inline-grid size-8 cursor-pointer place-items-center rounded-md text-(--edit-secondary) hover:text-[CanvasText] aria-pressed:text-(--edit-accent) focus-visible:outline-(--edit-accent) disabled:cursor-default disabled:opacity-40';
+const action =
+  'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md bg-(--edit-accent) px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-45';
+const clipProgress = {
+  waiting: { label: '접수 대기', active: false },
+  submitting: { label: '요청 중', active: false },
+  generating: { label: '생성 중', active: true },
+  retrying: { label: '미접수 · 재시도 예정', active: false },
+  unchanged: { label: '기존 클립 유지', active: false },
+  replaced: { label: '다시 생성 완료', active: false },
+  ready: { label: '생성 완료', active: false },
+  uncertain: { label: '접수 확인 필요', active: false },
+  paused: { label: '생성 보류', active: false }
+} as const;
+function clipProgressFor(view: StudioView, index: number, generating: boolean) {
+  const plan = view.videoPlan;
+  const status = plan?.segmentStatuses?.[index];
+  if (
+    view.status === 'COMPLETE' ||
+    status === 'READY' ||
+    (!status && index < (plan?.readySegments ?? 0))
+  ) {
+    return clipProgress.ready;
+  }
+  if (generating || view.status === 'VIDEO_PENDING') {
+    if (status === 'SUBMITTED') return clipProgress.generating;
+    if (
+      status === 'SUBMITTING' ||
+      (generating && index === (plan?.readySegments ?? 0))
+    ) {
+      return clipProgress.submitting;
+    }
+    const firstWaiting =
+      plan?.segmentStatuses?.indexOf('WAITING') ?? plan?.readySegments;
+    if (view.errorCode === 'QUEUE_FULL' && index === firstWaiting)
+      return clipProgress.retrying;
+    return clipProgress.waiting;
+  }
+  if (view.status === 'VIDEO_UNCERTAIN' && status === 'SUBMITTING')
+    return clipProgress.uncertain;
+  if (view.status === 'VIDEO_FAILED' || view.status === 'VIDEO_UNCERTAIN')
+    return clipProgress.paused;
+  return null;
+}
+const desktopColumns = [
+  { defaultSize: '19%', minSize: 110 },
+  { defaultSize: '34%', minSize: 90 },
+  { defaultSize: '47%', minSize: 280 }
+];
+const mobileColumns = [
+  { defaultSize: '40%', minSize: 100 },
+  { defaultSize: '60%', minSize: 90 }
+];
+const desktopRows = [
+  { defaultSize: '70%', minSize: 260 },
+  { defaultSize: '30%', minSize: 170 }
+];
+const mobileRows = [
+  { defaultSize: 216, minSize: 100 },
+  { minSize: 260 },
+  { defaultSize: '30%', minSize: 170 }
+];
+const handle =
+  'relative grid place-items-center hover:before:bg-(--edit-accent) focus-visible:before:bg-(--edit-accent) active:before:bg-(--edit-accent)';
+const columnHandle = handle + ' w-2 before:h-full before:w-px';
+const rowHandle = handle + ' h-2 before:h-px before:w-full';
+function frameTimecode(seconds: number) {
+  const frames = Math.floor(seconds * fps);
+  return (
+    '00:' +
+    timecode(Math.floor(frames / fps)) +
+    ':' +
+    String(frames % fps).padStart(2, '0')
+  );
+}
+type Props = {
+  url: string;
+  view: StudioView;
+  script: Script | null;
+  selection: Selection;
+  generating: boolean;
+  error: string;
+  onGenerate: () => void;
+  onRetryScript: () => void;
+  saving: boolean;
+  onSave: (script: Script, revision: string | null) => Promise<string | null>;
+  uploading: boolean;
+  onAudioChange: (file: File | null) => void;
+  recovering: boolean;
+  onMute: () => void;
+  onRecover: () => void;
+  onChoosePhoto: (
+    index: number,
+    id: string,
+    revision: string
+  ) => Promise<boolean>;
+  onUploadPhoto: (
+    index: number,
+    file: File,
+    revision: string
+  ) => Promise<string | null>;
+  onRetryPhotos: () => void;
+  onRedo: (
+    id: string,
+    clipIndex: number | undefined,
+    requests: number
+  ) => Promise<boolean>;
+  onPublishVersion: (id: string) => Promise<boolean>;
+};
+const props = defineProps<Props>();
+const editHintId = useId();
+const video = shallowRef<HTMLVideoElement | null>(null);
+const viewer = shallowRef<HTMLDivElement | null>(null);
+const time = shallowRef(0);
+const draft = shallowRef<ScriptDraft | null>(null);
+const saveError = shallowRef('');
+const failedPhotos = shallowRef<Set<string>>(new Set());
+const failedThumbnails = shallowRef<Set<string>>(new Set());
+const notice = shallowRef('');
+const playing = shallowRef(false);
+const volume = shallowRef(100);
+const lastAudibleVolume = shallowRef(100);
+const desktop = shallowRef(true);
+const preview = shallowRef<string | null>(null);
+const chosenMedia = shallowRef<number | null>(null);
+const redo = shallowRef<{
+  choice: 'full' | ClipRedo;
+  requestId: string;
+} | null>(null);
+onMounted(() => {
+  const query = window.matchMedia('(min-width: 768px)');
+  const update = () => (desktop.value = query.matches);
+  update();
+  query.addEventListener('change', update);
+  onBeforeUnmount(() => query.removeEventListener('change', update));
+});
+const cuts = computed(() => props.script?.cuts ?? []);
+const active = computed(() =>
+  Math.max(
+    0,
+    cuts.value.findLastIndex((cut) => cut.startSecond <= time.value)
+  )
+);
+const current = computed(() => cuts.value[active.value]);
+const renders = computed(() => props.view.renders);
+const versions = computed(() => renders.value?.versions ?? []);
+const attempt = computed(() => renders.value?.attempt ?? null);
+const published = computed(() => renders.value?.published ?? null);
+const currentPreview = computed(
+  () =>
+    preview.value ??
+    (props.view.status === 'VIDEO_PENDING' ? attempt.value : null) ??
+    published.value
+);
+const displayedVersion = computed(() =>
+  versions.value.find((version) => version.id === currentPreview.value)
+);
+const viewingAttempt = computed(
+  () =>
+    currentPreview.value !== null &&
+    currentPreview.value === attempt.value &&
+    !displayedVersion.value
+);
+const effectiveVersion = computed(
+  () => displayedVersion.value?.id ?? published.value
+);
+const versionQuery = computed(() =>
+  effectiveVersion.value
+    ? '?version=' + encodeURIComponent(effectiveVersion.value)
+    : ''
+);
+const complete = computed(
+  () => props.view.status === 'COMPLETE' || published.value !== null
+);
+const displayDefault = computed(() => currentPreview.value === published.value);
+const review = computed(
+  () => props.view.status === 'REVIEW' || props.view.status === 'VIDEO_FAILED'
+);
+const audioRecoverable = computed(
+  () => props.view.audioRecoverable ?? review.value
+);
+const preparing = computed(
+  () =>
+    props.view.status === 'SCRIPT_PENDING' ||
+    (props.view.status === 'SCRIPT_FAILED' && props.generating)
+);
+const busy = computed(
+  () =>
+    !preparing.value &&
+    (props.generating || props.view.status === 'VIDEO_PENDING')
+);
+const photoKeys = computed(() =>
+  cuts.value.map((cut) => cut.photo?.contentHash ?? cut.photo?.url)
+);
+const assignedPhotos = computed(
+  () => new Set(photoKeys.value.filter(Boolean)).size
+);
+const unreadablePhotos = computed(
+  () => cuts.value.filter((cut, index) => cut.photo && !hasPhoto(index)).length
+);
+const distinctPhotos = computed(
+  () =>
+    new Set(photoKeys.value.filter((key, index) => key && hasPhoto(index))).size
+);
+const unassignedPhotos = computed(
+  () => cuts.value.length - assignedPhotos.value
+);
+const missing = computed(() => cuts.value.length - distinctPhotos.value);
+const preparationPercent = computed(() =>
+  props.script
+    ? Math.floor(((1 + distinctPhotos.value) * 100) / (1 + cuts.value.length))
+    : 0
+);
+const preparationLabel = computed(() =>
+  props.script
+    ? `참조 이미지 ${distinctPhotos.value}/${cuts.value.length}`
+    : '대본 준비'
+);
+const unsupportedLocalPhotos = computed(
+  () =>
+    props.view.localPhotoVideo === false &&
+    cuts.value.some((cut) => cut.photo?.origin)
+);
+const firstReadyPhoto = computed(() =>
+  preparing.value && time.value === 0 && !hasPhoto(active.value)
+    ? cuts.value.findIndex((_, index) => hasPhoto(index))
+    : -1
+);
+const previewPhoto = computed(() =>
+  firstReadyPhoto.value >= 0 ? firstReadyPhoto.value : active.value
+);
+const videoPlan = computed(() =>
+  props.view.scriptEditable && missing.value > 0 ? null : props.view.videoPlan
+);
+const mediaSegments = computed(
+  () => displayedVersion.value?.segments ?? videoPlan.value?.segments
+);
+const cannotGroup = computed(
+  () =>
+    props.view.scriptEditable &&
+    missing.value === 0 &&
+    props.view.videoPlan === null
+);
+const editable = computed(
+  () => props.view.scriptEditable && !busy.value && !props.uploading
+);
+const mediaCards = computed(() => {
+  const usedCovers = new Set<string>();
+  return mediaSegments.value?.length
+    ? mediaSegments.value.map((segment, index) => {
+        const cutIndices = segment.shots.map((shot) => shot.cutIndex);
+        const cover =
+          cutIndices.find((cutIndex) => {
+            const cut = cuts.value[cutIndex];
+            return (
+              cut.startSecond >= segment.startSecond &&
+              cut.photo &&
+              hasPhoto(cutIndex) &&
+              !usedCovers.has(cut.photo.url)
+            );
+          }) ??
+          cutIndices.find((cutIndex) => {
+            const photo = cuts.value[cutIndex].photo;
+            return photo && hasPhoto(cutIndex) && !usedCovers.has(photo.url);
+          });
+        const source = cover === undefined ? null : cuts.value[cover].photo;
+        if (source) usedCovers.add(source.url);
+        const firstCut = cutIndices[0] + 1;
+        const lastCut = cutIndices[cutIndices.length - 1] + 1;
+        return {
+          start: segment.startSecond,
+          end: segment.endSecond,
+          title: `영상 ${index + 1}`,
+          detail:
+            lastCut === firstCut
+              ? `컷 ${firstCut}`
+              : `컷 ${firstCut}–${lastCut}`,
+          cover,
+          photoMessage: cutIndices.some((cutIndex) => hasPhoto(cutIndex))
+            ? '별도 참조 사진 없음'
+            : cutIndices.some((cutIndex) => cuts.value[cutIndex].photo)
+              ? '사진 불러오기 실패'
+              : '사용 가능한 사진 없음',
+          progress: displayedVersion.value
+            ? displayedVersion.value.replacedSegments.includes(index)
+              ? clipProgress.replaced
+              : displayedVersion.value.legacy
+                ? clipProgress.ready
+                : clipProgress.unchanged
+            : viewingAttempt.value &&
+                !renders.value?.replacedSegments.includes(index)
+              ? clipProgress.unchanged
+              : clipProgressFor(props.view, index, props.generating)
+        };
+      })
+    : cuts.value.map((cut, index) => ({
+        start: cut.startSecond,
+        end: cut.endSecond,
+        title: cut.title,
+        detail: null,
+        cover: hasPhoto(index) ? index : undefined,
+        photoMessage: cut.photo
+          ? '사진 불러오기 실패'
+          : '사용 가능한 사진 없음',
+        progress: null
+      }));
+});
+const activeMedia = computed(() =>
+  Math.max(
+    0,
+    mediaCards.value.findLastIndex((card) => card.start <= time.value)
+  )
+);
+const selectedMedia = computed(() =>
+  chosenMedia.value !== null && chosenMedia.value < mediaCards.value.length
+    ? chosenMedia.value
+    : activeMedia.value
+);
+const redoPlan = computed(() => renders.value?.plan);
+const canRedo = computed(() =>
+  Boolean(
+    redoPlan.value?.available &&
+    displayDefault.value &&
+    !busy.value &&
+    !props.uploading &&
+    !props.saving &&
+    !props.recovering &&
+    (props.view.status === 'COMPLETE' || props.view.status === 'VIDEO_FAILED')
+  )
+);
+const selectedRedo = computed(() =>
+  redoPlan.value?.clips.find((clip) => clip.index === selectedMedia.value)
+);
+const requestCount = computed(() =>
+  redo.value?.choice === 'full'
+    ? redoPlan.value?.fullRequests
+    : redo.value?.choice.segments.length
+);
+const renderingIndices = computed(() =>
+  attempt.value
+    ? (renders.value?.replacedSegments ?? [])
+    : (videoPlan.value?.segments.map((_, index) => index) ?? [])
+);
+const renderedClips = computed(
+  () =>
+    renderingIndices.value.filter(
+      (index) => videoPlan.value?.segmentStatuses?.[index] === 'READY'
+    ).length
+);
+async function confirmRedo() {
+  if (!redo.value || !requestCount.value || !canRedo.value) return;
+  const clipIndex =
+    redo.value.choice === 'full' ? undefined : redo.value.choice.index;
+  if (await props.onRedo(redo.value.requestId, clipIndex, requestCount.value)) {
+    preview.value = redo.value.requestId;
+    chosenMedia.value = null;
+    redo.value = null;
+  }
+}
+function selectVersion(version: string) {
+  video.value?.pause();
+  preview.value = version;
+  chosenMedia.value = null;
+  redo.value = null;
+}
+function photoSrc(index: number) {
+  const photo = cuts.value[index]?.photo;
+  return (
+    props.url +
+    '/photos/' +
+    index +
+    '?v=' +
+    encodeURIComponent(photo?.contentHash ?? photo?.url ?? '')
+  );
+}
+function hasPhoto(index: number) {
+  return (
+    Boolean(cuts.value[index]?.photo) &&
+    !failedPhotos.value.has(photoSrc(index))
+  );
+}
+function markPhotoFailed(index: number) {
+  const src = photoSrc(index);
+  failedPhotos.value = failedPhotos.value.has(src)
+    ? failedPhotos.value
+    : new Set([...failedPhotos.value, src]);
+}
+async function saveCurrentScript(
+  next: Script,
+  revision = props.view.scriptRevision
+) {
+  notice.value = '';
+  saveError.value = '';
+  const failure = await props.onSave(next, revision);
+  if (failure) {
+    saveError.value = failure;
+  } else {
+    draft.value = null;
+    failedPhotos.value = new Set();
+    notice.value = '대본을 저장했어요.';
+  }
+}
+function editDraft(next: ScriptDraft | null) {
+  notice.value = '';
+  saveError.value = '';
+  draft.value = next;
+}
+const generatedMusic = computed(
+  () => !props.view.uploadedAudio && props.selection.audioMode !== 'SILENT'
+);
+const lyrics = computed(
+  () => props.selection.audioMode === 'VOCAL' && generatedMusic.value
+);
+const missingLyrics = computed(
+  () =>
+    Boolean(props.script) &&
+    lyrics.value &&
+    cuts.value.every((cut) => !cut.lyric?.trim())
+);
+function changeVolume(percent: number) {
+  if (!video.value) return;
+  video.value.volume = percent / 100;
+  video.value.muted = percent === 0;
+  volume.value = percent;
+  if (percent > 0) lastAudibleVolume.value = percent;
+}
+function seek(seconds: number) {
+  const next = Math.min(TOTAL_SECONDS, Math.max(0, seconds));
+  if (video.value?.readyState) video.value.currentTime = next;
+  time.value = next;
+}
+function togglePlayback() {
+  const player = video.value;
+  if (!player) return;
+  if (player.paused) void player.play().catch(() => (playing.value = false));
+  else player.pause();
+}
+const mediaItems = computed(() =>
+  mediaCards.value.map((card, index) => {
+    const hasRenderedClip =
+      displayedVersion.value ||
+      (viewingAttempt.value &&
+        videoPlan.value?.segmentStatuses?.[index] === 'READY') ||
+      (!attempt.value && props.view.status === 'COMPLETE');
+    const thumbnail = hasRenderedClip
+      ? props.url +
+        '/video/clips/' +
+        index +
+        '/thumbnail' +
+        (currentPreview.value ? '?version=' + currentPreview.value : '')
+      : null;
+    const photoOrigin =
+      card.cover === undefined ? null : cuts.value[card.cover]?.photo?.origin;
+    return { card, index, hasRenderedClip, thumbnail, photoOrigin };
+  })
+);
+const timelineSegments = computed(() =>
+  (videoPlan.value?.segments ?? []).map((segment, index) => {
+    const fromCut = segment.shots[0].cutIndex + 1;
+    const toCut = segment.shots[segment.shots.length - 1].cutIndex + 1;
+    const cutRange =
+      fromCut === toCut ? `컷 ${fromCut}` : `컷 ${fromCut}–${toCut}`;
+    const label = `요청 ${index + 1} · ${segment.renderSeconds}초 · ${cutRange}`;
+    return { segment, index, fromCut, toCut, cutRange, label };
+  })
+);
+const newRequestId = () => crypto.randomUUID();
+</script>
+<template>
+  <section
+    data-edit-workspace
+    aria-label="영상 편집기"
+    class="relative flex min-h-[680px] flex-1 flex-col overflow-hidden text-[CanvasText] [--edit-panel:#2c2c2e] [--edit-accent:#0a84ff] [--edit-secondary:color-mix(in_srgb,CanvasText_68%,transparent)] [--edit-separator:color-mix(in_srgb,CanvasText_18%,transparent)] supports-[color:AccentColor]:[--edit-accent:AccentColor] contrast-more:[--edit-panel:#3a3a3c] contrast-more:[--edit-secondary:CanvasText] contrast-more:[--edit-separator:GrayText] md:min-h-[560px]"
+  >
+    <Grid
+      class="absolute inset-0"
+      :columns="desktop ? desktopColumns : mobileColumns"
+      :rows="desktop ? desktopRows : mobileRows"
+      ><Cell :column="0" :row="0" :class="panel"
+        ><div
+          class="flex shrink-0 flex-wrap items-center justify-between gap-x-1 px-4"
+        >
+          <h2 class="flex h-11 items-center gap-2 text-xs font-semibold">
+            <FolderOpen :size="15" /> 미디어
+          </h2>
+          <select
+            v-if="versions.length > 0"
+            aria-label="영상 버전"
+            :value="currentPreview ?? ''"
+            @change="
+              (event) =>
+                selectVersion((event.currentTarget as HTMLInputElement).value)
+            "
+            class="max-w-full cursor-pointer rounded-sm border border-(--edit-separator) bg-(--edit-panel) px-1.5 py-1 text-xs"
+          >
+            <option
+              v-for="(version, index) in versions"
+              :key="version.id"
+              :value="version.id"
+            >
+              버전 {{ index + 1
+              }}{{ version.id === published ? ' · 기본' : '' }}
+            </option>
+            <option
+              v-if="
+                attempt && !versions.some((version) => version.id === attempt)
+              "
+              :value="attempt"
+            >
+              새 버전{{
+                view.status === 'VIDEO_PENDING' ? ' · 진행 중' : ' · 보류'
+              }}
+            </option>
+          </select>
+        </div>
+        <ul
+          :aria-label="mediaSegments?.length ? '영상 클립' : '참조 사진'"
+          class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-3"
+        >
+          <template v-if="preparing && !script"
+            ><li
+              v-for="(_, index) in Array.from({ length: 3 })"
+              :key="index"
+              aria-hidden="true"
+              class="space-y-2"
+            >
+              <div
+                class="grid aspect-video place-items-center rounded-md border border-(--edit-separator) bg-black/20"
+              >
+                <LoaderCircle
+                  :size="17"
+                  class="animate-spin text-(--edit-secondary) motion-reduce:animate-none"
+                />
+              </div>
+              <div class="h-2 w-2/3 rounded-sm bg-white/10" /></li
+          ></template>
+          <li
+            v-for="{
+              card,
+              index,
+              hasRenderedClip,
+              thumbnail,
+              photoOrigin
+            } in mediaItems"
+            :key="card.start"
+          >
+            <button
+              type="button"
+              :aria-pressed="selectedMedia === index"
+              @click="
+                () => {
+                  chosenMedia = index;
+                  redo = null;
+                  seek(card.start);
+                }
+              "
+              class="block w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
+            >
+              <div
+                :class="`relative grid aspect-video place-items-center overflow-hidden rounded-md border ${selectedMedia === index ? 'border-(--edit-accent)' : 'border-(--edit-separator)'}`"
+              >
+                <img
+                  v-if="thumbnail && !failedThumbnails.has(thumbnail)"
+                  alt=""
+                  loading="lazy"
+                  class="h-full w-full object-contain"
+                  :src="thumbnail"
+                  @error="
+                    () =>
+                      (failedThumbnails = new Set(failedThumbnails).add(
+                        thumbnail
+                      ))
+                  "
+                /><template v-else
+                  ><img
+                    v-if="card.cover !== undefined"
+                    alt=""
+                    class="h-full w-full object-contain"
+                    :src="photoSrc(card.cover)"
+                    @error="
+                      () => {
+                        if (card.cover !== undefined)
+                          markPhotoFailed(card.cover);
+                      }
+                    "
+                  /><template v-else
+                    ><LoaderCircle
+                      v-if="preparing"
+                      :size="17"
+                      aria-hidden="true"
+                      class="animate-spin text-(--edit-secondary) motion-reduce:animate-none"
+                    /><span
+                      v-else
+                      class="flex flex-col items-center gap-1 text-[10px] text-(--edit-secondary)"
+                      ><Film :size="18" aria-hidden="true" />{{
+                        card.photoMessage
+                      }}</span
+                    ></template
+                  ></template
+                ><span
+                  v-if="card.progress"
+                  class="absolute top-1.5 left-1.5 inline-flex max-w-[calc(100%-0.75rem)] items-center gap-1 rounded-sm bg-black/80 px-1.5 py-0.5 text-[10px] font-medium text-white"
+                  ><LoaderCircle
+                    v-if="card.progress.active"
+                    :size="11"
+                    aria-hidden="true"
+                    class="shrink-0 animate-spin motion-reduce:animate-none"
+                  /><span class="truncate" :title="card.progress.label">{{
+                    card.progress.label
+                  }}</span></span
+                ><span
+                  v-if="photoOrigin"
+                  class="absolute bottom-1 left-1 rounded-sm bg-black/80 px-1.5 py-0.5 text-[10px] text-white"
+                  >{{
+                    photoOrigin === 'AI' ? 'AI 이미지 참조' : '내 사진 참조'
+                  }}</span
+                ><span
+                  class="absolute right-1 bottom-1 px-1 text-[10px] text-white text-shadow-md text-shadow-black"
+                  >{{ timecode(card.end - card.start) }}</span
+                >
+              </div>
+              <span class="mt-2 flex items-center gap-2 text-xs"
+                ><Film :size="13" class="shrink-0" aria-hidden="true" /><span
+                  class="truncate"
+                  :title="card.title"
+                  >{{ card.title }}</span
+                ><span
+                  v-if="card.detail"
+                  class="ml-auto shrink-0 text-[10px] text-(--edit-secondary)"
+                  >{{ card.detail }}</span
+                ></span
+              >
+            </button>
+          </li>
+        </ul>
+        <div
+          v-if="renders"
+          class="shrink-0 space-y-2 border-t border-(--edit-separator) px-3 py-2 text-xs"
+        >
+          <output v-if="viewingAttempt" class="block text-(--edit-secondary)">{{
+            view.status === 'VIDEO_PENDING'
+              ? '새 클립을 준비하고 있어요. 뷰어에서는 기본 영상을 재생해요.'
+              : '새 버전 생성이 보류됐어요. 기본 영상은 계속 재생할 수 있어요.'
+          }}</output><button
+            v-if="displayedVersion && !displayDefault"
+            :class="action"
+            type="button"
+            :disabled="generating"
+            @click="
+              () => displayedVersion && onPublishVersion(displayedVersion.id)
+            "
+          >
+            이 버전을 기본으로</button
+          ><template
+            v-if="
+              displayDefault &&
+              redoPlan &&
+              (view.status === 'COMPLETE' || view.status === 'VIDEO_FAILED')
+            "
+            ><div v-if="redo" class="space-y-2" aria-label="다시 만들기 범위">
+              <p>
+                {{
+                  redo.choice === 'full'
+                    ? '전체 영상'
+                    : `컷 ${redo.choice.cuts.map((index) => index + 1).join(', ')}`
+                }}
+                · {{ requestCount }}건 요청
+              </p>
+              <p class="break-words text-(--edit-secondary)">
+                {{
+                  redoPlan.provider === 'agnes-video-2.5-flash'
+                    ? 'Agnes Video 2.5 Flash'
+                    : redoPlan.provider
+                }}
+              </p>
+              <div class="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  class="cursor-pointer px-2 py-1 text-(--edit-secondary)"
+                  @click="() => (redo = null)"
+                  :disabled="generating"
+                >
+                  취소</button
+                ><button
+                  type="button"
+                  :class="action"
+                  :disabled="!canRedo || !requestCount"
+                  @click="confirmRedo"
+                >
+                  새 버전 만들기
+                </button>
+              </div>
+            </div>
+            <template v-else
+              ><button
+                type="button"
+                :class="`${action} w-full`"
+                :disabled="!canRedo || !selectedRedo"
+                @click="
+                  () =>
+                    selectedRedo &&
+                    (redo = {
+                      choice: selectedRedo,
+                      requestId: newRequestId()
+                    })
+                "
+              >
+                <RotateCcw :size="13" aria-hidden="true" /> 선택 클립 다시
+                만들기
+              </button>
+              <p v-if="!redoPlan.available" class="text-(--edit-secondary)">
+                영상 생성 서비스에 연결되면 다시 만들 수 있어요.
+              </p>
+              <template v-else
+                ><p
+                  v-if="canRedo && !selectedRedo"
+                  class="text-(--edit-secondary)"
+                >
+                  이 클립의 기존 영상과 현재 모델을 함께 사용할 수 없어요.
+                </p></template
+              ><button
+                type="button"
+                class="cursor-pointer px-1 py-1 text-(--edit-secondary) underline-offset-4 hover:underline disabled:opacity-45"
+                :disabled="!canRedo || !redoPlan.fullRequests"
+                @click="
+                  () =>
+                    (redo = {
+                      choice: 'full',
+                      requestId: newRequestId()
+                    })
+                "
+              >
+                전체 다시 만들기
+              </button></template
+            ></template
+          >
+        </div></Cell
+      ><Gridline
+        type="column"
+        :column="1"
+        :rowSpan="1"
+        :class="columnHandle"
+        label="미디어 너비"
+      /><Cell :column="1" :row="0" :class="panel"
+        ><header
+          class="flex h-11 shrink-0 items-center justify-between gap-2 px-4"
+        >
+          <h2 class="flex items-center gap-2 text-xs font-semibold">
+            <Sparkle :size="15" aria-hidden="true" /> 영상 대본
+          </h2>
+        </header>
+        <div
+          class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3"
+          data-script-scroll
+        >
+          <StudioScript
+            v-if="script"
+            :script="script"
+            :active="active"
+            :revision="view.scriptRevision"
+            :draft="draft"
+            :editable="editable"
+            :preparing="preparing"
+            :saving="saving"
+            :error="saveError"
+            :music="generatedMusic"
+            :lyrics="lyrics"
+            :photoSource="(index) => (hasPhoto(index) ? photoSrc(index) : null)"
+            :onPhotoError="markPhotoFailed"
+            :optionsUrl="view.videoRevision ? url : undefined"
+            :onChoosePhoto="
+              async (index, id, revision) => {
+                const saved = await onChoosePhoto(index, id, revision);
+                if (saved) {
+                  failedPhotos = new Set();
+                  notice = '컷의 사진을 저장했어요.';
+                }
+                return saved;
+              }
+            "
+            :onUploadPhoto="
+              view.localPhotoVideo === undefined
+                ? undefined
+                : async (index, file, revision) => {
+                    const message = await onUploadPhoto(index, file, revision);
+                    if (message === null) {
+                      failedPhotos = new Set();
+                      notice = '이 컷에 내 사진을 저장했어요.';
+                    }
+                    return message;
+                  }
+            "
+            :onSelect="seek"
+            :onEdit="editDraft"
+            :onSave="saveCurrentScript"
+          /><template v-else
+            ><h1 class="text-base font-semibold break-keep">
+              {{ selection.title }}
+            </h1>
+            <div v-if="preparing" aria-hidden="true" class="mt-4 space-y-3">
+              <div class="h-3 w-2/3 rounded-sm bg-white/10" />
+              <div class="h-2 w-full rounded-sm bg-white/10" />
+              <div class="h-2 w-4/5 rounded-sm bg-white/10" /></div
+          ></template>
+        </div>
+        <div
+          class="shrink-0 space-y-2 border-t border-(--edit-separator) px-3 py-2"
+        >
+          <div
+            v-if="preparing || (review && missing > 0)"
+            class="space-y-1.5 py-1.5"
+          >
+            <div
+              class="flex items-center justify-between gap-2 text-xs text-(--edit-secondary)"
+            >
+              <span class="inline-flex items-center gap-2"
+                ><LoaderCircle
+                  v-if="preparing"
+                  :size="13"
+                  class="shrink-0 animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />{{ preparationLabel }}</span
+              ><span class="font-medium tabular-nums text-[CanvasText]"
+                >{{ preparationPercent }}%</span
+              >
+            </div>
+            <progress
+              aria-label="대본과 사진 준비"
+              :max="100"
+              :value="preparationPercent"
+              :aria-valuetext="`${preparationLabel}, ${preparationPercent}%`"
+              class="block h-1 w-full appearance-none overflow-hidden rounded-full bg-white/10 [&::-moz-progress-bar]:bg-(--edit-accent) [&::-webkit-progress-bar]:bg-white/10 [&::-webkit-progress-value]:bg-(--edit-accent) motion-safe:[&::-webkit-progress-value]:transition-[width]"
+            />
+          </div>
+          <p
+            v-if="view.status === 'SCRIPT_FAILED' && !generating && !error"
+            role="alert"
+            class="text-xs text-red-300"
+          >
+            {{
+              view.errorCode === 'SCRIPT_RESPONSE_UNCERTAIN'
+                ? '이전 대본 요청의 결과를 확인할 수 없어요. 다시 시도하면 새 요청이 전송돼요.'
+                : '대본을 만들지 못했어요.'
+            }}
+          </p>
+          <output
+            v-if="saving && !draft"
+            class="block text-xs text-(--edit-secondary)"
+            >변경 사항 저장 중…</output
+          ><template v-else
+            ><div
+              v-if="unassignedPhotos > 0 && editable"
+              class="flex flex-wrap items-baseline justify-between gap-1 text-xs"
+            >
+              <output
+                >참조 이미지가 필요한 컷
+                <span>{{ unassignedPhotos }}</span>개</output
+              ><button
+                v-if="!draft && script"
+                type="button"
+                class="cursor-pointer text-(--edit-accent) underline underline-offset-4"
+                @click="
+                  view.localPhotoVideo === undefined && script
+                    ? saveCurrentScript(script)
+                    : onRetryPhotos()
+                "
+              >
+                이미지 다시 준비
+              </button>
+            </div>
+            <template v-else
+              ><div
+                v-if="!preparing && unreadablePhotos > 0"
+                class="flex flex-wrap items-baseline justify-between gap-1 text-xs"
+              >
+                <output>사진을 불러오지 못한 컷 {{ unreadablePhotos }}개</output
+                ><button
+                  type="button"
+                  class="cursor-pointer text-(--edit-accent) underline underline-offset-4"
+                  @click="() => (failedPhotos = new Set())"
+                >
+                  사진 다시 불러오기
+                </button>
+              </div>
+              <template v-else
+                ><output
+                  v-if="notice"
+                  class="block text-xs text-(--edit-secondary)"
+                  >{{ notice }}</output
+                ></template
+              ></template
+            ></template
+          >
+          <p
+            v-if="missingLyrics && editable && !draft && view.videoRevision"
+            class="text-xs text-(--edit-secondary)"
+          >
+            가사를 비우면 허밍이 들어간 노래로 만들어요.
+          </p>
+          <p
+            v-if="draft"
+            :id="editHintId"
+            class="text-xs text-(--edit-secondary)"
+          >
+            수정을 완료하거나 취소한 뒤 영상을 생성할 수 있어요.
+          </p>
+          <p v-if="cannotGroup" class="text-xs text-(--edit-secondary)">
+            현재 영상 모델의 한도 안에서 컷을 묶을 수 없어요.
+          </p>
+          <p
+            v-if="unsupportedLocalPhotos && editable"
+            class="text-xs text-(--edit-secondary)"
+          >
+            이 서버에서는 AI 이미지와 업로드 사진을 영상 모델에 전달할 수
+            없어요. 공개 HTTPS 이미지 경로가 필요해요.
+          </p>
+          <p
+            v-if="!!videoPlan?.continuityBreaks?.length && review"
+            class="text-xs text-(--edit-secondary)"
+          >
+            {{ videoPlan.continuityBreaks.map(timecode).join(' · ') }}에서 영상
+            요청이 나뉘어요.
+          </p>
+          <output v-if="busy" class="block text-xs text-(--edit-secondary)"
+            ><span
+              v-if="renderingIndices.length > 0"
+              class="mb-1 block tabular-nums"
+              >{{ attempt ? '새 클립' : '영상' }} {{ renderedClips }} /{{ ' '
+              }}{{ renderingIndices.length }} 완료 ·
+              {{
+                Math.floor((100 * renderedClips) / renderingIndices.length)
+              }}%</span
+            >{{
+              view.errorCode === 'QUEUE_FULL'
+                ? videoPlan &&
+                  videoPlan.readySegments === videoPlan.segments.length
+                  ? '음악 모델 대기열이 가득 찼어요. 자리가 나면 이어서 요청해요.'
+                  : '영상 모델 대기열이 가득 찼어요. 자리가 나면 이어서 요청해요.'
+                : view.totalAssets > 0 && view.readyAssets >= view.totalAssets
+                  ? '영상 파일을 합치는 중이에요.'
+                  : view.errorCode === 'RESULT_RETRY'
+                    ? '접수된 작업의 결과 확인을 다시 시도하고 있어요.'
+                    : videoPlan?.segmentStatuses?.includes('SUBMITTED')
+                      ? '영상 모델에서 생성 결과를 기다리는 중이에요.'
+                      : view.totalAssets > 0 &&
+                          videoPlan &&
+                          videoPlan.readySegments === videoPlan.segments.length
+                        ? '음악을 생성하는 중이에요.'
+                        : '영상 생성 요청을 준비하는 중이에요.'
+            }}</output
+          >
+          <p
+            v-if="
+              error ||
+              (!draft && saveError) ||
+              view.status === 'VIDEO_FAILED' ||
+              view.status === 'VIDEO_UNCERTAIN'
+            "
+            role="alert"
+            class="text-xs text-red-300"
+          >
+            {{
+              error ||
+              (!draft && saveError) ||
+              (view.status === 'VIDEO_UNCERTAIN'
+                ? '외부 모델의 접수 여부를 확인할 수 없어요.'
+                : view.errorCode === 'MUSIC_FAILED'
+                  ? '음악 생성을 완료하지 못했어요. 무음이나 MP3를 선택해 이어서 만들 수 있어요.'
+                  : view.errorCode === 'VIDEO_QUOTA_EXHAUSTED'
+                    ? '무료 영상 할당량을 다 썼어요. 완성된 클립은 저장되어 있어요.'
+                    : '영상 생성을 완료하지 못했어요.')
+            }}
+          </p>
+          <details
+            v-if="
+              view.status === 'VIDEO_UNCERTAIN' &&
+              view.videoRevision &&
+              !audioRecoverable
+            "
+            class="text-xs text-(--edit-secondary)"
+          >
+            <summary class="cursor-pointer">외부 요청 확인</summary>
+            <p class="mt-1">
+              제공자 작업 내역에서 해당 요청이 접수되지 않았음을 확인한 경우에만
+              선택해 주세요.
+            </p>
+            <button
+              type="button"
+              class="mt-2 min-h-8 cursor-pointer text-(--edit-accent) underline underline-offset-4"
+              :disabled="recovering"
+              @click="onRecover"
+            >
+              미접수 확인
+            </button>
+          </details>
+          <div class="flex flex-wrap justify-end gap-2">
+            <button
+              v-if="view.status === 'SCRIPT_FAILED' && !preparing"
+              :class="action"
+              type="button"
+              @click="onRetryScript"
+            >
+              대본 다시 시도</button
+            ><a
+              v-if="complete"
+              :class="action"
+              :href="
+                url +
+                '/video' +
+                (versionQuery ? versionQuery + '&amp;' : '?') +
+                'download=true'
+              "
+              ><ArrowDownToLine :size="14" aria-hidden="true" /> 영상
+              다운로드</a
+            ><button
+              v-if="
+                !preparing &&
+                script &&
+                view.status !== 'SCRIPT_FAILED' &&
+                (!complete || view.status === 'VIDEO_FAILED')
+              "
+              :class="action"
+              type="button"
+              @click="onGenerate"
+              :aria-describedby="draft ? editHintId : undefined"
+              :disabled="
+                Boolean(draft) ||
+                !review ||
+                (view.scriptEditable && missing > 0) ||
+                cannotGroup ||
+                unsupportedLocalPhotos ||
+                (missingLyrics && !view.videoRevision) ||
+                busy ||
+                uploading ||
+                saving ||
+                recovering
+              "
+            >
+              <LoaderCircle
+                v-if="videoPlan?.segmentStatuses?.includes('SUBMITTED')"
+                class="size-4 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />{{
+                busy
+                  ? '영상 만드는 중'
+                  : view.status === 'VIDEO_FAILED'
+                    ? '영상 다시 시도'
+                    : '영상 생성'
+              }}
+            </button>
+          </div>
+        </div></Cell
+      ><Gridline
+        v-if="desktop"
+        key="viewer-column"
+        type="column"
+        :column="2"
+        :rowSpan="1"
+        :class="columnHandle"
+        label="뷰어 너비"
+      /><Gridline
+        v-else
+        key="viewer-row"
+        type="row"
+        :row="1"
+        :class="rowHandle"
+        label="뷰어 높이"
+      /><Cell
+        :column="desktop ? 2 : 0"
+        :row="desktop ? 0 : 1"
+        :columnSpan="desktop ? 1 : 2"
+        :class="panel"
+        ><h2 :class="heading"><Monitor :size="15" /> 뷰어</h2>
+        <div
+          ref="viewer"
+          class="relative grid min-h-40 flex-1 place-items-center overflow-hidden bg-black"
+        >
+          <video
+            v-if="complete"
+            ref="video"
+            :src="url + '/video' + versionQuery"
+            :poster="hasPhoto(active) ? photoSrc(active) : undefined"
+            aria-label="완성된 홍보 영상"
+            playsinline
+            preload="metadata"
+            crossorigin="use-credentials"
+            @loadedmetadata="
+              ({ currentTarget }) => {
+                (currentTarget as HTMLVideoElement).currentTime = time;
+              }
+            "
+            @volumechange="
+              ({ currentTarget }) =>
+                (volume = (currentTarget as HTMLVideoElement).muted
+                  ? 0
+                  : Math.round(
+                      (currentTarget as HTMLVideoElement).volume * 100
+                    ))
+            "
+            @timeupdate="
+              ({ currentTarget }) =>
+                (time = (currentTarget as HTMLVideoElement).currentTime)
+            "
+            @seeked="
+              ({ currentTarget }) =>
+                (time = (currentTarget as HTMLVideoElement).currentTime)
+            "
+            @play="() => (playing = true)"
+            @pause="() => (playing = false)"
+            class="absolute inset-0 size-full object-contain"
+          >
+            <track
+              kind="captions"
+              label="한국어"
+              srclang="ko"
+              :src="url + '/captions' + versionQuery"
+            /></video
+          ><template v-else
+            ><template v-if="hasPhoto(previewPhoto)"
+              ><img
+                class="absolute inset-0 size-full object-contain"
+                :src="photoSrc(previewPhoto)"
+                :alt="
+                  cuts[previewPhoto].place +
+                  (cuts[previewPhoto].photo?.origin === 'AI'
+                    ? ' AI 생성 이미지'
+                    : ' 참조 사진')
+                "
+                @error="markPhotoFailed(previewPhoto)"
+              /><span
+                v-if="previewPhoto !== active"
+                class="absolute bottom-2 left-2 rounded-sm bg-black/80 px-2 py-1 text-xs text-white"
+                >컷 {{ previewPhoto + 1 }} ·
+                {{ cuts[previewPhoto].place }}</span
+              ></template
+            ><template v-else
+              ><LoaderCircle
+                v-if="preparing"
+                :size="26"
+                aria-hidden="true"
+                class="animate-spin text-(--edit-secondary) motion-reduce:animate-none" /><template
+                v-else
+                ><p v-if="current" class="text-sm text-(--edit-secondary)">
+                  {{
+                    current.photo
+                      ? '실제 사진을 불러오지 못했어요'
+                      : '사용 가능한 실제 사진을 찾지 못했어요'
+                  }}
+                </p>
+                <Film
+                  v-else
+                  :size="30"
+                  aria-hidden="true"
+                  class="text-(--edit-secondary)" /></template></template
+          ></template>
+        </div>
+        <div class="flex h-11 shrink-0 items-center justify-center gap-1 px-2">
+          <span class="mr-auto text-xs tabular-nums">{{
+            frameTimecode(time)
+          }}</span><button
+            type="button"
+            :class="tool"
+            aria-label="이전 프레임"
+            @click="() => seek((video?.currentTime ?? time) - 1 / fps)"
+          >
+            <SkipBack :size="14" /></button
+          ><button
+            type="button"
+            :class="tool"
+            :aria-label="playing ? '일시 정지' : '재생'"
+            :disabled="!complete"
+            @click="togglePlayback"
+          >
+            <Pause v-if="playing" :size="16" /><Play
+              v-else
+              :size="16"
+            /></button
+          ><button
+            type="button"
+            :class="tool"
+            aria-label="다음 프레임"
+            @click="() => seek((video?.currentTime ?? time) + 1 / fps)"
+          >
+            <SkipForward :size="14" />
+          </button>
+          <div class="group relative ml-auto flex items-center">
+            <button
+              type="button"
+              :class="tool"
+              aria-label="음소거"
+              :aria-pressed="volume === 0"
+              :disabled="!complete"
+              @click="() => changeVolume(volume ? 0 : lastAudibleVolume)"
+            >
+              <VolumeX v-if="volume === 0" :size="16" /><template v-else
+                ><Volume1 v-if="volume < 50" :size="16" /><Volume2
+                  v-else
+                  :size="16"
+              /></template>
+            </button>
+            <div
+              class="invisible absolute right-0 bottom-full z-20 pb-1 group-hover:visible group-focus-within:visible lg:inset-y-0 lg:right-full lg:pb-0"
+            >
+              <div
+                class="flex h-8 items-center rounded-full bg-surface-outer/95 px-3 shadow-sm"
+              >
+                <input
+                  aria-label="음량"
+                  :aria-valuetext="volume + '%'"
+                  type="range"
+                  :min="0"
+                  :max="100"
+                  :value="volume"
+                  :disabled="!complete"
+                  @input="
+                    (event) =>
+                      changeVolume(
+                        (event.currentTarget as HTMLInputElement).valueAsNumber
+                      )
+                  "
+                  class="h-7 w-20 cursor-pointer accent-current focus-visible:outline-(--edit-accent)"
+                />
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            :class="tool"
+            aria-label="전체 화면"
+            @click="() => void viewer?.requestFullscreen?.().catch(() => {})"
+          >
+            <Maximize :size="14" />
+          </button></div></Cell
+      ><Gridline
+        type="row"
+        :row="desktop ? 1 : 2"
+        :class="rowHandle"
+        label="타임라인 높이"
+      /><Cell
+        :column="0"
+        :columnSpan="desktop ? 3 : 2"
+        :row="desktop ? 1 : 2"
+        :class="panel"
+        ><h2 :class="heading">
+          <ListVideo :size="16" /> 타임라인<span
+            class="ml-auto font-normal text-(--edit-secondary)"
+            ><span
+              v-if="videoPlan"
+              class="mr-3"
+              :title="
+                videoPlan.maximumSeconds && videoPlan.maximumReferences
+                  ? `요청당 최대 ${videoPlan.maximumSeconds}초 · 사진 ${videoPlan.maximumReferences}장`
+                  : undefined
+              "
+              >영상 요청 {{ videoPlan.segments.length }}회</span
+            >{{ frameTimecode(TOTAL_SECONDS) }}</span
+          >
+        </h2>
+        <div class="min-h-0 flex-1 overflow-auto px-4 pb-3">
+          <div class="relative min-w-[360px]">
+            <div
+              class="relative flex h-7 justify-between border-b border-(--edit-separator) text-[10px] text-(--edit-secondary)"
+            >
+              <span v-for="s in [0, 5, 10, 15, 20, 25, 30]" :key="s">{{
+                timecode(s)
+              }}</span><input
+                aria-label="타임라인 재생 위치"
+                type="range"
+                :min="0"
+                :max="TOTAL_SECONDS"
+                :step="1 / fps"
+                :value="Math.min(time, TOTAL_SECONDS)"
+                @input="
+                  (event) =>
+                    seek(
+                      (event.currentTarget as HTMLInputElement).valueAsNumber
+                    )
+                "
+                class="absolute inset-0 size-full cursor-crosshair opacity-0 focus-visible:opacity-100"
+              />
+            </div>
+            <ol class="mt-2 flex gap-0.5" aria-label="대본 장면 타임라인">
+              <li
+                v-for="(cut, index) in cuts"
+                :key="cut.startSecond"
+                class="min-w-0 basis-0"
+                :style="{ flexGrow: cut.endSecond - cut.startSecond }"
+              >
+                <button
+                  type="button"
+                  :aria-pressed="active === index"
+                  :title="cut.title"
+                  @click="seek(cut.startSecond)"
+                  class="relative flex h-12 w-full cursor-pointer items-end overflow-hidden rounded-sm border border-(--edit-separator) bg-[#34343a] bg-cover bg-center text-left aria-pressed:border-(--edit-accent) focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
+                  :style="
+                    hasPhoto(index)
+                      ? { backgroundImage: `url(${photoSrc(index)})` }
+                      : undefined
+                  "
+                >
+                  <span
+                    class="w-full truncate bg-black/65 px-1.5 py-0.5 text-[10px] text-white"
+                    >{{ cut.title }}</span
+                  >
+                </button>
+              </li>
+            </ol>
+            <ol
+              v-if="videoPlan"
+              class="mt-1 flex gap-0.5"
+              aria-label="영상 생성 요청 묶음"
+            >
+              <li
+                v-for="{
+                  segment,
+                  index,
+                  fromCut,
+                  toCut,
+                  cutRange,
+                  label
+                } in timelineSegments"
+                :key="segment.startSecond"
+                class="min-w-0 basis-0"
+                :style="{
+                  flexGrow: segment.endSecond - segment.startSecond
+                }"
+              >
+                <button
+                  type="button"
+                  :title="label"
+                  :aria-label="label"
+                  @click="seek(segment.startSecond)"
+                  class="block h-7 w-full cursor-pointer truncate rounded-sm bg-(--edit-accent)/15 px-1.5 text-left text-[11px] text-[CanvasText] hover:bg-(--edit-accent)/25 focus-visible:outline-(--edit-accent)"
+                >
+                  {{ segment.renderSeconds }}초{{ ' '
+                  }}<span class="text-(--edit-secondary)"
+                    >· {{ cutRange }}</span
+                  >
+                </button>
+              </li>
+            </ol>
+            <div
+              class="pointer-events-none absolute inset-y-0 w-px bg-current"
+              aria-hidden="true"
+              :style="{
+                left:
+                  (Math.min(time, TOTAL_SECONDS) / TOTAL_SECONDS) * 100 + '%'
+              }"
+            >
+              <div class="size-2 -translate-x-1/2 rotate-45 bg-current" />
+            </div>
+          </div>
+          <div
+            class="mt-2 flex min-h-8 flex-wrap items-center gap-2 text-xs text-(--edit-secondary)"
+          >
+            <Music2 :size="14" aria-hidden="true" /><span>{{
+              view.uploadedAudio
+                ? '업로드한 MP3'
+                : generatedMusic
+                  ? selection.audioMode === 'VOCAL'
+                    ? '가사 있는 노래'
+                    : '배경음악'
+                  : '무음'
+            }}</span
+            ><audio
+              v-if="view.uploadedAudio"
+              controls
+              aria-label="업로드한 MP3 미리 듣기"
+              crossorigin="use-credentials"
+              :src="url + '/audio'"
+              preload="metadata"
+              class="h-7 min-w-28 max-w-56 flex-1"
+            /><template v-if="audioRecoverable"
+              ><label
+                class="ml-auto inline-flex min-h-8 cursor-pointer items-center gap-1.5 px-2 has-focus-visible:outline-2 has-focus-visible:outline-(--edit-accent)"
+                ><Upload :size="14" aria-hidden="true" />{{
+                  uploading
+                    ? '음원 처리 중'
+                    : view.uploadedAudio
+                      ? 'MP3 바꾸기'
+                      : 'MP3 올리기'
+                }}<input
+                  type="file"
+                  accept=".mp3,audio/mpeg"
+                  class="sr-only"
+                  :disabled="
+                    uploading ||
+                    generating ||
+                    Boolean(draft) ||
+                    saving ||
+                    recovering
+                  "
+                  @change="
+                    (event) => {
+                      const file = (event.currentTarget as HTMLInputElement)
+                        .files?.[0];
+                      if (file) onAudioChange(file);
+                      (event.currentTarget as HTMLInputElement).value = '';
+                    }
+                  " /></label
+              ><button
+                v-if="view.uploadedAudio"
+                type="button"
+                aria-label="업로드한 MP3 제거"
+                @click="onAudioChange(null)"
+                :disabled="
+                  uploading ||
+                  generating ||
+                  Boolean(draft) ||
+                  saving ||
+                  recovering
+                "
+                :class="tool"
+              >
+                <X :size="15" /></button
+              ><button
+                v-if="
+                  view.videoRevision && (generatedMusic || view.uploadedAudio)
+                "
+                type="button"
+                @click="onMute"
+                :disabled="
+                  uploading ||
+                  generating ||
+                  Boolean(draft) ||
+                  saving ||
+                  recovering
+                "
+                class="min-h-8 cursor-pointer px-2 text-(--edit-accent) disabled:opacity-45"
+              >
+                무음으로 전환
+              </button></template
+            >
+          </div>
+        </div></Cell
+      ></Grid
+    >
+  </section>
+</template>

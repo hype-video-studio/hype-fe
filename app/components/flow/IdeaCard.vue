@@ -1,0 +1,40 @@
+<script setup lang="ts">
+import type { Idea } from '#shared/types/idea';
+import CardFront from './CardFront.vue';
+import CardBack from './CardBack.vue';
+type CardState = 'idle' | 'picked' | 'passed';
+defineProps<{
+  idea: Idea | undefined;
+  index: number;
+  state: CardState;
+}>();
+const emit = defineEmits<{ pick: [idea: Idea] }>();
+</script>
+<template>
+  <li
+    :class="`flex w-[min(72vw,264px)] shrink-0 snap-center perspective-distant transition-[opacity,translate,scale,filter] duration-300 ease-out md:w-auto md:max-w-[264px] md:min-w-0 md:flex-1 ${
+      state === 'passed'
+        ? 'opacity-0 blur-[2px] motion-safe:translate-y-4 motion-safe:scale-95'
+        : state === 'picked'
+          ? 'motion-safe:-translate-y-2 motion-safe:scale-[1.03]'
+          : idea
+            ? ''
+            : 'starting:opacity-0 motion-safe:starting:translate-y-3'
+    }`"
+    :style="{ transitionDelay: idea ? undefined : `${index * 80}ms` }"
+  >
+    <div
+      :class="`grid w-full grid-cols-1 transform-3d transition-transform duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none ${
+        idea ? '' : 'rotate-y-180'
+      }`"
+      :style="{ transitionDelay: `${index * 110}ms` }"
+    >
+      <CardBack :index="index" /><CardFront
+        v-if="idea"
+        :idea="idea"
+        :picked="state === 'picked'"
+        @pick="emit('pick', $event)"
+      /><span v-else aria-hidden="true" class="aspect-[5/8] [grid-area:1/1]" />
+    </div>
+  </li>
+</template>

@@ -1,0 +1,609 @@
+<script setup lang="ts">
+import { useRouter } from 'vue-router';
+import { shallowRef, watch, onMounted, computed } from 'vue';
+import {
+  ArrowLeft,
+  AudioLines,
+  LoaderCircle,
+  Music2,
+  VolumeX
+} from '@lucide/vue';
+import ChatComposer from '~/components/flow/ChatComposer.vue';
+import IdeaChooser from '~/components/flow/IdeaChooser.vue';
+import StudioEditor from '~/components/editor/StudioEditor.vue';
+import type { Idea } from '#shared/types/idea';
+import {
+  studioEditorHref,
+  studioUrl,
+  type AudioMode,
+  type Script,
+  type Selection,
+  type StudioView
+} from '#shared/studio';
+const primary =
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0091ff] px-5 text-sm font-semibold text-zinc-950 hover:bg-[#269fff] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0091ff] disabled:cursor-default disabled:opacity-45';
+const audioOptions = [
+  { mode: 'SILENT', label: '무음', Icon: VolumeX },
+  { mode: 'INSTRUMENTAL', label: '배경음악', Icon: Music2 },
+  { mode: 'VOCAL', label: '가사 있는 노래', Icon: AudioLines }
+] as const;
+const {
+  public: { apiBaseUrl: apiUrl }
+} = useRuntimeConfig();
+const props = defineProps<{
+  id: string;
+  initial: StudioView;
+  initialIdeas?: Idea[] | null;
+  editing?: boolean;
+}>();
+const router = useRouter();
+const view = shallowRef(props.initial);
+const idea = shallowRef<Idea | null>(null);
+const audio = shallowRef<AudioMode | null>(
+  props.initial.selection?.audioMode ?? null
+);
+const ideas = shallowRef<Idea[] | null>(props.initialIdeas ?? null);
+const pending = shallowRef(false);
+const error = shallowRef('');
+const uploading = shallowRef(false);
+const saving = shallowRef(false);
+const recovering = shallowRef(false);
+const waiting = computed(
+  () =>
+    view.value.status === 'SCRIPT_PENDING' ||
+    view.value.status === 'VIDEO_PENDING'
+);
+const editorReady = computed(() => Boolean(view.value.selection));
+const url = computed(() => studioUrl(props.id, apiUrl));
+const attemptState = shallowRef(0);
+onMounted(() =>
+  watch(
+    [
+      () => props.id,
+      () => props.editing,
+      editorReady,
+      () => props.initialIdeas,
+      () => attemptState.value
+    ],
+    (_, __, cleanup) => {
+      const id = props.id;
+      const editing = props.editing;
+
+      const initialIdeas = props.initialIdeas;
+
+      if (editing || editorReady.value || initialIdeas) return;
+      const controller = new AbortController();
+      let timer: ReturnType<typeof setTimeout>;
+      async function load() {
+        try {
+          const response = await fetch(
+            `${apiUrl}/api/flows/${encodeURIComponent(id)}/ideas`,
+            {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: '{}',
+              signal: controller.signal
+            }
+          );
+          if (controller.signal.aborted) return;
+          if (response.status === 202) {
+            timer = setTimeout(load, 2000);
+            return;
+          }
+          if (!response.ok) throw new Error();
+          const { ideas: generatedIdeas } = await response.json();
+          if (!controller.signal.aborted) {
+            ideas.value = generatedIdeas;
+          }
+        } catch {
+          if (!controller.signal.aborted)
+            error.value = '아이디어를 불러오지 못했습니다.';
+        }
+      }
+      void load();
+      cleanup(() => {
+        controller.abort();
+        clearTimeout(timer);
+      });
+    },
+    { immediate: true, flush: 'post' }
+  )
+);
+onMounted(() =>
+  watch(
+    [editorReady, () => props.editing, () => props.id],
+    () => {
+      const editing = props.editing;
+      const id = props.id;
+      if (editorReady.value && !editing) router.replace(studioEditorHref(id));
+    },
+    { immediate: true, flush: 'post' }
+  )
+);
+onMounted(() =>
+  watch(
+    [() => props.editing, url, waiting],
+    (_, __, cleanup) => {
+      const editing = props.editing;
+
+      if (!waiting.value || !editing) return;
+      const controller = new AbortController();
+      let timer: number;
+
+      async function refresh() {
+        try {
+          const response = await fetch(url.value, {
+            credentials: 'include',
+            cache: 'no-store',
+            signal: controller.signal
+          });
+          if (response.status === 401) {
+            error.value = '로그인한 뒤 이 페이지를 다시 열어 주세요.';
+            return;
+          }
+          if (response.status === 404) {
+            if (!controller.signal.aborted)
+              router.replace('/#recent-hype-title');
+            return;
+          }
+          if (!response.ok) throw new Error();
+          const current: StudioView = await response.json();
+          if (controller.signal.aborted) return;
+          error.value = '';
+          view.value = current;
+          if (
+            current.status !== 'SCRIPT_PENDING' &&
+            current.status !== 'VIDEO_PENDING'
+          )
+            return;
+        } catch {
+          if (controller.signal.aborted) return;
+          error.value = '진행 상태를 연결하는 중이에요.';
+        }
+        timer = window.setTimeout(refresh, 2500);
+      }
+
+      timer = window.setTimeout(refresh, 1100);
+      cleanup(() => {
+        controller.abort();
+        window.clearTimeout(timer);
+      });
+    },
+    { immediate: true, flush: 'post' }
+  )
+);
+
+async function request(
+  action: 'script' | 'video',
+  body: Selection | { confirmed: true; revision: string | null }
+) {
+  if (pending.value || uploading.value || saving.value || recovering.value)
+    return;
+  pending.value = true;
+  error.value = '';
+  try {
+    const response = await fetch(url.value + '/' + action, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (response.status === 401) {
+      error.value = '로그인한 뒤 다시 시도해 주세요.';
+    } else if (response.status === 429 && action === 'script') {
+      error.value =
+        '오늘의 대본 생성 한도에 도달했어요. 내일 다시 시도해 주세요.';
+    } else if (response.status === 503) {
+      error.value =
+        action === 'script'
+          ? '대본 생성 서비스가 아직 연결되지 않았어요.'
+          : '영상 또는 음악 생성 서비스에 연결할 수 없어요. 편집 화면에서 MP3를 넣을 수 있어요.';
+    } else if (response.status === 409 && action === 'video') {
+      const latest = await fetch(url.value, {
+        credentials: 'include',
+        cache: 'no-store'
+      });
+      if (latest.ok) view.value = await latest.json();
+      error.value =
+        '최신 대본, 사진, 음원과 영상 요청 계획을 확인한 뒤 다시 시도해 주세요.';
+    } else if (!response.ok) {
+      throw new Error();
+    } else {
+      view.value = await response.json();
+    }
+  } catch {
+    error.value = '요청을 완료하지 못했어요. 다시 시도해 주세요.';
+  } finally {
+    pending.value = false;
+  }
+}
+async function saveScript(script: Script, revision: string | null) {
+  saving.value = true;
+  error.value = '';
+  try {
+    const response = await fetch(url.value + '/script', {
+      method: 'PUT',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        revision,
+        title: script.title,
+        musicStyle: script.musicStyle,
+        cuts: script.cuts.map(
+          ({ title, place, scene, motion, lyric, continuePrevious }) => ({
+            title,
+            place,
+            scene,
+            motion,
+            lyric,
+            continuePrevious
+          })
+        )
+      })
+    });
+    if (response.status === 409) {
+      return '다른 곳에서 대본이나 생성 상태가 바뀌었어요. 수정 내용을 복사한 뒤 새로고침해 주세요.';
+    }
+    if (response.status === 422)
+      return '장소와 장면 설명, 영상 생성 지시가 같은 장소를 가리키는지 확인해 주세요.';
+    if (response.status === 401) return '로그인한 뒤 다시 시도해 주세요.';
+    if (!response.ok) throw new Error();
+    view.value = await response.json();
+    return null;
+  } catch {
+    return '대본을 저장하지 못했어요. 다시 시도해 주세요.';
+  } finally {
+    saving.value = false;
+  }
+}
+async function updateAudio(file: File | null) {
+  if (uploading.value || pending.value || saving.value || recovering.value)
+    return;
+  if (
+    file &&
+    (!file.name.toLowerCase().endsWith('.mp3') || file.size > 20_000_000)
+  ) {
+    error.value = '20MB 이하 MP3 파일을 선택해 주세요.';
+    return;
+  }
+  error.value = '';
+  uploading.value = true;
+  try {
+    const response = await fetch(url.value + '/audio', {
+      credentials: 'include',
+      ...(file
+        ? {
+            method: 'PUT',
+            headers: { 'Content-Type': 'audio/mpeg' },
+            body: file
+          }
+        : { method: 'DELETE' })
+    });
+    if (!response.ok) throw new Error();
+    view.value = await response.json();
+  } catch {
+    error.value = file
+      ? 'MP3를 불러오지 못했어요. 파일을 확인해 주세요.'
+      : 'MP3를 제거하지 못했어요.';
+  } finally {
+    uploading.value = false;
+  }
+}
+async function recover(action: 'audio/silent' | 'video/recover') {
+  if (uploading.value || pending.value || saving.value || recovering.value)
+    return;
+  const changeAudio = action === 'audio/silent';
+  const busyState = changeAudio ? uploading : recovering;
+  busyState.value = true;
+  error.value = '';
+  try {
+    const response = await fetch(url.value + '/' + action, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(
+        changeAudio
+          ? {}
+          : {
+              providerConfirmedMissing: true,
+              revision: view.value.videoRevision
+            }
+      )
+    });
+    if (!response.ok) throw new Error();
+    view.value = await response.json();
+  } catch {
+    error.value = changeAudio
+      ? '무음 설정을 저장하지 못했어요.'
+      : '접수 상태를 갱신하지 못했어요. 다시 확인해 주세요.';
+  } finally {
+    busyState.value = false;
+  }
+}
+async function choosePhoto(index: number, choiceId: string, revision: string) {
+  if (saving.value || uploading.value || pending.value || recovering.value)
+    return false;
+  saving.value = true;
+  try {
+    const response = await fetch(
+      url.value +
+        '/photos/' +
+        index +
+        '/choices/' +
+        encodeURIComponent(choiceId),
+      {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ revision })
+      }
+    );
+    if (!response.ok) return false;
+    view.value = await response.json();
+    return true;
+  } catch {
+    return false;
+  } finally {
+    saving.value = false;
+  }
+}
+async function uploadPhoto(index: number, file: File, revision: string) {
+  if (saving.value || uploading.value || pending.value || recovering.value)
+    return '다른 요청이 진행 중이에요.';
+  if (
+    !['image/jpeg', 'image/png'].includes(file.type) ||
+    file.size > 12_000_000 ||
+    file.size === 0
+  ) {
+    return '12MB 이하의 JPEG 또는 PNG 이미지를 선택해 주세요.';
+  }
+  saving.value = true;
+  error.value = '';
+  try {
+    const result = await fetch(
+      url.value +
+        '/photos/' +
+        index +
+        '/upload?revision=' +
+        encodeURIComponent(revision),
+      {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': file.type },
+        body: file
+      }
+    );
+    if (result.status === 409)
+      return '편집 상태가 바뀌었어요. 페이지를 새로고침한 뒤 다시 올려 주세요.';
+    if (result.status === 413) return '12MB 이하의 이미지를 선택해 주세요.';
+    if (result.status === 422)
+      return '다른 컷에서 사용하지 않은 이미지인지, 가로와 세로가 각각 240픽셀 이상인지 확인해 주세요.';
+    if (!result.ok) throw new Error();
+    view.value = await result.json();
+    return null;
+  } catch {
+    return '이미지를 올리지 못했어요. 다시 시도해 주세요.';
+  } finally {
+    saving.value = false;
+  }
+}
+async function retryPhotos() {
+  if (
+    saving.value ||
+    uploading.value ||
+    pending.value ||
+    recovering.value ||
+    !view.value.scriptRevision
+  )
+    return;
+  saving.value = true;
+  error.value = '';
+  try {
+    const result = await fetch(url.value + '/photos/retry', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ revision: view.value.scriptRevision })
+    });
+    if (!result.ok) throw new Error();
+    view.value = await result.json();
+  } catch {
+    error.value =
+      '누락된 이미지를 다시 준비하지 못했어요. 최신 대본을 확인해 주세요.';
+  } finally {
+    saving.value = false;
+  }
+}
+async function changeVideoVersion(
+  action: 'redo' | 'publish',
+  version: string,
+  clipIndex?: number,
+  requests?: number
+) {
+  if (uploading.value || pending.value || saving.value || recovering.value)
+    return false;
+  pending.value = true;
+  error.value = '';
+  try {
+    const reply = await fetch(
+      url.value +
+        '/video/versions' +
+        (action === 'publish' ? '/' + version + '/publish' : ''),
+      {
+        method: action === 'redo' ? 'POST' : 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body:
+          action === 'redo'
+            ? JSON.stringify({
+                requestId: version,
+                published: view.value.renders?.published ?? null,
+                previousAttempt: view.value.renders?.attempt ?? null,
+                provider: view.value.renders?.plan?.provider,
+                clipIndex,
+                requests
+              })
+            : undefined
+      }
+    );
+    if (reply.ok) {
+      view.value = await reply.json();
+      return true;
+    }
+    if (reply.status === 409) {
+      const latest = await fetch(url.value, {
+        credentials: 'include',
+        cache: 'no-store'
+      });
+      if (latest.ok) view.value = await latest.json();
+      error.value =
+        '다른 탭에서 변경된 내용이 있어요. 최신 버전과 생성 범위를 확인해 주세요.';
+    } else {
+      error.value =
+        reply.status === 422
+          ? '이 버전의 사진이나 클립을 재사용할 수 없어요. 생성 범위를 다시 확인해 주세요.'
+          : reply.status === 503
+            ? '영상 생성 서비스에 연결할 수 없어요.'
+            : '영상 버전을 변경하지 못했어요.';
+    }
+  } catch {
+    error.value =
+      '영상 요청을 확인하지 못했어요. 편집 화면을 새로고침해 접수 상태를 확인해 주세요.';
+  } finally {
+    pending.value = false;
+  }
+  return false;
+}
+</script>
+<template>
+  <template v-if="view.selection"
+    ><output v-if="!editing">편집 화면을 여는 중이에요.</output
+    ><StudioEditor
+      v-else
+      :url="url"
+      :view="view"
+      :script="view.script"
+      :selection="view.selection!"
+      :generating="pending"
+      :error="error"
+      :onGenerate="
+        () =>
+          request('video', {
+            confirmed: true,
+            revision: view.videoRevision ?? view.scriptRevision
+          })
+      "
+      :onRetryScript="() => request('script', view.selection!)"
+      :saving="saving"
+      :onSave="saveScript"
+      :uploading="uploading"
+      :onAudioChange="updateAudio"
+      :recovering="recovering"
+      :onMute="() => recover('audio/silent')"
+      :onRecover="() => recover('video/recover')"
+      :onChoosePhoto="choosePhoto"
+      :onUploadPhoto="uploadPhoto"
+      :onRetryPhotos="retryPhotos"
+      :onRedo="
+        (id, clipIndex, requests) =>
+          changeVideoVersion('redo', id, clipIndex, requests)
+      "
+      :onPublishVersion="(id) => changeVideoVersion('publish', id)"
+  /></template>
+  <div v-else class="dark flex flex-1 flex-col">
+    <section v-if="idea" class="mx-auto w-full max-w-xl pt-5 sm:pt-10">
+      <button
+        type="button"
+        :disabled="pending || waiting"
+        class="mb-7 inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm text-white/65 hover:text-white disabled:opacity-40"
+        @click="
+          () => {
+            idea = null;
+            audio = null;
+            error = '';
+          }
+        "
+      >
+        <ArrowLeft :size="16" />소재 다시 선택
+      </button>
+      <p class="mb-2 text-sm text-white/65">{{ idea.title }}</p>
+      <h1 class="text-2xl font-semibold tracking-tight">
+        영상에 어떤 음악을 넣을까요?
+      </h1>
+      <fieldset
+        aria-label="영상 음악"
+        :disabled="pending || waiting"
+        class="mt-6 grid gap-2 sm:grid-cols-3 sm:gap-3"
+      >
+        <label
+          v-for="{ mode, label, Icon } in audioOptions"
+          :key="mode"
+          class="flex min-h-14 cursor-pointer sm:min-h-20 items-center gap-2 rounded-xl border border-white/10 bg-[#1c1c1e] px-3 text-sm font-medium text-white/75 has-checked:border-[#0091ff] has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-[#0091ff] sm:px-4"
+          ><input
+            class="sr-only"
+            name="audio"
+            type="radio"
+            :checked="audio === mode"
+            @change="() => (audio = mode)"
+          /><component :is="Icon" :size="17" aria-hidden="true" />{{
+            label
+          }}</label
+        >
+      </fieldset>
+      <div class="mt-6 flex justify-end">
+        <button
+          type="button"
+          :class="primary"
+          :disabled="audio === null || pending || waiting"
+          @click="
+            () => {
+              if (audio !== null && idea)
+                void request('script', {
+                  kind: idea.kind,
+                  title: idea.title,
+                  hook: idea.hook,
+                  audioMode: audio
+                });
+            }
+          "
+        >
+          <LoaderCircle
+            v-if="pending || waiting"
+            aria-hidden="true"
+            class="size-4 animate-spin motion-reduce:animate-none"
+          />{{ pending ? '편집기 여는 중' : '편집기로 이동' }}
+        </button>
+      </div>
+      <p v-if="error" role="alert" class="mt-3 text-sm text-red-300">
+        {{ error }}
+      </p>
+    </section>
+    <template v-else
+      ><div v-if="error" role="alert" class="py-10 text-center">
+        <p>{{ error }}</p>
+        <button
+          type="button"
+          class="mt-3 rounded-lg bg-white/10 px-4 py-2"
+          @click="
+            () => {
+              error = '';
+              attemptState = attemptState + 1;
+            }
+          "
+        >
+          다시 시도
+        </button>
+      </div>
+      <IdeaChooser
+        v-else
+        :prompt="view.prompt"
+        :ideas="ideas"
+        :picked="null"
+        @pick="idea = $event"
+    /></template>
+    <div class="mx-auto mt-auto w-full max-w-3xl pt-6">
+      <ChatComposer :busy="pending || waiting || !ideas" />
+    </div>
+  </div>
+</template>

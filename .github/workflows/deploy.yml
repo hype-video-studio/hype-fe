@@ -14,9 +14,8 @@ defaults:
     shell: bash
 
 env:
-  NEXT_PUBLIC_APP_URL: https://hype.trendswhat.com
-  NEXT_PUBLIC_API_BASE_URL: https://api.hype.trendswhat.com
-  NEXT_TELEMETRY_DISABLED: '1'
+  NUXT_PUBLIC_APP_URL: https://hype.trendswhat.com
+  NUXT_PUBLIC_API_BASE_URL: https://api.hype.trendswhat.com
 
 jobs:
   validate:
@@ -66,8 +65,8 @@ jobs:
         run: |
           docker build \
             --build-arg "NODE_VERSION=$(jq -r .engines.node package.json)" \
-            --build-arg "NEXT_PUBLIC_APP_URL=$NEXT_PUBLIC_APP_URL" \
-            --build-arg "NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL" \
+            --build-arg "NUXT_PUBLIC_APP_URL=$NUXT_PUBLIC_APP_URL" \
+            --build-arg "NUXT_PUBLIC_API_BASE_URL=$NUXT_PUBLIC_API_BASE_URL" \
             --tag "hype-fe:$GITHUB_SHA" .
       - name: Deploy image
         if: steps.revision.outputs.current == 'true'
@@ -87,4 +86,4 @@ jobs:
             "$DEPLOY_TARGET" "$GITHUB_SHA"
       - name: Verify public endpoint
         if: steps.revision.outputs.current == 'true'
-        run: curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors --max-time 15 "$NEXT_PUBLIC_APP_URL/" -o /dev/null
+        run: curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors --max-time 15 "$NUXT_PUBLIC_APP_URL/" -o /dev/null

@@ -7,33 +7,34 @@
     "node": "26.13.1"
   },
   "scripts": {
-    "dev": "next dev --port 3003",
-    "build": "next build",
+    "dev": "nuxt dev --dotenv .env.local --port 3003",
+    "build": "nuxt build --dotenv .env.production.local",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "lint": "oxlint . --max-warnings 0 --report-unused-disable-directives-severity error",
     "lint:fix": "npm run lint -- --fix",
-    "typecheck": "next typegen && tsc --noEmit",
+    "typecheck": "nuxt typecheck",
     "test": "vitest run",
-    "test:e2e": "playwright test --pass-with-no-tests"
-  },
-  "dependencies": {
-    "lucide-react": "1.84.0",
-    "next": "16.5.0",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "react-resizable-panels": "4.27.0"
+    "test:e2e": "playwright test --pass-with-no-tests",
+    "start": "node .output/server/index.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
-    "@tailwindcss/turbopack": "4.3.5",
     "@types/node": "26.6.11",
-    "@types/react": "19.3.3",
-    "@types/react-dom": "19.3.0",
+    "@types/serve-static": "2.2.0",
+    "@vitejs/plugin-vue": "6.1.1",
     "oxlint": "1.95.0",
     "prettier": "3.10.1",
     "tailwindcss": "4.3.5",
-    "typescript": "7.0.2",
-    "vitest": "5.1.2"
+    "typescript": "6.0.3",
+    "vitest": "5.1.2",
+    "vue-tsc": "3.4.1"
+  },
+  "dependencies": {
+    "@lucide/vue": "1.84.0",
+    "@tailwindcss/vite": "4.3.5",
+    "nuxt": "4.7.1",
+    "serve-static": "2.2.1",
+    "vue": "3.5.47"
   }
 }
