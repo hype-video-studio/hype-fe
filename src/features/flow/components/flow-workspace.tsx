@@ -267,6 +267,48 @@ export function FlowWorkspace({
     }
   }
 
+  async function uploadPhoto(index: number, file: File, revision: string) {
+    if (saving || uploading || pending || recovering) return '다른 요청이 진행 중이에요.';
+    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 12_000_000 || file.size === 0) {
+      return '12MB 이하의 JPEG 또는 PNG 이미지를 선택해 주세요.';
+    }
+    setSaving(true);
+    setError('');
+    try {
+      const result = await fetch(url + '/photos/' + index + '/upload?revision=' + encodeURIComponent(revision), {
+        method: 'PUT', credentials: 'include', headers: { 'Content-Type': file.type }, body: file
+      });
+      if (result.status === 409) return '편집 상태가 바뀌었어요. 페이지를 새로고침한 뒤 다시 올려 주세요.';
+      if (result.status === 413) return '12MB 이하의 이미지를 선택해 주세요.';
+      if (result.status === 422) return '다른 컷에서 사용하지 않은 이미지인지, 가로와 세로가 각각 240픽셀 이상인지 확인해 주세요.';
+      if (!result.ok) throw new Error();
+      setView(await result.json());
+      return null;
+    } catch {
+      return '이미지를 올리지 못했어요. 다시 시도해 주세요.';
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function retryPhotos() {
+    if (saving || uploading || pending || recovering || !view.scriptRevision) return;
+    setSaving(true);
+    setError('');
+    try {
+      const result = await fetch(url + '/photos/retry', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ revision: view.scriptRevision })
+      });
+      if (!result.ok) throw new Error();
+      setView(await result.json());
+    } catch {
+      setError('누락된 이미지를 다시 준비하지 못했어요. 최신 대본을 확인해 주세요.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function changeVideoVersion(action: 'redo' | 'publish', version: string, clipIndex?: number, requests?: number) {
     if (uploading || pending || saving || recovering) return false;
     setPending(true);
@@ -328,6 +370,8 @@ export function FlowWorkspace({
         onMute={() => recover('audio/silent')}
         onRecover={() => recover('video/recover')}
         onChoosePhoto={choosePhoto}
+        onUploadPhoto={uploadPhoto}
+        onRetryPhotos={retryPhotos}
         onRedo={(id, clipIndex, requests) => changeVideoVersion('redo', id, clipIndex, requests)}
         onPublishVersion={(id) => changeVideoVersion('publish', id)}
       />

@@ -1,4 +1,4 @@
-import { ArrowUpRight, LoaderCircle } from 'lucide-react';
+import { ArrowUpRight, LoaderCircle, Upload } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { timecode, type Script, type ScriptCut } from '../studio';
 import { StudioPhotoChoices } from './studio-photo-choices';
@@ -28,6 +28,7 @@ type Props = {
   onPhotoError: (index: number) => void;
   optionsUrl?: string;
   onChoosePhoto: (index: number, id: string, revision: string) => Promise<boolean>;
+  onUploadPhoto?: (index: number, file: File, revision: string) => Promise<string | null>;
   onSelect: (seconds: number) => void;
   onEdit: (draft: ScriptDraft | null) => void;
   onSave: (script: Script, revision: string | null) => Promise<void>;
@@ -35,12 +36,13 @@ type Props = {
 
 export function StudioScript({
   script, active, revision, draft, editable, preparing, saving, error, lyrics, music,
-  photoSource, onPhotoError, optionsUrl, onChoosePhoto, onSelect, onEdit, onSave
+  photoSource, onPhotoError, optionsUrl, onChoosePhoto, onUploadPhoto, onSelect, onEdit, onSave
 }: Props) {
   const id = useId();
   const target = draft?.kind === 'cut' ? draft.values.startSecond : draft?.kind;
   const previousTarget = useRef(target);
   const [photoCut, setPhotoCut] = useState<number | null>(null);
+  const [photoError, setPhotoError] = useState<{ index: number; message: string } | null>(null);
   const editLocked = Boolean(draft) || saving || !editable;
   const valid = draft?.kind === 'cut'
     ? [draft.values.title, draft.values.place, draft.values.scene, draft.values.motion].every((value) => value.trim())
@@ -245,11 +247,16 @@ export function StudioScript({
                   )}
                 </>
               )}
-              {saved.photo && !placeChanged && (
+              {saved.photo?.sourceUrl && !placeChanged && (
                 <a className="mt-2 inline-flex cursor-pointer flex-wrap items-center gap-x-1 text-xs text-(--edit-secondary) underline underline-offset-4"
                   href={saved.photo.sourceUrl} target="_blank" rel="noreferrer">
                   {saved.photo.credit} · {saved.photo.license} <ArrowUpRight size={12} aria-hidden />
                 </a>
+              )}
+              {saved.photo?.origin && !placeChanged && (
+                <p className="mt-2 text-xs text-(--edit-secondary)">
+                  {saved.photo.origin === 'AI' ? 'AI 생성 이미지 · OpenAI' : '내 사진 · 직접 업로드'}
+                </p>
               )}
               {saved.photo?.licenseUrl && !placeChanged && (
                 <a href={saved.photo.licenseUrl} target="_blank" rel="noreferrer"
@@ -257,13 +264,32 @@ export function StudioScript({
               )}
               {optionsUrl && revision && editable && !draft && (
                 <div className="mt-1">
-                  <button type="button" aria-expanded={photoCut === saved.startSecond}
-                    aria-label={`컷 ${index + 1} ${photoCut === saved.startSecond ? '사진 후보 닫기' : '사진 후보 보기'}`}
-                    className="min-h-8 cursor-pointer rounded-sm text-xs text-(--edit-accent) focus-visible:outline-(--edit-accent)"
-                    disabled={saving}
-                    onClick={() => setPhotoCut(photoCut === saved.startSecond ? null : saved.startSecond)}>
-                    {photoCut === saved.startSecond ? '사진 후보 닫기' : '사진 후보 보기'}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-x-4">
+                    <button type="button" aria-expanded={photoCut === saved.startSecond}
+                      aria-label={`컷 ${index + 1} ${photoCut === saved.startSecond ? '사진 후보 닫기' : '사진 후보 보기'}`}
+                      className="min-h-8 cursor-pointer rounded-sm text-xs text-(--edit-accent) focus-visible:outline-(--edit-accent)"
+                      disabled={saving}
+                      onClick={() => setPhotoCut(photoCut === saved.startSecond ? null : saved.startSecond)}>
+                      {photoCut === saved.startSecond ? '사진 후보 닫기' : '사진 후보 보기'}
+                    </button>
+                    {onUploadPhoto && (
+                      <label className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-sm text-xs text-(--edit-accent) focus-within:outline-2">
+                        <Upload size={12} aria-hidden /> 내 사진 올리기
+                        <input type="file" className="sr-only" accept="image/jpeg,image/png" disabled={saving}
+                          aria-label={`컷 ${index + 1} 내 사진 올리기`}
+                          onChange={async (event) => {
+                            const file = event.currentTarget.files?.[0];
+                            event.currentTarget.value = '';
+                            if (!file) return;
+                            setPhotoError(null);
+                            const message = await onUploadPhoto(index, file, revision);
+                            if (message) setPhotoError({ index, message });
+                            else setPhotoCut(null);
+                          }} />
+                      </label>
+                    )}
+                  </div>
+                  {photoError?.index === index && <p role="alert" className="text-xs text-red-300">{photoError.message}</p>}
                   {photoCut === saved.startSecond && (
                     <StudioPhotoChoices key={revision} url={optionsUrl + '/photos/' + index + '/choices'}
                       saving={saving} selectedUrl={saved.photo?.url}

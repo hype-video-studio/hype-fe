@@ -5,11 +5,12 @@ export const TOTAL_SECONDS = 30;
 
 export type Photo = {
   url: string;
-  sourceUrl: string;
+  sourceUrl: string | null;
   credit: string;
   license: string;
   licenseUrl?: string | null;
   contentHash?: string | null;
+  origin?: 'AI' | 'UPLOAD' | null;
 };
 
 export type ScriptCut = {
@@ -73,6 +74,7 @@ export type StudioView = {
   totalAssets: number;
   uploadedAudio: boolean;
   audioRecoverable?: boolean;
+  localPhotoVideo?: boolean;
   errorCode: string | null;
   renders?: {
     published: string | null;

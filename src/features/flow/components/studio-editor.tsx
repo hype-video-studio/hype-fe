@@ -125,6 +125,8 @@ type Props = {
   onMute: () => void;
   onRecover: () => void;
   onChoosePhoto: (index: number, id: string, revision: string) => Promise<boolean>;
+  onUploadPhoto: (index: number, file: File, revision: string) => Promise<string | null>;
+  onRetryPhotos: () => void;
   onRedo: (id: string, clipIndex: number | undefined, requests: number) => Promise<boolean>;
   onPublishVersion: (id: string) => Promise<boolean>;
 };
@@ -146,6 +148,8 @@ export function StudioEditor({
   onMute,
   onRecover,
   onChoosePhoto,
+  onUploadPhoto,
+  onRetryPhotos,
   onRedo,
   onPublishVersion
 }: Props) {
@@ -193,7 +197,8 @@ export function StudioEditor({
   const unassignedPhotos = cuts.length - assignedPhotos;
   const missing = cuts.length - distinctPhotos;
   const preparationPercent = script ? Math.floor((1 + distinctPhotos) * 100 / (1 + cuts.length)) : 0;
-  const preparationLabel = script ? `실제 사진 ${distinctPhotos}/${cuts.length}` : '대본 준비';
+  const preparationLabel = script ? `참조 이미지 ${distinctPhotos}/${cuts.length}` : '대본 준비';
+  const unsupportedLocalPhotos = view.localPhotoVideo === false && cuts.some((cut) => cut.photo?.origin);
   const firstReadyPhoto = preparing && time === 0 && !hasPhoto(active) ? cuts.findIndex((_, index) => hasPhoto(index)) : -1;
   const previewPhoto = firstReadyPhoto >= 0 ? firstReadyPhoto : active;
   const videoPlan = view.scriptEditable && missing > 0 ? null : view.videoPlan;
@@ -386,6 +391,7 @@ export function StudioEditor({
               const thumbnail = hasRenderedClip
                 ? url + '/video/clips/' + index + '/thumbnail' + (currentPreview ? '?version=' + currentPreview : '')
                 : null;
+              const photoOrigin = card.cover === undefined ? null : cuts[card.cover]?.photo?.origin;
               return (
                 <li key={card.start}>
                   <button
@@ -437,6 +443,11 @@ export function StudioEditor({
                             <LoaderCircle size={11} aria-hidden className="shrink-0 animate-spin motion-reduce:animate-none" />
                           )}
                           <span className="truncate" title={card.progress.label}>{card.progress.label}</span>
+                        </span>
+                      )}
+                      {photoOrigin && (
+                        <span className="absolute bottom-1 left-1 rounded-sm bg-black/80 px-1.5 py-0.5 text-[10px] text-white">
+                          {photoOrigin === 'AI' ? 'AI 이미지 참조' : '내 사진 참조'}
                         </span>
                       )}
                       <span className="absolute right-1 bottom-1 px-1 text-[10px] text-white text-shadow-md text-shadow-black">
@@ -549,6 +560,14 @@ export function StudioEditor({
                   }
                   return saved;
                 }}
+                onUploadPhoto={async (index, file, revision) => {
+                  const message = await onUploadPhoto(index, file, revision);
+                  if (message === null) {
+                    setFailedPhotos(new Set());
+                    setNotice('이 컷에 내 사진을 저장했어요.');
+                  }
+                  return message;
+                }}
                 onSelect={seek}
                 onEdit={editDraft}
                 onSave={saveCurrentScript}
@@ -589,14 +608,14 @@ export function StudioEditor({
               </p>
             )}
             {saving && !draft ? (
-              <output className="block text-xs text-(--edit-secondary)">대본 저장 및 실제 사진 확인 중…</output>
+              <output className="block text-xs text-(--edit-secondary)">변경 사항 저장 중…</output>
             ) : unassignedPhotos > 0 && editable ? (
               <div className="flex flex-wrap items-baseline justify-between gap-1 text-xs">
-                <output>서로 다른 실제 사진이 필요한 컷 {unassignedPhotos}개</output>
+                <output>참조 이미지가 필요한 컷 {unassignedPhotos}개</output>
                 {!draft && script && (
                   <button type="button" className="cursor-pointer text-(--edit-accent) underline underline-offset-4"
-                    onClick={() => void saveCurrentScript(script)}>
-                    사진 다시 찾기
+                    onClick={onRetryPhotos}>
+                    이미지 다시 준비
                   </button>
                 )}
               </div>
@@ -619,6 +638,11 @@ export function StudioEditor({
             )}
             {cannotGroup && (
               <p className="text-xs text-(--edit-secondary)">현재 영상 모델의 한도 안에서 컷을 묶을 수 없어요.</p>
+            )}
+            {unsupportedLocalPhotos && editable && (
+              <p className="text-xs text-(--edit-secondary)">
+                이 서버에서는 AI 이미지와 업로드 사진을 영상 모델에 전달할 수 없어요. 공개 HTTPS 이미지 경로가 필요해요.
+              </p>
             )}
             {!!videoPlan?.continuityBreaks?.length && review && (
               <p className="text-xs text-(--edit-secondary)">
@@ -680,7 +704,7 @@ export function StudioEditor({
               {!preparing && script && view.status !== 'SCRIPT_FAILED' && (!complete || view.status === 'VIDEO_FAILED') && (
                 <button className={action} type="button" onClick={onGenerate}
                   aria-describedby={draft ? editHintId : undefined}
-                  disabled={Boolean(draft) || !review || (view.scriptEditable && missing > 0) || cannotGroup
+                  disabled={Boolean(draft) || !review || (view.scriptEditable && missing > 0) || cannotGroup || unsupportedLocalPhotos
                     || (missingLyrics && !view.videoRevision) || busy || uploading || saving || recovering}>
                   {videoPlan?.segmentStatuses?.includes('SUBMITTED') && (
                     <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />

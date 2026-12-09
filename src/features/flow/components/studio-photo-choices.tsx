@@ -50,7 +50,7 @@ export function StudioPhotoChoices({ url, saving, selectedUrl, onChoose }: {
         </p>
       )}
       {!choices.length && !error && <p className="text-xs text-(--edit-secondary)">이 장소에 사용할 사진 후보가 없어요.</p>}
-      <ul aria-label="실제 사진 후보" className="grid grid-cols-2 gap-2 lg:grid-cols-3">
+      <ul aria-label="사진 후보" className="grid grid-cols-2 gap-2 lg:grid-cols-3">
         {choices.map(({ id, photo }) => {
           const current = selectedUrl === photo.url;
           return (
@@ -64,10 +64,12 @@ export function StudioPhotoChoices({ url, saving, selectedUrl, onChoose }: {
                 <img src={url + '/' + id} alt="" loading="lazy" className="aspect-video w-full object-cover" />
                 <span className="block px-2 py-1 text-xs">{current ? '사용 중' : '이 사진 사용'}</span>
               </button>
-              <a href={photo.sourceUrl} target="_blank" rel="noreferrer" title={photo.license}
-                className="block truncate px-2 pb-1 text-[10px] text-(--edit-secondary) underline underline-offset-2">
-                {photo.credit}
-              </a>
+              {photo.sourceUrl ? (
+                <a href={photo.sourceUrl} target="_blank" rel="noreferrer" title={photo.license}
+                  className="block truncate px-2 pb-1 text-[10px] text-(--edit-secondary) underline underline-offset-2">
+                  {photo.credit}
+                </a>
+              ) : <span className="block truncate px-2 pb-1 text-[10px] text-(--edit-secondary)">{photo.license}</span>}
             </li>
           );
         })}
