@@ -322,6 +322,7 @@ export function FlowWorkspace({
           requestId: version,
           published: view.renders?.published ?? null,
           previousAttempt: view.renders?.attempt ?? null,
+          provider: view.renders?.plan?.provider,
           clipIndex,
           requests
         }) : undefined
