@@ -43,6 +43,10 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
   const operation = shallowRef<'upload' | 'save' | 'export' | null>(null);
   const conflict = shallowRef(false);
   const error = shallowRef('');
+  const lastExport = shallowRef<{
+    caption: string;
+    version: string | null;
+  } | null>(null);
   const dirty = computed(
     () => saved.value !== null && draft.value !== saved.value
   );
@@ -66,6 +70,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
           operation.value = null;
           error.value = '';
           conflict.value = false;
+          lastExport.value = null;
         }
 
         void getAudioView(current, request.signal).then(
@@ -245,10 +250,14 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
       if (response.status === 409 && !signal.aborted) throw saveConflict();
       if (!response.ok)
         throw Error('음악을 합친 영상을 만들지 못했어요. 다시 시도해 주세요.');
-      const { id }: { id: string } = await response.json();
+      const { id, captions }: { id: string; captions?: boolean } =
+        await response.json();
       if (signal.aborted) return;
       const link = document.createElement('a');
       link.href = current + '/exports/' + encodeURIComponent(id);
+      lastExport.value = captions
+        ? { caption: link.href + '/captions', version: picture.version }
+        : null;
       link.download = '';
       document.body.append(link);
       link.click();
@@ -273,6 +282,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     error,
     conflict,
     operation,
+    lastExport,
     canUndo: computed(() => previous.value !== null),
     modifiedSound: computed(
       () => draft.value.clips.length > 0 || !draft.value.keepOriginal

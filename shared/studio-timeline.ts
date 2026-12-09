@@ -2,12 +2,15 @@ import { EDITOR_FPS, TOTAL_FRAMES } from './studio-audio';
 
 export const MAX_PICTURE_CLIPS = 48;
 export const MAX_TIMELINE_MARKERS = 24;
+export const MAX_PICTURE_FADE_FRAMES = 48;
 
 export type PictureClip = {
   id: string;
   cutIndex: number;
   sourceInFrame: number;
   sourceOutFrame: number;
+  fadeInFrames?: number | null;
+  fadeOutFrames?: number | null;
 };
 
 export type TimelineMarker = { frame: number; label: string };
@@ -21,6 +24,7 @@ export type PictureArrangement = {
 export type PictureSourceCut = {
   title: string;
   caption: string;
+  photo?: boolean;
   startFrame: number;
   endFrame: number;
 };
@@ -62,6 +66,23 @@ export function followsSource(clips: PictureClip[]) {
   );
 }
 
+export function pictureNeedsRender(clips: PictureClip[]) {
+  return (
+    !followsSource(clips) ||
+    clips.some((clip) => Boolean(clip.fadeInFrames || clip.fadeOutFrames))
+  );
+}
+function fitPictureFades(clip: PictureClip) {
+  if (!clip.fadeInFrames && !clip.fadeOutFrames) return clip;
+  const available = clip.sourceOutFrame - clip.sourceInFrame - 1;
+  const fadeInFrames = Math.min(clip.fadeInFrames ?? 0, available);
+  return {
+    ...clip,
+    fadeInFrames,
+    fadeOutFrames: Math.min(clip.fadeOutFrames ?? 0, available - fadeInFrames)
+  };
+}
+
 export function movePicture(clips: PictureClip[], id: string, slot: number) {
   const from = clips.findIndex((clip) => clip.id === id);
   const target = slot > from ? slot - 1 : slot;
@@ -89,8 +110,17 @@ export function splitPicture(
   return clips.flatMap((item) =>
     item.id === clip.id
       ? [
-          { ...item, sourceOutFrame: sourceFrame },
-          { ...item, id: newId, sourceInFrame: sourceFrame }
+          fitPictureFades({
+            ...item,
+            sourceOutFrame: sourceFrame,
+            fadeOutFrames: 0
+          }),
+          fitPictureFades({
+            ...item,
+            id: newId,
+            sourceInFrame: sourceFrame,
+            fadeInFrames: 0
+          })
         ]
       : [item]
   );
@@ -116,8 +146,10 @@ export function rollPicture(
   );
   if (boundary === left.sourceOutFrame) return clips;
   return clips.map((clip, i) => {
-    if (i === index) return { ...clip, sourceOutFrame: boundary };
-    if (i === index + 1) return { ...clip, sourceInFrame: boundary };
+    if (i === index)
+      return fitPictureFades({ ...clip, sourceOutFrame: boundary });
+    if (i === index + 1)
+      return fitPictureFades({ ...clip, sourceInFrame: boundary });
     return clip;
   });
 }

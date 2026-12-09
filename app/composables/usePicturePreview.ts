@@ -10,14 +10,18 @@ export function usePicturePreview(
   const preparing = shallowRef(false);
   const error = shallowRef('');
   const signature = computed(() => {
-    if (!timeline.reordered || !timeline.draft) return null;
+    if (!timeline.needsRender || !timeline.draft) return null;
     return JSON.stringify([
       url(),
       query(),
-      timeline.draft.clips.map(({ sourceInFrame, sourceOutFrame }) => [
-        sourceInFrame,
-        sourceOutFrame
-      ])
+      timeline.draft.clips.map(
+        ({ sourceInFrame, sourceOutFrame, fadeInFrames, fadeOutFrames }) => [
+          sourceInFrame,
+          sourceOutFrame,
+          fadeInFrames ?? 0,
+          fadeOutFrames ?? 0
+        ]
+      )
     ]);
   });
   const rendered = computed(() =>

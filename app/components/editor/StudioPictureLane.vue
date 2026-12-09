@@ -8,15 +8,25 @@ import {
   Undo2,
   X
 } from '@lucide/vue';
-import { computed, nextTick, shallowRef, useId, watch } from 'vue';
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  shallowRef,
+  useId,
+  watch
+} from 'vue';
 import type { PictureTimeline } from '~/composables/usePictureTimeline';
 import { EDITOR_FPS, TOTAL_FRAMES } from '#shared/studio-audio';
 import {
   MAX_PICTURE_CLIPS,
+  MAX_PICTURE_FADE_FRAMES,
+  type PictureClip,
   MAX_TIMELINE_MARKERS,
   movePicture,
   pictureAt,
   rollPicture,
+  snapPictureFrame,
   splitPicture
 } from '#shared/studio-timeline';
 
@@ -26,18 +36,26 @@ const props = defineProps<{
   busy: boolean;
   thumbnail: (cutIndex: number) => string | undefined;
   exactFrame: (sourceFrame: number) => string;
+  sceneAnalysisUrl: string;
 }>();
 const emit = defineEmits<{ seek: [frame: number] }>();
-const selected = shallowRef<string | null>(null);
+const selected = defineModel<string | null>('selected', { required: true });
+const movementAnnouncement = shallowRef('');
 const dragged = shallowRef<string | null>(null);
 const slot = shallowRef<number | null>(null);
 const markerText = shallowRef<string | null>(null);
 const markerFrame = shallowRef(0);
 const markerInput = shallowRef<HTMLInputElement | null>(null);
 const markerLabelId = useId();
+const editingFade = shallowRef(false);
 const comparing = shallowRef(false);
 const compareRight = shallowRef(false);
 const compareError = shallowRef(false);
+const sceneChanges = shallowRef<number[] | null>(null);
+const scanningScenes = shallowRef(false);
+const scanError = shallowRef('');
+let scanRequest: AbortController | null = null;
+
 const action =
   'inline-flex min-h-7 items-center justify-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-(--edit-accent) disabled:opacity-40';
 const disabled = computed(
@@ -84,6 +102,55 @@ const canRoll = computed(() => {
     first && second && first.sourceOutFrame === second.sourceInFrame
   );
 });
+const sceneSuggestion = computed(() => {
+  const left = selectedPosition.value?.clip;
+  const right = clips.value[selectedIndex.value + 1];
+  if (!canRoll.value || !left || !right || !sceneChanges.value) return null;
+  const nearby = sceneChanges.value.filter(
+    (frame) => frame > left.sourceInFrame && frame < right.sourceOutFrame
+  );
+  const closest = snapPictureFrame(left.sourceOutFrame, nearby, EDITOR_FPS / 2);
+  return closest === left.sourceOutFrame ? null : closest - left.sourceOutFrame;
+});
+watch(
+  () => props.sceneAnalysisUrl,
+  () => {
+    scanRequest?.abort();
+    scanningScenes.value = false;
+    sceneChanges.value = null;
+    scanError.value = '';
+  }
+);
+onBeforeUnmount(() => scanRequest?.abort());
+
+async function scanScenes() {
+  if (scanningScenes.value) return;
+  const request = new AbortController();
+  scanRequest = request;
+  scanningScenes.value = true;
+  scanError.value = '';
+  try {
+    const response = await fetch(props.sceneAnalysisUrl, {
+      credentials: 'include',
+      cache: 'no-store',
+      signal: request.signal
+    });
+    if (response.status === 429)
+      throw Error('다른 영상 처리가 끝나면 다시 시도해 주세요.');
+    if (!response.ok) throw Error('장면 전환을 확인하지 못했어요.');
+    const frames: number[] = await response.json();
+    if (!request.signal.aborted) sceneChanges.value = frames;
+  } catch (cause) {
+    if (!request.signal.aborted)
+      scanError.value =
+        cause instanceof Error
+          ? cause.message
+          : '장면 전환을 확인하지 못했어요.';
+  } finally {
+    if (!request.signal.aborted) scanningScenes.value = false;
+  }
+}
+
 watch(
   () => props.timeline.view,
   () => {
@@ -102,7 +169,13 @@ function move(id: string, targetSlot: number) {
   props.timeline.edit({ clips: next });
   selected.value = id;
   const position = props.timeline.positions.find((item) => item.clip.id === id);
-  if (position) emit('seek', position.startFrame);
+  if (position) {
+    emit('seek', position.startFrame);
+    const index = props.timeline.positions.indexOf(position);
+    const title =
+      props.timeline.view?.sourceCuts[position.clip.cutIndex]?.title;
+    movementAnnouncement.value = `${title ?? '컷'}, ${index + 1}번째 위치`;
+  }
 }
 function locateSlot(event: DragEvent) {
   if (!dragged.value || disabled.value) return;
@@ -150,6 +223,79 @@ function roll(frames: number) {
   const position = selectedPosition.value;
   if (position) emit('seek', position.endFrame);
 }
+function fadeCapacity(
+  clip: PictureClip,
+  direction: 'fadeInFrames' | 'fadeOutFrames'
+) {
+  const opposite =
+    direction === 'fadeInFrames' ? clip.fadeOutFrames : clip.fadeInFrames;
+  return Math.min(
+    MAX_PICTURE_FADE_FRAMES,
+    clip.sourceOutFrame - clip.sourceInFrame - 1 - (opposite ?? 0)
+  );
+}
+function changeFade(
+  event: Event,
+  clip: PictureClip,
+  key: 'fadeInFrames' | 'fadeOutFrames'
+) {
+  const input = event.currentTarget as HTMLInputElement;
+  const value = input.valueAsNumber;
+  if (!input.validity.valid || !Number.isInteger(value)) {
+    input.value = String(clip[key] ?? 0);
+    return;
+  }
+  if (value === (clip[key] ?? 0)) return;
+  props.timeline.edit({
+    clips: clips.value.map((item) =>
+      item.id === clip.id ? { ...item, [key]: value } : item
+    )
+  });
+}
+const dipFrames = computed(() => {
+  const left = selectedPosition.value?.clip;
+  const right = clips.value[selectedIndex.value + 1];
+  return left && right
+    ? Math.min(
+        6,
+        fadeCapacity(left, 'fadeOutFrames'),
+        fadeCapacity(right, 'fadeInFrames')
+      )
+    : 0;
+});
+function dipToBlack() {
+  const left = selectedPosition.value?.clip;
+  const right = clips.value[selectedIndex.value + 1];
+  const length = dipFrames.value;
+  if (!left || !right || length <= 0) return;
+  props.timeline.edit({
+    clips: clips.value.map((clip) => {
+      if (clip.id === left.id) return { ...clip, fadeOutFrames: length };
+      if (clip.id === right.id) return { ...clip, fadeInFrames: length };
+      return clip;
+    })
+  });
+}
+function shortcuts(event: KeyboardEvent) {
+  if (
+    disabled.value ||
+    event.altKey ||
+    (event.target instanceof Element &&
+      event.target.closest('input, textarea, select, [contenteditable="true"]'))
+  )
+    return;
+  const key = event.key.toLowerCase();
+  if (event.ctrlKey || event.metaKey) {
+    if (key === 'z' || key === 'y') {
+      event.preventDefault();
+      if (event.shiftKey || key === 'y') props.timeline.redo();
+      else props.timeline.undo();
+    }
+  } else if (key === 's' && canSplit.value) {
+    event.preventDefault();
+    split();
+  }
+}
 async function beginMarker() {
   markerFrame.value = props.frame;
   markerText.value =
@@ -182,7 +328,8 @@ function removeMarker() {
 </script>
 
 <template>
-  <section aria-label="영상 컷 편집">
+  <section aria-label="영상 컷 편집" @keydown="shortcuts">
+    <p aria-live="polite" class="sr-only">{{ movementAnnouncement }}</p>
     <div v-if="markers.length" class="relative h-5" aria-label="타임라인 마커">
       <button
         v-for="marker in markers"
@@ -393,9 +540,85 @@ function removeMarker() {
       </button>
     </div>
     <div
+      v-if="canRoll"
+      class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-(--edit-secondary)"
+    >
+      <button
+        v-if="sceneChanges === null"
+        type="button"
+        :class="action"
+        :disabled="disabled || scanningScenes"
+        @click="scanScenes"
+      >
+        {{ scanningScenes ? '장면 전환 확인 중…' : '장면 전환 찾기' }}
+      </button>
+      <button
+        v-else-if="sceneSuggestion !== null"
+        type="button"
+        :class="action"
+        :disabled="disabled"
+        @click="roll(sceneSuggestion)"
+      >
+        경계 {{ sceneSuggestion > 0 ? '+' : '' }}{{ sceneSuggestion }}프레임
+        적용
+      </button>
+      <span v-else>앞뒤 12프레임 안에 이동할 경계가 없어요.</span>
+      <p v-if="scanError" role="alert" class="text-red-300">{{ scanError }}</p>
+    </div>
+    <div
+      v-if="selectedPosition"
+      class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-(--edit-secondary)"
+    >
+      <button
+        type="button"
+        :class="action"
+        :aria-expanded="editingFade"
+        @click="editingFade = !editingFade"
+      >
+        영상 페이드
+      </button>
+      <template v-if="editingFade">
+        <label
+          v-for="field in [
+            { key: 'fadeInFrames', name: '영상 페이드 인(프레임)' },
+            { key: 'fadeOutFrames', name: '영상 페이드 아웃(프레임)' }
+          ] as const"
+          :key="selectedPosition.clip.id + field.key"
+          class="flex items-center gap-1"
+        >
+          {{ field.name }}
+          <input
+            :key="selectedPosition.clip[field.key] ?? 0"
+            type="number"
+            min="0"
+            step="1"
+            :max="fadeCapacity(selectedPosition.clip, field.key)"
+            :value="selectedPosition.clip[field.key] ?? 0"
+            :disabled="
+              disabled || !fadeCapacity(selectedPosition.clip, field.key)
+            "
+            class="w-14 rounded border border-(--edit-separator) bg-black/15 px-1 py-0.5 tabular-nums"
+            @keydown.enter.prevent="
+              ($event.currentTarget as HTMLInputElement).blur()
+            "
+            @blur="changeFade($event, selectedPosition.clip, field.key)"
+          />
+        </label>
+        <button
+          v-if="comparison"
+          type="button"
+          :class="action"
+          :disabled="disabled || dipFrames === 0"
+          @click="dipToBlack"
+        >
+          검정으로 전환
+        </button>
+      </template>
+    </div>
+    <div
       v-if="comparing && comparison"
       class="mt-2 grid w-fit grid-cols-2 gap-2 text-[11px] text-(--edit-secondary)"
-      aria-label="정확한 경계 프레임"
+      aria-label="원본 경계 프레임"
     >
       <figure>
         <figcaption>이전 컷 마지막</figcaption>

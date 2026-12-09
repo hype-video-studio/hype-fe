@@ -48,6 +48,8 @@ import StudioAudioMedia from '~/components/editor/StudioAudioMedia.vue';
 import StudioAudioPlayback from '~/components/editor/StudioAudioPlayback.vue';
 import { useAudioEditor } from '~/composables/useAudioEditor';
 import StudioPictureLane from '~/components/editor/StudioPictureLane.vue';
+import StudioPictureMedia from '~/components/editor/StudioPictureMedia.vue';
+import StudioStoryboardLane from '~/components/editor/StudioStoryboardLane.vue';
 import { usePictureTimeline } from '~/composables/usePictureTimeline';
 import { usePicturePreview } from '~/composables/usePicturePreview';
 import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
@@ -128,7 +130,7 @@ const handle =
 const columnHandle = handle + ' w-2 before:h-full before:w-px';
 const rowHandle = handle + ' h-2 before:h-px before:w-full';
 function frameTimecode(seconds: number) {
-  const frames = Math.floor(seconds * fps);
+  const frames = Math.floor(seconds * fps + 0.000001);
   return (
     '00:' +
     timecode(Math.floor(frames / fps)) +
@@ -147,6 +149,7 @@ type Props = {
   onRetryScript: () => void;
   saving: boolean;
   onSave: (script: Script, revision: string | null) => Promise<string | null>;
+  onSaveOrder: (order: number[], revision: string) => Promise<string | null>;
   uploading: boolean;
   onAudioChange: (file: File | null) => void;
   recovering: boolean;
@@ -176,18 +179,27 @@ const video = shallowRef<HTMLVideoElement | null>(null);
 const viewer = shallowRef<HTMLDivElement | null>(null);
 const time = shallowRef(0);
 const draft = shallowRef<ScriptDraft | null>(null);
+const storyboardDirty = shallowRef(false);
+watch([() => props.url, () => props.view.scriptRevision], () => {
+  storyboardDirty.value = false;
+});
+const editorReady = shallowRef(false);
+onMounted(() => {
+  editorReady.value = true;
+});
 const saveError = shallowRef('');
 const failedPhotos = shallowRef<Set<string>>(new Set());
 const failedThumbnails = shallowRef<Set<string>>(new Set());
 const notice = shallowRef('');
 const playing = shallowRef(false);
 const audioEditor = useAudioEditor(() => props.url);
-const mediaTab = shallowRef<'video' | 'audio'>('video');
+const mediaTab = shallowRef<'video' | 'cut' | 'audio'>('video');
+const selectedPicture = shallowRef<string | null>(null);
 const selectedAudio = shallowRef<string | null>(null);
 const showAudioMedia = computed(
   () => audioEditor.available && mediaTab.value === 'audio'
 );
-const audioFrame = computed(() => Math.round(time.value * fps));
+const audioFrame = computed(() => Math.floor(time.value * fps + 0.000001));
 const getVideo = () => video.value;
 const getTime = () => time.value;
 let previewFrame = 0;
@@ -197,6 +209,7 @@ watch(
     stopPlayback();
     mediaTab.value = 'video';
     selectedAudio.value = null;
+    selectedPicture.value = null;
   }
 );
 onBeforeUnmount(() => cancelAnimationFrame(previewFrame));
@@ -269,6 +282,9 @@ const timelineEndpoint = computed(() =>
     : null
 );
 const pictureTimeline = usePictureTimeline(() => timelineEndpoint.value);
+const showPictureMedia = computed(
+  () => Boolean(pictureTimeline.view) && mediaTab.value === 'cut'
+);
 const {
   rendered: renderedPicture,
   preparing: preparingPicture,
@@ -284,7 +300,7 @@ const pictureUrl = computed(
   () => renderedPicture.value ?? props.url + '/video' + versionQuery.value
 );
 const needsPictureRender = computed(
-  () => pictureTimeline.reordered && !renderedPicture.value
+  () => pictureTimeline.needsRender && !renderedPicture.value
 );
 const captionVisible = shallowRef(false);
 const currentPicture = computed(() =>
@@ -610,6 +626,12 @@ function metadataLoaded() {
   seek(time.value);
 }
 function timelineThumbnail(index: number) {
+  const source = pictureTimeline.view?.sourceCuts[index];
+  if (source && source.photo !== undefined) {
+    return source.photo
+      ? props.url + '/timeline/references/' + index + versionQuery.value
+      : undefined;
+  }
   return hasPhoto(index) ? photoSrc(index) : undefined;
 }
 function timelineFrame(frame: number) {
@@ -773,7 +795,7 @@ const newRequestId = () => crypto.randomUUID();
           </select>
         </div>
         <div
-          v-if="audioEditor.available"
+          v-if="audioEditor.available || pictureTimeline.view"
           aria-label="미디어 종류"
           class="mb-2 flex shrink-0 gap-3 border-b border-(--edit-separator) px-3 text-xs"
         >
@@ -786,6 +808,16 @@ const newRequestId = () => crypto.randomUUID();
             영상
           </button>
           <button
+            v-if="pictureTimeline.view"
+            type="button"
+            :aria-pressed="mediaTab === 'cut'"
+            @click="mediaTab = 'cut'"
+            class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
+          >
+            컷
+          </button>
+          <button
+            v-if="audioEditor.available"
             type="button"
             :aria-pressed="mediaTab === 'audio'"
             @click="mediaTab = 'audio'"
@@ -802,6 +834,18 @@ const newRequestId = () => crypto.randomUUID();
           :playing="playing"
           @audition="stopPlayback"
           @placed="selectedAudio = $event"
+        />
+        <StudioPictureMedia
+          v-else-if="showPictureMedia"
+          :timeline="pictureTimeline"
+          :thumbnail="timelineThumbnail"
+          :selected="selectedPicture"
+          @select="
+            (id, frame) => {
+              selectedPicture = id;
+              seek(frame / fps);
+            }
+          "
         />
         <ul
           v-else
@@ -925,7 +969,7 @@ const newRequestId = () => crypto.randomUUID();
           </li>
         </ul>
         <div
-          v-if="renders && !showAudioMedia"
+          v-if="renders && !showAudioMedia && !showPictureMedia"
           class="shrink-0 space-y-2 border-t border-(--edit-separator) px-3 py-2 text-xs"
         >
           <output v-if="viewingAttempt" class="block text-(--edit-secondary)">{{
@@ -1050,7 +1094,7 @@ const newRequestId = () => crypto.randomUUID();
             :active="active"
             :revision="view.scriptRevision"
             :draft="draft"
-            :editable="editable"
+            :editable="editable && !storyboardDirty"
             :preparing="preparing"
             :saving="saving"
             :error="saveError"
@@ -1295,7 +1339,7 @@ const newRequestId = () => crypto.randomUUID();
             ><button
               v-if="
                 complete &&
-                (audioEditor.modifiedSound || pictureTimeline.reordered)
+                (audioEditor.modifiedSound || pictureTimeline.edited)
               "
               :class="action"
               type="button"
@@ -1309,6 +1353,65 @@ const newRequestId = () => crypto.randomUUID();
               <ArrowDownToLine :size="14" aria-hidden="true" />
               {{ exporting ? '편집 영상 만드는 중…' : '편집 영상 다운로드' }}
             </button>
+            <a
+              v-else-if="complete"
+              :class="action"
+              :href="
+                url +
+                '/video' +
+                (versionQuery ? versionQuery + '&' : '?') +
+                'download=true'
+              "
+              ><ArrowDownToLine :size="14" aria-hidden="true" /> 영상
+              다운로드</a
+            ><button
+              v-if="
+                !preparing &&
+                script &&
+                view.status !== 'SCRIPT_FAILED' &&
+                (!complete || view.status === 'VIDEO_FAILED')
+              "
+              :class="action"
+              type="button"
+              @click="onGenerate"
+              :aria-describedby="draft ? editHintId : undefined"
+              :disabled="
+                !editorReady ||
+                Boolean(draft) ||
+                storyboardDirty ||
+                !review ||
+                (view.scriptEditable && missing > 0) ||
+                cannotGroup ||
+                unsupportedLocalPhotos ||
+                (missingLyrics && !view.videoRevision) ||
+                busy ||
+                uploading ||
+                saving ||
+                recovering
+              "
+            >
+              <LoaderCircle
+                v-if="videoPlan?.segmentStatuses?.includes('SUBMITTED')"
+                class="size-4 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />{{
+                busy
+                  ? '영상 만드는 중'
+                  : view.status === 'VIDEO_FAILED'
+                    ? '영상 다시 시도'
+                    : '영상 생성'
+              }}
+            </button>
+            <a
+              v-if="
+                audioEditor.lastExport &&
+                audioEditor.lastExport.version === (effectiveVersion ?? null)
+              "
+              :href="audioEditor.lastExport.caption"
+              class="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-(--edit-separator) px-2 text-xs focus-visible:outline-(--edit-accent)"
+            >
+              <FileText :size="13" aria-hidden="true" /> 방금 내보낸 영상의 자막
+            </a>
           </div>
         </div></Cell
       ><Gridline
@@ -1611,10 +1714,14 @@ const newRequestId = () => crypto.randomUUID();
               <StudioPictureLane
                 v-if="pictureTimeline.view"
                 :timeline="pictureTimeline"
+                v-model:selected="selectedPicture"
                 :busy="exporting"
                 :frame="audioFrame"
                 :thumbnail="timelineThumbnail"
                 :exact-frame="timelineFrame"
+                :scene-analysis-url="
+                  url + '/timeline/scene-changes' + versionQuery
+                "
                 @seek="(frame) => seek(frame / fps)"
               />
               <p
@@ -1624,8 +1731,25 @@ const newRequestId = () => crypto.randomUUID();
               >
                 {{ pictureTimeline.error }}
               </p>
+              <StudioStoryboardLane
+                v-if="
+                  !complete &&
+                  view.scriptEditable &&
+                  view.scriptRevision &&
+                  cuts.length
+                "
+                :key="url"
+                :cuts="cuts"
+                :revision="view.scriptRevision"
+                :active="active"
+                :thumbnail="timelineThumbnail"
+                :busy="busy || saving || uploading || Boolean(draft)"
+                :save="onSaveOrder"
+                @seek="seekSource"
+                @dirty="storyboardDirty = $event"
+              />
               <ol
-                v-if="!pictureTimeline.view"
+                v-else-if="!pictureTimeline.view"
                 class="mt-2 flex gap-0.5"
                 aria-label="대본 장면 타임라인"
               >
@@ -1700,8 +1824,10 @@ const newRequestId = () => crypto.randomUUID();
               </div>
             </div>
             <StudioAudioLane
+              :busy="exporting"
               v-if="audioEditor.available"
               class="min-w-[360px]"
+              :url="url"
               :editor="audioEditor"
               :frame="audioFrame"
               :selected="selectedAudio"

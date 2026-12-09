@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { Music2, VolumeX } from '@lucide/vue';
-import { computed, shallowRef } from 'vue';
+import { computed, onMounted, shallowRef, watch } from 'vue';
 import type { AudioEditor } from '~/composables/useAudioEditor';
 import {
   AUDIO_CLIP_DRAG,
   AUDIO_MEDIA_DRAG,
   AUDIO_TRACKS,
+  audioMediaUrl,
   audioTrack,
   fitAudioFades,
   EDITOR_FPS,
@@ -17,6 +18,7 @@ import {
 
 const props = defineProps<{
   editor: AudioEditor;
+  url: string;
   frame: number;
   busy?: boolean;
   selected: string | null;
@@ -34,10 +36,65 @@ const active = computed(() =>
 const mediaById = computed(
   () => new Map(props.editor.media.map((media) => [media.id, media]))
 );
+const waveforms = shallowRef<Record<string, number[]>>({});
+onMounted(() => {
+  watch(
+    () => props.url,
+    (url, _previous, onCleanup) => {
+      waveforms.value = {};
+      const controller = new AbortController();
+      const pending = new Set<string>();
+      const stop = watch(
+        () => props.editor.draft.clips,
+        (clips) => {
+          for (const id of new Set(clips.map((clip) => clip.mediaId))) {
+            if (waveforms.value[id] || pending.has(id)) continue;
+            pending.add(id);
+            void fetch(audioMediaUrl(url, id) + '/waveform', {
+              credentials: 'include',
+              signal: controller.signal
+            })
+              .then(async (response) =>
+                response.ok ? ((await response.json()) as number[]) : []
+              )
+              .then((peaks) => {
+                if (!controller.signal.aborted)
+                  waveforms.value = { ...waveforms.value, [id]: peaks };
+              })
+              .catch(() => {})
+              .finally(() => pending.delete(id));
+          }
+        },
+        { immediate: true }
+      );
+      onCleanup(() => {
+        stop();
+        controller.abort();
+      });
+    },
+    { immediate: true }
+  );
+});
+
+function waveformBars(clip: AudioClip) {
+  const peaks = waveforms.value[clip.mediaId];
+  const duration = mediaById.value.get(clip.mediaId)?.durationFrames;
+  if (!peaks?.length || !duration) return [];
+  const bars = Math.min(32, clip.durationFrames);
+  return Array.from({ length: bars }, (_, index) => {
+    const inFrame = clip.sourceInFrame + (index * clip.durationFrames) / bars;
+    const bucket = Math.min(
+      peaks.length - 1,
+      Math.floor((inFrame / duration) * peaks.length)
+    );
+    return peaks[bucket];
+  });
+}
 const clipRows = computed(() =>
   props.editor.draft.clips.map((clip) => ({
     clip,
-    name: mediaById.value.get(clip.mediaId)?.name ?? '음악'
+    name: mediaById.value.get(clip.mediaId)?.name ?? '음악',
+    waveform: waveformBars(clip)
   }))
 );
 const secondTrack = shallowRef(false);
@@ -284,7 +341,7 @@ function remove(clip: AudioClip) {
         }}</span
       >
       <button
-        v-for="{ clip, name } in laneClips"
+        v-for="{ clip, name, waveform } in laneClips"
         :key="clip.id"
         type="button"
         :aria-label="`${name} · ${frameLabel(clip.startFrame)}부터`"
@@ -301,13 +358,25 @@ function remove(clip: AudioClip) {
           width: (clip.durationFrames / TOTAL_FRAMES) * 100 + '%'
         }"
       >
+        <span
+          v-if="waveform.length"
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-x-0.5 inset-y-0 flex items-center justify-between gap-px opacity-30"
+        >
+          <span
+            v-for="(peak, index) in waveform"
+            :key="index"
+            class="min-w-0 flex-1 bg-current"
+            :style="{ height: Math.max(8, Math.sqrt(peak) * 9) + '%' }"
+          />
+        </span>
         <VolumeX
           v-if="clip.muted"
           :size="10"
           class="shrink-0"
           aria-hidden="true"
         />
-        <span class="truncate">{{ name }}</span>
+        <span class="relative truncate">{{ name }}</span>
       </button>
     </div>
     <div

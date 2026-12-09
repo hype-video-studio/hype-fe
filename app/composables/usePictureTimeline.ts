@@ -2,6 +2,7 @@ import { computed, onMounted, proxyRefs, shallowRef, watch } from 'vue';
 import {
   followsSource,
   picturePositions,
+  pictureNeedsRender,
   type PictureArrangement,
   type PictureTimelineView
 } from '#shared/studio-timeline';
@@ -43,9 +44,30 @@ export function usePictureTimeline(endpoint: () => string | null) {
       draft.value?.clips !== saved.value?.clips ||
       draft.value?.markers !== saved.value?.markers
   );
+  const edited = computed(() => {
+    if (!draft.value || !view.value) return false;
+    const original = view.value.original.clips;
+    const clips = draft.value.clips;
+    return (
+      clips.length !== original.length ||
+      clips.some((clip, index) => {
+        const baseline = original[index];
+        return (
+          clip.id !== baseline.id ||
+          clip.sourceInFrame !== baseline.sourceInFrame ||
+          clip.sourceOutFrame !== baseline.sourceOutFrame ||
+          clip.cutIndex !== baseline.cutIndex ||
+          Boolean(clip.fadeInFrames || clip.fadeOutFrames)
+        );
+      })
+    );
+  });
   const positions = computed(() => picturePositions(draft.value?.clips ?? []));
   const reordered = computed(() =>
     Boolean(draft.value && !followsSource(draft.value.clips))
+  );
+  const needsRender = computed(() =>
+    Boolean(draft.value && pictureNeedsRender(draft.value.clips))
   );
   let currentRequest: AbortSignal;
 
@@ -209,6 +231,8 @@ export function usePictureTimeline(endpoint: () => string | null) {
     draft,
     positions,
     reordered,
+    needsRender,
+    edited,
     conflict,
     error,
     loading,

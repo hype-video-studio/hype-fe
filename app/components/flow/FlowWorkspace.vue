@@ -257,6 +257,28 @@ async function saveScript(script: Script, revision: string | null) {
     saving.value = false;
   }
 }
+async function saveScriptOrder(order: number[], revision: string) {
+  if (saving.value || pending.value || uploading.value || recovering.value)
+    return '다른 작업이 끝나면 다시 저장해 주세요.';
+  saving.value = true;
+  try {
+    const response = await fetch(url.value + '/script/order', {
+      method: 'PUT',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order, revision })
+    });
+    if (response.status === 409)
+      return '다른 곳에서 대본이나 생성 상태가 바뀌었어요. 새로고침한 뒤 다시 시도해 주세요.';
+    if (!response.ok) return '대본 순서를 저장하지 못했어요.';
+    view.value = await response.json();
+    return null;
+  } catch {
+    return '대본 순서를 저장하지 못했어요.';
+  } finally {
+    saving.value = false;
+  }
+}
 async function updateAudio(file: File | null) {
   if (uploading.value || pending.value || saving.value || recovering.value)
     return;
@@ -497,6 +519,7 @@ async function changeVideoVersion(
       :onRetryScript="() => request('script', view.selection!)"
       :saving="saving"
       :onSave="saveScript"
+      :onSaveOrder="saveScriptOrder"
       :uploading="uploading"
       :onAudioChange="updateAudio"
       :recovering="recovering"
