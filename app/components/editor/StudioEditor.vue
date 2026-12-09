@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { onBeforeUnmount, shallowRef, useId, onMounted, computed } from 'vue';
+import {
+  onBeforeUnmount,
+  shallowRef,
+  useId,
+  onMounted,
+  computed,
+  watch
+} from 'vue';
 import {
   ArrowDownToLine,
   Film,
@@ -34,7 +41,11 @@ import {
 } from '#shared/studio';
 import StudioScript from '~/components/editor/StudioScript.vue';
 import type { ScriptDraft } from '#shared/studio';
-const fps = 24;
+import StudioAudioLane from '~/components/editor/StudioAudioLane.vue';
+import StudioAudioMedia from '~/components/editor/StudioAudioMedia.vue';
+import StudioAudioPlayback from '~/components/editor/StudioAudioPlayback.vue';
+import { useAudioEditor } from '~/composables/useAudioEditor';
+import { EDITOR_FPS as fps } from '#shared/studio-audio';
 const heading =
   'flex h-11 shrink-0 items-center gap-2 px-4 text-xs font-semibold';
 const panel =
@@ -160,6 +171,25 @@ const failedPhotos = shallowRef<Set<string>>(new Set());
 const failedThumbnails = shallowRef<Set<string>>(new Set());
 const notice = shallowRef('');
 const playing = shallowRef(false);
+const audioEditor = useAudioEditor(() => props.url);
+const mediaTab = shallowRef<'video' | 'audio'>('video');
+const selectedAudio = shallowRef<string | null>(null);
+const showAudioMedia = computed(
+  () => audioEditor.available && mediaTab.value === 'audio'
+);
+const audioFrame = computed(() => Math.round(time.value * fps));
+const getVideo = () => video.value;
+const getTime = () => time.value;
+let previewFrame = 0;
+watch(
+  () => props.url,
+  () => {
+    stopPlayback();
+    mediaTab.value = 'video';
+    selectedAudio.value = null;
+  }
+);
+onBeforeUnmount(() => cancelAnimationFrame(previewFrame));
 const volume = shallowRef(100);
 const lastAudibleVolume = shallowRef(100);
 const desktop = shallowRef(true);
@@ -214,6 +244,12 @@ const versionQuery = computed(() =>
 const complete = computed(
   () => props.view.status === 'COMPLETE' || published.value !== null
 );
+const canPreview = computed(
+  () => complete.value || audioEditor.draft.clips.length > 0
+);
+watch(canPreview, (available) => {
+  if (!available) stopPlayback();
+});
 const displayDefault = computed(() => currentPreview.value === published.value);
 const review = computed(
   () => props.view.status === 'REVIEW' || props.view.status === 'VIDEO_FAILED'
@@ -460,23 +496,58 @@ const missingLyrics = computed(
     cuts.value.every((cut) => !cut.lyric?.trim())
 );
 function changeVolume(percent: number) {
-  if (!video.value) return;
-  video.value.volume = percent / 100;
-  video.value.muted = percent === 0;
   volume.value = percent;
   if (percent > 0) lastAudibleVolume.value = percent;
 }
+watch(
+  [video, volume, () => audioEditor.draft.keepOriginal],
+  ([player, percent, keepOriginal]) => {
+    if (!player) return;
+    player.volume = percent / 100;
+    player.muted = !keepOriginal || percent === 0;
+  },
+  { flush: 'post' }
+);
 function seek(seconds: number) {
   const next = Math.min(TOTAL_SECONDS, Math.max(0, seconds));
   if (video.value?.readyState) video.value.currentTime = next;
   time.value = next;
 }
+function stopPlayback() {
+  video.value?.pause();
+  cancelAnimationFrame(previewFrame);
+  previewFrame = 0;
+  playing.value = false;
+}
 function togglePlayback() {
   const player = video.value;
-  if (!player) return;
-  if (player.paused) void player.play().catch(() => (playing.value = false));
-  else player.pause();
+  if (playing.value) {
+    stopPlayback();
+    return;
+  }
+  if (time.value >= TOTAL_SECONDS) seek(0);
+  if (player) {
+    void player.play().catch(() => (playing.value = false));
+    return;
+  }
+  playing.value = true;
+  let last = performance.now();
+  function advance(now: number) {
+    const next = Math.min(TOTAL_SECONDS, time.value + (now - last) / 1000);
+    time.value = next;
+    last = now;
+    if (next === TOTAL_SECONDS) stopPlayback();
+    else previewFrame = requestAnimationFrame(advance);
+  }
+  previewFrame = requestAnimationFrame(advance);
 }
+watch(video, (player) => {
+  if (player && previewFrame) {
+    cancelAnimationFrame(previewFrame);
+    previewFrame = 0;
+    playing.value = false;
+  }
+});
 const mediaItems = computed(() =>
   mediaCards.value.map((card, index) => {
     const hasRenderedClip =
@@ -555,7 +626,39 @@ const newRequestId = () => crypto.randomUUID();
             </option>
           </select>
         </div>
+        <div
+          v-if="audioEditor.available"
+          aria-label="미디어 종류"
+          class="mb-2 flex shrink-0 gap-3 border-b border-(--edit-separator) px-3 text-xs"
+        >
+          <button
+            type="button"
+            :aria-pressed="mediaTab === 'video'"
+            @click="mediaTab = 'video'"
+            class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
+          >
+            영상
+          </button>
+          <button
+            type="button"
+            :aria-pressed="mediaTab === 'audio'"
+            @click="mediaTab = 'audio'"
+            class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
+          >
+            음악
+          </button>
+        </div>
+        <StudioAudioMedia
+          v-if="showAudioMedia"
+          :url="url"
+          :editor="audioEditor"
+          :frame="audioFrame"
+          :playing="playing"
+          @audition="stopPlayback"
+          @placed="selectedAudio = $event"
+        />
         <ul
+          v-else
           :aria-label="mediaSegments?.length ? '영상 클립' : '참조 사진'"
           class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-3"
         >
@@ -676,7 +779,7 @@ const newRequestId = () => crypto.randomUUID();
           </li>
         </ul>
         <div
-          v-if="renders"
+          v-if="renders && !showAudioMedia"
           class="shrink-0 space-y-2 border-t border-(--edit-separator) px-3 py-2 text-xs"
         >
           <output v-if="viewingAttempt" class="block text-(--edit-secondary)">{{
@@ -1043,13 +1146,26 @@ const newRequestId = () => crypto.randomUUID();
               @click="onRetryScript"
             >
               대본 다시 시도</button
+            ><button
+              v-if="complete && audioEditor.modifiedSound"
+              :class="action"
+              type="button"
+              :disabled="Boolean(audioEditor.operation)"
+              @click="audioEditor.commit({ version: effectiveVersion ?? null })"
+            >
+              <ArrowDownToLine :size="14" aria-hidden="true" />
+              {{
+                audioEditor.operation === 'export'
+                  ? '음악 합치는 중…'
+                  : '편집 영상 다운로드'
+              }}</button
             ><a
-              v-if="complete"
+              v-else-if="complete"
               :class="action"
               :href="
                 url +
                 '/video' +
-                (versionQuery ? versionQuery + '&amp;' : '?') +
+                (versionQuery ? versionQuery + '&' : '?') +
                 'download=true'
               "
               ><ArrowDownToLine :size="14" aria-hidden="true" /> 영상
@@ -1131,14 +1247,6 @@ const newRequestId = () => crypto.randomUUID();
                 (currentTarget as HTMLVideoElement).currentTime = time;
               }
             "
-            @volumechange="
-              ({ currentTarget }) =>
-                (volume = (currentTarget as HTMLVideoElement).muted
-                  ? 0
-                  : Math.round(
-                      (currentTarget as HTMLVideoElement).volume * 100
-                    ))
-            "
             @timeupdate="
               ({ currentTarget }) =>
                 (time = (currentTarget as HTMLVideoElement).currentTime)
@@ -1149,6 +1257,7 @@ const newRequestId = () => crypto.randomUUID();
             "
             @play="() => (playing = true)"
             @pause="() => (playing = false)"
+            @ended="() => (playing = false)"
             class="absolute inset-0 size-full object-contain"
           >
             <track
@@ -1195,6 +1304,15 @@ const newRequestId = () => crypto.randomUUID();
                   aria-hidden="true"
                   class="text-(--edit-secondary)" /></template></template
           ></template>
+          <StudioAudioPlayback
+            v-if="audioEditor.draft.clips.length"
+            :url="url"
+            :clips="audioEditor.draft.clips"
+            :get-video="getVideo"
+            :get-time="getTime"
+            :playing="playing"
+            :gain="volume / 100"
+          />
         </div>
         <div class="flex h-11 shrink-0 items-center justify-center gap-1 px-2">
           <span class="mr-auto text-xs tabular-nums">{{
@@ -1210,7 +1328,7 @@ const newRequestId = () => crypto.randomUUID();
             type="button"
             :class="tool"
             :aria-label="playing ? '일시 정지' : '재생'"
-            :disabled="!complete"
+            :disabled="!canPreview"
             @click="togglePlayback"
           >
             <Pause v-if="playing" :size="16" /><Play
@@ -1231,7 +1349,7 @@ const newRequestId = () => crypto.randomUUID();
               :class="tool"
               aria-label="음소거"
               :aria-pressed="volume === 0"
-              :disabled="!complete"
+              :disabled="!canPreview"
               @click="() => changeVolume(volume ? 0 : lastAudibleVolume)"
             >
               <VolumeX v-if="volume === 0" :size="16" /><template v-else
@@ -1253,7 +1371,7 @@ const newRequestId = () => crypto.randomUUID();
                   :min="0"
                   :max="100"
                   :value="volume"
-                  :disabled="!complete"
+                  :disabled="!canPreview"
                   @input="
                     (event) =>
                       changeVolume(
@@ -1392,6 +1510,14 @@ const newRequestId = () => crypto.randomUUID();
               <div class="size-2 -translate-x-1/2 rotate-45 bg-current" />
             </div>
           </div>
+          <StudioAudioLane
+            v-if="audioEditor.available"
+            class="min-w-[360px]"
+            :editor="audioEditor"
+            :frame="audioFrame"
+            :selected="selectedAudio"
+            @select="selectedAudio = $event"
+          />
           <div
             class="mt-2 flex min-h-8 flex-wrap items-center gap-2 text-xs text-(--edit-secondary)"
           >

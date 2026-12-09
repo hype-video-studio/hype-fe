@@ -1,0 +1,144 @@
+<script setup lang="ts">
+import { Music2, Plus, Upload } from '@lucide/vue';
+import { shallowRef, watch } from 'vue';
+import type { AudioEditor } from '~/composables/useAudioEditor';
+import {
+  AUDIO_MEDIA_DRAG,
+  EDITOR_FPS,
+  audioMediaUrl
+} from '#shared/studio-audio';
+
+const props = defineProps<{
+  url: string;
+  editor: AudioEditor;
+  frame: number;
+  playing: boolean;
+}>();
+const emit = defineEmits<{ audition: []; placed: [id: string] }>();
+const listen = shallowRef<string | null>(null);
+const player = shallowRef<HTMLAudioElement | null>(null);
+const smallButton =
+  'inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-(--edit-accent) disabled:cursor-default disabled:opacity-40';
+
+watch(
+  () => props.playing,
+  (playing) => {
+    if (playing) player.value?.pause();
+  }
+);
+watch(
+  () => props.url,
+  () => {
+    listen.value = null;
+  }
+);
+
+function startDrag(event: DragEvent, id: string) {
+  if (!event.dataTransfer) return;
+  event.dataTransfer.effectAllowed = 'copy';
+  event.dataTransfer.setData(AUDIO_MEDIA_DRAG, id);
+}
+
+function allowUpload(event: DragEvent) {
+  if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+}
+function dropFile(event: DragEvent) {
+  const file = event.dataTransfer?.files[0];
+  if (!file) return;
+  event.preventDefault();
+  void props.editor.upload(file);
+}
+function upload(event: Event) {
+  const input = event.currentTarget as HTMLInputElement;
+  if (input.files?.[0]) void props.editor.upload(input.files[0]);
+  input.value = '';
+}
+function place(id: string) {
+  const placed = props.editor.place(id, props.frame);
+  if (placed) emit('placed', placed);
+}
+</script>
+
+<template>
+  <div
+    class="min-h-0 flex-1 overflow-auto px-3 pb-3"
+    @dragover="allowUpload"
+    @drop="dropFile"
+  >
+    <label
+      :class="
+        smallButton +
+        ' mb-2 w-full justify-center has-focus-visible:outline-2 has-focus-visible:outline-(--edit-accent)'
+      "
+    >
+      <Upload :size="13" aria-hidden="true" />
+      {{ editor.operation === 'upload' ? '음악 올리는 중…' : 'MP3·WAV 올리기' }}
+      <input
+        aria-label="음악 파일 올리기"
+        type="file"
+        class="sr-only"
+        accept=".mp3,.wav,audio/mpeg,audio/wav"
+        :disabled="!editor.ready || Boolean(editor.operation)"
+        @change="upload"
+      />
+    </label>
+    <p
+      v-if="editor.ready && editor.media.length === 0"
+      class="px-1 text-xs text-(--edit-secondary)"
+    >
+      음악 파일을 여기에 놓거나 위 버튼으로 올리세요.
+    </p>
+    <ul aria-label="음악 미디어" class="space-y-2">
+      <li
+        v-for="asset in editor.media"
+        :key="asset.id"
+        class="space-y-1 rounded border border-(--edit-separator) p-2"
+      >
+        <button
+          type="button"
+          :draggable="!editor.operation"
+          :aria-label="asset.name + ' 미리 듣기'"
+          :aria-pressed="listen === asset.id"
+          class="flex w-full cursor-grab items-center gap-1.5 text-xs focus-visible:outline-(--edit-accent)"
+          @click="listen = listen === asset.id ? null : asset.id"
+          @dragstart="startDrag($event, asset.id)"
+        >
+          <Music2
+            :size="13"
+            class="shrink-0 text-(--edit-secondary)"
+            aria-hidden="true"
+          />
+          <span class="min-w-0 flex-1 truncate" :title="asset.name">{{
+            asset.name
+          }}</span>
+          <span class="shrink-0 tabular-nums text-(--edit-secondary)"
+            >{{ (asset.durationFrames / EDITOR_FPS).toFixed(1) }}초</span
+          >
+        </button>
+        <button
+          type="button"
+          :class="smallButton"
+          :disabled="Boolean(editor.operation)"
+          @click="place(asset.id)"
+        >
+          <Plus :size="12" aria-hidden="true" /> 재생 위치에 추가
+        </button>
+        <audio
+          v-if="listen === asset.id"
+          :ref="
+            (element) => {
+              player = element as HTMLAudioElement | null;
+            }
+          "
+          class="h-8 w-full"
+          :src="audioMediaUrl(url, asset.id)"
+          preload="metadata"
+          :aria-label="asset.name + ' 미리 듣기'"
+          controls
+          crossorigin="use-credentials"
+          @play="emit('audition')"
+        />
+      </li>
+    </ul>
+  </div>
+</template>
