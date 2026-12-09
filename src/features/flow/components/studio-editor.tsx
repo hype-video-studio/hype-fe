@@ -11,6 +11,7 @@ import {
   Music2,
   Pause,
   Play,
+  RotateCcw,
   SkipBack,
   SkipForward,
   Sparkle,
@@ -25,6 +26,7 @@ import { Cell, Grid, Gridline } from 'react-resizable-panels';
 import {
   TOTAL_SECONDS,
   timecode,
+  type ClipRedo,
   type Script,
   type Selection,
   type StudioView
@@ -43,9 +45,11 @@ const action =
 
 const clipProgress = {
   waiting: { label: '접수 대기', active: false },
-  submitting: { label: '요청 중', active: true },
+  submitting: { label: '요청 중', active: false },
   generating: { label: '생성 중', active: true },
-  retrying: { label: '대기열 재시도 중', active: true },
+  retrying: { label: '미접수 · 재시도 예정', active: false },
+  unchanged: { label: '기존 클립 유지', active: false },
+  replaced: { label: '다시 생성 완료', active: false },
   ready: { label: '생성 완료', active: false },
   uncertain: { label: '접수 확인 필요', active: false },
   paused: { label: '생성 보류', active: false }
@@ -121,6 +125,8 @@ type Props = {
   onMute: () => void;
   onRecover: () => void;
   onChoosePhoto: (index: number, id: string, revision: string) => Promise<boolean>;
+  onRedo: (id: string, clipIndex: number | undefined, requests: number) => Promise<boolean>;
+  onPublishVersion: (id: string) => Promise<boolean>;
 };
 
 export function StudioEditor({
@@ -139,7 +145,9 @@ export function StudioEditor({
   recovering,
   onMute,
   onRecover,
-  onChoosePhoto
+  onChoosePhoto,
+  onRedo,
+  onPublishVersion
 }: Props) {
   const editHintId = useId();
   const video = useRef<HTMLVideoElement>(null);
@@ -148,18 +156,32 @@ export function StudioEditor({
   const [draft, setDraft] = useState<ScriptDraft | null>(null);
   const [saveError, setSaveError] = useState('');
   const [failedPhotos, setFailedPhotos] = useState<Set<string>>(() => new Set());
+  const [failedThumbnails, setFailedThumbnails] = useState<Set<string>>(() => new Set());
   const [notice, setNotice] = useState('');
   const [playing, setPlaying] = useState(false);
   const [volume, setVolume] = useState(100);
   const lastAudibleVolume = useRef(100);
   const [desktop, setDesktop] = useState(true);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [chosenMedia, setChosenMedia] = useState<number | null>(null);
+  const [redo, setRedo] = useState<{ choice: 'full' | ClipRedo; requestId: string } | null>(null);
   const cuts = script?.cuts ?? [];
   const active = Math.max(
     0,
     cuts.findLastIndex((cut) => cut.startSecond <= time)
   );
   const current = cuts[active];
-  const complete = view.status === 'COMPLETE';
+  const renders = view.renders;
+  const versions = renders?.versions ?? [];
+  const attempt = renders?.attempt ?? null;
+  const published = renders?.published ?? null;
+  const currentPreview = preview ?? (view.status === 'VIDEO_PENDING' ? attempt : null) ?? published;
+  const displayedVersion = versions.find((version) => version.id === currentPreview);
+  const viewingAttempt = currentPreview !== null && currentPreview === attempt && !displayedVersion;
+  const effectiveVersion = displayedVersion?.id ?? published;
+  const versionQuery = effectiveVersion ? '?version=' + encodeURIComponent(effectiveVersion) : '';
+  const complete = view.status === 'COMPLETE' || published !== null;
+  const displayDefault = currentPreview === published;
   const review = view.status === 'REVIEW' || view.status === 'VIDEO_FAILED';
   const audioRecoverable = view.audioRecoverable ?? review;
   const preparing = view.status === 'SCRIPT_PENDING' || (view.status === 'SCRIPT_FAILED' && generating);
@@ -175,11 +197,12 @@ export function StudioEditor({
   const firstReadyPhoto = preparing && time === 0 && !hasPhoto(active) ? cuts.findIndex((_, index) => hasPhoto(index)) : -1;
   const previewPhoto = firstReadyPhoto >= 0 ? firstReadyPhoto : active;
   const videoPlan = view.scriptEditable && missing > 0 ? null : view.videoPlan;
+  const mediaSegments = displayedVersion?.segments ?? videoPlan?.segments;
   const cannotGroup = view.scriptEditable && missing === 0 && view.videoPlan === null;
   const editable = view.scriptEditable && !busy && !uploading;
   const usedCovers = new Set<string>();
-  const mediaCards = videoPlan
-    ? videoPlan.segments.map((segment, index) => {
+  const mediaCards = mediaSegments?.length
+    ? mediaSegments.map((segment, index) => {
         const cutIndices = segment.shots.map((shot) => shot.cutIndex);
         const cover = cutIndices.find((cutIndex) => {
           const cut = cuts[cutIndex];
@@ -203,7 +226,11 @@ export function StudioEditor({
             : cutIndices.some((cutIndex) => cuts[cutIndex].photo)
               ? '사진 불러오기 실패'
               : '사용 가능한 사진 없음',
-          progress: clipProgressFor(view, index, generating)
+          progress: displayedVersion
+            ? displayedVersion.replacedSegments.includes(index) ? clipProgress.replaced
+              : displayedVersion.legacy ? clipProgress.ready : clipProgress.unchanged
+            : viewingAttempt && !renders?.replacedSegments.includes(index) ? clipProgress.unchanged
+              : clipProgressFor(view, index, generating)
         };
       })
     : cuts.map((cut, index) => ({
@@ -216,6 +243,31 @@ export function StudioEditor({
         progress: null
       }));
   const activeMedia = Math.max(0, mediaCards.findLastIndex((card) => card.start <= time));
+  const selectedMedia = chosenMedia !== null && chosenMedia < mediaCards.length ? chosenMedia : activeMedia;
+  const redoPlan = renders?.plan;
+  const canRedo = Boolean(redoPlan?.available && displayDefault && !busy && !uploading && !saving && !recovering
+    && (view.status === 'COMPLETE' || view.status === 'VIDEO_FAILED'));
+  const selectedRedo = redoPlan?.clips.find((clip) => clip.index === selectedMedia);
+  const requestCount = redo?.choice === 'full' ? redoPlan?.fullRequests : redo?.choice.segments.length;
+  const renderingIndices = attempt ? renders?.replacedSegments ?? [] : videoPlan?.segments.map((_, index) => index) ?? [];
+  const renderedClips = renderingIndices.filter((index) => videoPlan?.segmentStatuses?.[index] === 'READY').length;
+
+  async function confirmRedo() {
+    if (!redo || !requestCount || !canRedo) return;
+    const clipIndex = redo.choice === 'full' ? undefined : redo.choice.index;
+    if (await onRedo(redo.requestId, clipIndex, requestCount)) {
+      setPreview(redo.requestId);
+      setChosenMedia(null);
+      setRedo(null);
+    }
+  }
+
+  function selectVersion(version: string) {
+    video.current?.pause();
+    setPreview(version);
+    setChosenMedia(null);
+    setRedo(null);
+  }
 
   function photoSrc(index: number) {
     const photo = cuts[index]?.photo;
@@ -296,11 +348,28 @@ export function StudioEditor({
         rows={desktop ? desktopRows : mobileRows}
       >
         <Cell column={0} row={0} className={panel}>
-          <h2 className={heading}>
-            <FolderOpen size={15} /> 미디어
-          </h2>
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-1 px-4">
+            <h2 className="flex h-11 items-center gap-2 text-xs font-semibold">
+              <FolderOpen size={15} /> 미디어
+            </h2>
+            {versions.length > 0 && (
+              <select aria-label="영상 버전" value={currentPreview ?? ''} onChange={(event) => selectVersion(event.target.value)}
+                className="max-w-full cursor-pointer rounded-sm border border-(--edit-separator) bg-(--edit-panel) px-1.5 py-1 text-xs">
+                {versions.map((version, index) => (
+                  <option key={version.id} value={version.id}>
+                    버전 {index + 1}{version.id === published ? ' · 기본' : ''}
+                  </option>
+                ))}
+                {attempt && !versions.some((version) => version.id === attempt) && (
+                  <option value={attempt}>
+                    새 버전{view.status === 'VIDEO_PENDING' ? ' · 진행 중' : ' · 보류'}
+                  </option>
+                )}
+              </select>
+            )}
+          </div>
           <ul
-            aria-label={videoPlan ? '영상 클립' : '참조 사진'}
+            aria-label={mediaSegments?.length ? '영상 클립' : '참조 사진'}
             className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-3"
           >
             {preparing && !script && Array.from({ length: 3 }, (_, index) => (
@@ -311,62 +380,137 @@ export function StudioEditor({
                 <div className="h-2 w-2/3 rounded-sm bg-white/10" />
               </li>
             ))}
-            {mediaCards.map((card, index) => (
-              <li key={card.start}>
-                <button
-                  type="button"
-                  aria-pressed={activeMedia === index}
-                  onClick={() => seek(card.start)}
-                  className="block w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
-                >
-                  <div
-                    className={`relative grid aspect-video place-items-center overflow-hidden rounded-md border ${activeMedia === index ? 'border-(--edit-accent)' : 'border-(--edit-separator)'}`}
+            {mediaCards.map((card, index) => {
+              const hasRenderedClip = displayedVersion || (viewingAttempt && videoPlan?.segmentStatuses?.[index] === 'READY')
+                || (!attempt && view.status === 'COMPLETE');
+              const thumbnail = hasRenderedClip
+                ? url + '/video/clips/' + index + '/thumbnail' + (currentPreview ? '?version=' + currentPreview : '')
+                : null;
+              return (
+                <li key={card.start}>
+                  <button
+                    type="button"
+                    aria-pressed={selectedMedia === index}
+                    onClick={() => {
+                      setChosenMedia(index);
+                      setRedo(null);
+                      seek(card.start);
+                    }}
+                    className="block w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
                   >
-                    {card.cover !== undefined ? (
-                      // The authenticated endpoint serves the approved source image.
-                      // oxlint-disable-next-line nextjs/no-img-element
-                      <img
-                        alt=""
-                        className="h-full w-full object-contain"
-                        src={photoSrc(card.cover)}
-                        onError={() => {
-                          if (card.cover !== undefined) markPhotoFailed(card.cover);
-                        }}
-                      />
-                    ) : preparing ? (
-                      <LoaderCircle size={17} aria-hidden
-                        className="animate-spin text-(--edit-secondary) motion-reduce:animate-none" />
-                    ) : (
-                      <span className="flex flex-col items-center gap-1 text-[10px] text-(--edit-secondary)">
-                        <Film size={18} aria-hidden />
-                        {card.photoMessage}
+                    <div
+                      className={`relative grid aspect-video place-items-center overflow-hidden rounded-md border ${selectedMedia === index ? 'border-(--edit-accent)' : 'border-(--edit-separator)'}`}
+                    >
+                      {thumbnail && !failedThumbnails.has(thumbnail) ? (
+                        // The backend extracts a frame from this completed clip.
+                        // oxlint-disable-next-line nextjs/no-img-element
+                        <img
+                          alt=""
+                          loading="lazy"
+                          className="h-full w-full object-contain"
+                          src={thumbnail}
+                          onError={() => setFailedThumbnails((failed) => new Set(failed).add(thumbnail))}
+                        />
+                      ) : card.cover !== undefined ? (
+                        // The authenticated endpoint serves the approved source image.
+                        // oxlint-disable-next-line nextjs/no-img-element
+                        <img
+                          alt=""
+                          className="h-full w-full object-contain"
+                          src={photoSrc(card.cover)}
+                          onError={() => {
+                            if (card.cover !== undefined) markPhotoFailed(card.cover);
+                          }}
+                        />
+                      ) : preparing ? (
+                        <LoaderCircle size={17} aria-hidden
+                          className="animate-spin text-(--edit-secondary) motion-reduce:animate-none" />
+                      ) : (
+                        <span className="flex flex-col items-center gap-1 text-[10px] text-(--edit-secondary)">
+                          <Film size={18} aria-hidden />
+                          {card.photoMessage}
+                        </span>
+                      )}
+                      {card.progress && (
+                        <span className="absolute top-1.5 left-1.5 inline-flex max-w-[calc(100%-0.75rem)] items-center gap-1 rounded-sm bg-black/80 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                          {card.progress.active && (
+                            <LoaderCircle size={11} aria-hidden className="shrink-0 animate-spin motion-reduce:animate-none" />
+                          )}
+                          <span className="truncate" title={card.progress.label}>{card.progress.label}</span>
+                        </span>
+                      )}
+                      <span className="absolute right-1 bottom-1 px-1 text-[10px] text-white text-shadow-md text-shadow-black">
+                        {timecode(card.end - card.start)}
                       </span>
-                    )}
-                    {card.progress && (
-                      <span className="absolute top-1.5 left-1.5 inline-flex max-w-[calc(100%-0.75rem)] items-center gap-1 rounded-sm bg-black/80 px-1.5 py-0.5 text-[10px] font-medium text-white">
-                        {card.progress.active && (
-                          <LoaderCircle size={11} aria-hidden className="shrink-0 animate-spin motion-reduce:animate-none" />
-                        )}
-                        <span className="truncate" title={card.progress.label}>{card.progress.label}</span>
+                    </div>
+                    <span className="mt-2 flex items-center gap-2 text-xs">
+                      <Film size={13} className="shrink-0" aria-hidden />
+                      <span className="truncate" title={card.title}>
+                        {card.title}
                       </span>
-                    )}
-                    <span className="absolute right-1 bottom-1 px-1 text-[10px] text-white text-shadow-md text-shadow-black">
-                      {timecode(card.end - card.start)}
+                      {card.detail && (
+                        <span className="ml-auto shrink-0 text-[10px] text-(--edit-secondary)">{card.detail}</span>
+                      )}
                     </span>
-                  </div>
-                  <span className="mt-2 flex items-center gap-2 text-xs">
-                    <Film size={13} className="shrink-0" aria-hidden />
-                    <span className="truncate" title={card.title}>
-                      {card.title}
-                    </span>
-                    {card.detail && (
-                      <span className="ml-auto shrink-0 text-[10px] text-(--edit-secondary)">{card.detail}</span>
-                    )}
-                  </span>
-                </button>
-              </li>
-            ))}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
+          {renders && (
+            <div className="shrink-0 space-y-2 border-t border-(--edit-separator) px-3 py-2 text-xs">
+              {viewingAttempt && (
+                <output className="block text-(--edit-secondary)">
+                  {view.status === 'VIDEO_PENDING' ? '새 클립을 준비하고 있어요. 뷰어에서는 기본 영상을 재생해요.'
+                    : '새 버전 생성이 보류됐어요. 기본 영상은 계속 재생할 수 있어요.'}
+                </output>
+              )}
+              {displayedVersion && !displayDefault && (
+                <button className={action} type="button" disabled={generating}
+                  onClick={() => onPublishVersion(displayedVersion.id)}>이 버전을 기본으로</button>
+              )}
+              {displayDefault && redoPlan && (view.status === 'COMPLETE' || view.status === 'VIDEO_FAILED') && (
+                <>
+                  {redo ? (
+                    <div className="space-y-2" aria-label="다시 만들기 범위">
+                      <p>
+                        {redo.choice === 'full'
+                          ? '전체 영상'
+                          : `컷 ${redo.choice.cuts.map((index) => index + 1).join(', ')}`}
+                        {' · '}{requestCount}건 요청
+                      </p>
+                      <p className="break-words text-(--edit-secondary)">
+                        {redoPlan.provider === 'agnes-video-2.5-flash' ? 'Agnes Video 2.5 Flash' : redoPlan.provider}
+                      </p>
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <button type="button" className="cursor-pointer px-2 py-1 text-(--edit-secondary)"
+                          onClick={() => setRedo(null)} disabled={generating}>취소</button>
+                        <button type="button" className={action} disabled={!canRedo || !requestCount}
+                          onClick={confirmRedo}>새 버전 만들기</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <button type="button" className={`${action} w-full`} disabled={!canRedo || !selectedRedo}
+                        onClick={() => selectedRedo && setRedo({ choice: selectedRedo, requestId: crypto.randomUUID() })}>
+                        <RotateCcw size={13} aria-hidden /> 선택 클립 다시 만들기
+                      </button>
+                      {!redoPlan.available ? (
+                        <p className="text-(--edit-secondary)">영상 생성 서비스에 연결되면 다시 만들 수 있어요.</p>
+                      ) : canRedo && !selectedRedo ? (
+                        <p className="text-(--edit-secondary)">이 클립의 기존 영상과 현재 모델을 함께 사용할 수 없어요.</p>
+                      ) : null}
+                      <button type="button" className="cursor-pointer px-1 py-1 text-(--edit-secondary) underline-offset-4 hover:underline disabled:opacity-45"
+                        disabled={!canRedo || !redoPlan.fullRequests}
+                        onClick={() => setRedo({ choice: 'full', requestId: crypto.randomUUID() })}>
+                        전체 다시 만들기
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          )}
         </Cell>
         <Gridline
           type="column"
@@ -483,8 +627,11 @@ export function StudioEditor({
             )}
             {busy && (
               <output className="block text-xs text-(--edit-secondary)">
-                {videoPlan && (
-                  <span className="mb-1 block tabular-nums">영상 {videoPlan.readySegments} / {videoPlan.segments.length} 완료</span>
+                {renderingIndices.length > 0 && (
+                  <span className="mb-1 block tabular-nums">
+                    {attempt ? '새 클립' : '영상'} {renderedClips} / {renderingIndices.length} 완료
+                    {' · '}{Math.floor(100 * renderedClips / renderingIndices.length)}%
+                  </span>
                 )}
                 {view.errorCode === 'QUEUE_FULL'
                   ? videoPlan && videoPlan.readySegments === videoPlan.segments.length
@@ -524,16 +671,20 @@ export function StudioEditor({
             <div className="flex flex-wrap justify-end gap-2">
               {view.status === 'SCRIPT_FAILED' && !preparing ? (
                 <button className={action} type="button" onClick={onRetryScript}>대본 다시 시도</button>
-              ) : preparing || !script ? null : complete ? (
-                <a className={action} href={url + '/video?download=true'}>
+              ) : null}
+              {complete && (
+                <a className={action} href={url + '/video' + (versionQuery ? versionQuery + '&' : '?') + 'download=true'}>
                   <ArrowDownToLine size={14} aria-hidden /> 영상 다운로드
                 </a>
-              ) : (
+              )}
+              {!preparing && script && view.status !== 'SCRIPT_FAILED' && (!complete || view.status === 'VIDEO_FAILED') && (
                 <button className={action} type="button" onClick={onGenerate}
                   aria-describedby={draft ? editHintId : undefined}
                   disabled={Boolean(draft) || !review || (view.scriptEditable && missing > 0) || cannotGroup
                     || (missingLyrics && !view.videoRevision) || busy || uploading || saving || recovering}>
-                  {busy && <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
+                  {videoPlan?.segmentStatuses?.includes('SUBMITTED') && (
+                    <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+                  )}
                   {busy ? '영상 만드는 중' : view.status === 'VIDEO_FAILED' ? '영상 다시 시도' : '영상 생성'}
                 </button>
               )}
@@ -574,7 +725,7 @@ export function StudioEditor({
             {complete ? (
               <video
                 ref={video}
-                src={url + '/video'}
+                src={url + '/video' + versionQuery}
                 poster={hasPhoto(active) ? photoSrc(active) : undefined}
                 aria-label="완성된 홍보 영상"
                 playsInline
@@ -604,7 +755,7 @@ export function StudioEditor({
                   kind="captions"
                   label="한국어"
                   srcLang="ko"
-                  src={url + '/captions'}
+                  src={url + '/captions' + versionQuery}
                 />
               </video>
             ) : hasPhoto(previewPhoto) ? (

@@ -36,6 +36,8 @@ export type Selection = Idea & { audioMode: AudioMode };
 
 export type SegmentStatus = 'WAITING' | 'SUBMITTING' | 'SUBMITTED' | 'READY' | 'FAILED';
 
+export type ClipRedo = { index: number; segments: number[]; cuts: number[] };
+
 export type VideoPlan = {
   segments: {
     startSecond: number;
@@ -72,6 +74,23 @@ export type StudioView = {
   uploadedAudio: boolean;
   audioRecoverable?: boolean;
   errorCode: string | null;
+  renders?: {
+    published: string | null;
+    attempt: string | null;
+    replacedSegments: number[];
+    versions: {
+      id: string;
+      legacy: boolean;
+      segments: VideoPlan['segments'];
+      replacedSegments: number[];
+    }[];
+    plan: {
+      provider: string;
+      available: boolean;
+      fullRequests: number | null;
+      clips: ClipRedo[];
+    } | null;
+  } | null;
 };
 
 export function studioUrl(id: string) {

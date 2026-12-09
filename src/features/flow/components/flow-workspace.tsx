@@ -267,6 +267,46 @@ export function FlowWorkspace({
     }
   }
 
+  async function changeVideoVersion(action: 'redo' | 'publish', version: string, clipIndex?: number, requests?: number) {
+    if (uploading || pending || saving || recovering) return false;
+    setPending(true);
+    setError('');
+    try {
+      const reply = await fetch(url + '/video/versions' + (action === 'publish' ? '/' + version + '/publish' : ''), {
+        method: action === 'redo' ? 'POST' : 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: action === 'redo' ? JSON.stringify({
+          requestId: version,
+          published: view.renders?.published ?? null,
+          previousAttempt: view.renders?.attempt ?? null,
+          clipIndex,
+          requests
+        }) : undefined
+      });
+      if (reply.ok) {
+        setView(await reply.json());
+        return true;
+      }
+      if (reply.status === 409) {
+        const latest = await fetch(url, { credentials: 'include', cache: 'no-store' });
+        if (latest.ok) setView(await latest.json());
+        setError('다른 탭에서 변경된 내용이 있어요. 최신 버전과 생성 범위를 확인해 주세요.');
+      } else {
+        setError(reply.status === 422
+          ? '이 버전의 사진이나 클립을 재사용할 수 없어요. 생성 범위를 다시 확인해 주세요.'
+          : reply.status === 503
+            ? '영상 생성 서비스에 연결할 수 없어요.'
+            : '영상 버전을 변경하지 못했어요.');
+      }
+    } catch {
+      setError('영상 요청을 확인하지 못했어요. 편집 화면을 새로고침해 접수 상태를 확인해 주세요.');
+    } finally {
+      setPending(false);
+    }
+    return false;
+  }
+
   if (view.selection) {
     if (!editing) return <output>편집 화면을 여는 중이에요.</output>;
     const selection = view.selection;
@@ -288,6 +328,8 @@ export function FlowWorkspace({
         onMute={() => recover('audio/silent')}
         onRecover={() => recover('video/recover')}
         onChoosePhoto={choosePhoto}
+        onRedo={(id, clipIndex, requests) => changeVideoVersion('redo', id, clipIndex, requests)}
+        onPublishVersion={(id) => changeVideoVersion('publish', id)}
       />
     );
   }
