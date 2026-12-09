@@ -560,7 +560,7 @@ export function StudioEditor({
                   }
                   return saved;
                 }}
-                onUploadPhoto={async (index, file, revision) => {
+                onUploadPhoto={view.localPhotoVideo === undefined ? undefined : async (index, file, revision) => {
                   const message = await onUploadPhoto(index, file, revision);
                   if (message === null) {
                     setFailedPhotos(new Set());
@@ -614,7 +614,7 @@ export function StudioEditor({
                 <output>참조 이미지가 필요한 컷 {unassignedPhotos}개</output>
                 {!draft && script && (
                   <button type="button" className="cursor-pointer text-(--edit-accent) underline underline-offset-4"
-                    onClick={onRetryPhotos}>
+                    onClick={view.localPhotoVideo === undefined ? () => void saveCurrentScript(script) : onRetryPhotos}>
                     이미지 다시 준비
                   </button>
                 )}
@@ -788,7 +788,7 @@ export function StudioEditor({
                 <img
                   className="absolute inset-0 size-full object-contain"
                   src={photoSrc(previewPhoto)}
-                  alt={cuts[previewPhoto].place + ' 실제 사진'}
+                  alt={cuts[previewPhoto].place + (cuts[previewPhoto].photo?.origin === 'AI' ? ' AI 생성 이미지' : ' 참조 사진')}
                   onError={() => markPhotoFailed(previewPhoto)}
                 />
                 {previewPhoto !== active && (

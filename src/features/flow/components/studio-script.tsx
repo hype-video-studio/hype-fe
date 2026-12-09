@@ -141,9 +141,10 @@ export function StudioScript({
           const editingCut = draft?.kind === 'cut' && target === saved.startSecond;
           const cut = editingCut ? draft.values : saved;
           const placeChanged = cut.place.trim() !== saved.place;
-          const source = placeChanged ? null : photoSource(index);
-          const fetchingPhoto = (placeChanged && saving) || (preparing && !saved.photo);
-          const photoStatus = placeChanged ? '저장 후 검색'
+          const replaceReference = placeChanged && saved.photo?.origin !== 'UPLOAD';
+          const source = replaceReference ? null : photoSource(index);
+          const fetchingPhoto = (replaceReference && saving) || (preparing && !saved.photo);
+          const photoStatus = replaceReference ? '저장 후 검색'
             : saved.photo ? '사진 불러오기 실패' : '사용 가능한 사진 없음';
 
           return (
@@ -157,9 +158,9 @@ export function StudioScript({
                 >
                   <span className="grid aspect-video w-16 shrink-0 place-items-center overflow-hidden rounded-md border border-(--edit-separator) bg-black/20 group-aria-current:border-(--edit-accent) sm:w-20">
                     {source ? (
-                      // The studio serves licensed photos through its authenticated endpoint.
+                      // The studio serves references through its authenticated endpoint.
                       // oxlint-disable-next-line nextjs/no-img-element
-                      <img src={source} alt={`${saved.place} 참조 사진`} width={80} height={45}
+                      <img src={source} alt={`${saved.place} ${saved.photo?.origin === 'AI' ? 'AI 생성 이미지' : '참조 사진'}`} width={80} height={45}
                         loading="lazy" decoding="async" className="size-full object-cover"
                         ref={(image) => {
                           if (image?.complete && image.naturalWidth === 0) onPhotoError(index);
@@ -247,18 +248,18 @@ export function StudioScript({
                   )}
                 </>
               )}
-              {saved.photo?.sourceUrl && !placeChanged && (
+              {saved.photo?.sourceUrl && !replaceReference && (
                 <a className="mt-2 inline-flex cursor-pointer flex-wrap items-center gap-x-1 text-xs text-(--edit-secondary) underline underline-offset-4"
                   href={saved.photo.sourceUrl} target="_blank" rel="noreferrer">
                   {saved.photo.credit} · {saved.photo.license} <ArrowUpRight size={12} aria-hidden />
                 </a>
               )}
-              {saved.photo?.origin && !placeChanged && (
+              {saved.photo?.origin && !replaceReference && (
                 <p className="mt-2 text-xs text-(--edit-secondary)">
                   {saved.photo.origin === 'AI' ? 'AI 생성 이미지 · OpenAI' : '내 사진 · 직접 업로드'}
                 </p>
               )}
-              {saved.photo?.licenseUrl && !placeChanged && (
+              {saved.photo?.licenseUrl && !replaceReference && (
                 <a href={saved.photo.licenseUrl} target="_blank" rel="noreferrer"
                   className="ml-2 text-xs text-(--edit-secondary) underline underline-offset-4">이용 조건</a>
               )}
