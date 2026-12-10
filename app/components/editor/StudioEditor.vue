@@ -342,10 +342,16 @@ const replacements = computed(() =>
 const overlays = computed(() =>
   visualClips.value.filter((clip) => clip.layer === 'OVERLAY')
 );
-watch(timelineEndpoint, () => {
+watch(timelineEndpoint, (endpoint) => {
   visualSelection.value = null;
   draggingVisual.value = false;
   visualError.value = '';
+  if (
+    !endpoint &&
+    (mediaTab.value === 'visual' || mediaTab.value === 'caption')
+  ) {
+    mediaTab.value = 'video';
+  }
 });
 const showPictureMedia = computed(
   () => Boolean(pictureTimeline.view) && mediaTab.value === 'cut'
@@ -400,6 +406,9 @@ const captionTrack = computed(
     )
 );
 const captionPlacementError = shallowRef('');
+watch(timelineEndpoint, () => {
+  captionPlacementError.value = '';
+});
 const caption = computed(
   () =>
     captionTrack.value.find(
@@ -1475,7 +1484,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
           </li>
         </ul>
         <div
-          v-if="renders && !showAudioMedia && !showPictureMedia"
+          v-if="renders && mediaTab === 'video'"
           class="shrink-0 space-y-2 border-t border-(--edit-separator) px-3 py-2 text-xs"
         >
           <output v-if="viewingAttempt" class="block text-(--edit-secondary)">{{
