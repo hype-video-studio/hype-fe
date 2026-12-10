@@ -21,11 +21,13 @@ export type PictureClip = {
 };
 
 export type TimelineMarker = { frame: number; label: string };
+export type CaptionCue = { startFrame: number; endFrame: number; text: string };
 
 export type PictureArrangement = {
   revision: number;
   clips: PictureClip[];
   markers: TimelineMarker[];
+  captions?: CaptionCue[] | null;
 };
 
 export type PictureSourceCut = {
@@ -71,7 +73,9 @@ export function samePictureEdit(
       (marker, index) =>
         marker.frame === right.markers[index].frame &&
         marker.label === right.markers[index].label
-    )
+    ) &&
+    JSON.stringify(left.captions ?? null) ===
+      JSON.stringify(right.captions ?? null)
   );
 }
 
@@ -294,11 +298,14 @@ function cueTimestamp(frame: number) {
   return `00:00:${String(Math.floor(milliseconds / 1000)).padStart(2, '0')}.${String(milliseconds % 1000).padStart(3, '0')}`;
 }
 
-export function captionsFile(clips: PictureClip[], cuts: PictureSourceCut[]) {
-  const cues = timelineCaptions(clips, cuts).map(
+export function captionsFile(
+  clips: PictureClip[],
+  cuts: PictureSourceCut[],
+  captions?: CaptionCue[] | null
+) {
+  const cues = (captions ?? timelineCaptions(clips, cuts)).map(
     ({ startFrame, endFrame, text }) => {
-      const safe = text
-        .replace(/\s+/g, ' ')
+      const safe = (captions == null ? text.replace(/\s+/g, ' ') : text)
         .replaceAll('&', '&amp;')
         .replaceAll('<', '&lt;')
         .replaceAll('>', '&gt;');
@@ -306,4 +313,74 @@ export function captionsFile(clips: PictureClip[], cuts: PictureSourceCut[]) {
     }
   );
   return 'WEBVTT\n\n' + cues.join('\n');
+}
+
+export function normalizeCaptionTrack(captions: CaptionCue[]) {
+  const ordered = captions
+    .map((cue) => ({
+      ...cue,
+      text: cue.text
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join('\n')
+    }))
+    .sort((a, b) => a.startFrame - b.startFrame);
+  if (
+    ordered.length > 80 ||
+    ordered.some(
+      (cue, index) =>
+        !Number.isInteger(cue.startFrame) ||
+        !Number.isInteger(cue.endFrame) ||
+        cue.startFrame < (ordered[index - 1]?.endFrame ?? 0) ||
+        cue.startFrame >= cue.endFrame ||
+        cue.endFrame > TOTAL_FRAMES ||
+        !cue.text ||
+        cue.text.length > 300 ||
+        /[^\P{Cc}\n\t]/u.test(cue.text)
+    )
+  )
+    throw Error(
+      '자막 시간을 0~30초 안에서 겹치지 않게 설정하고 문구는 300자 이내로 입력해 주세요.'
+    );
+  return ordered;
+}
+
+export function parseCaptionFile(source: string) {
+  function frame(timestamp: string) {
+    const match = /^(?:(\d+):)?([0-5]\d):([0-5]\d)[.,](\d{3})$/.exec(timestamp);
+    if (!match) throw Error('SRT 또는 VTT 자막의 시간 형식을 확인해 주세요.');
+    const [, hours = '0', minutes, seconds, milliseconds] = match;
+    return Math.round(
+      (Number(hours) * 3600 +
+        Number(minutes) * 60 +
+        Number(seconds) +
+        Number(milliseconds) / 1000) *
+        EDITOR_FPS
+    );
+  }
+  const cues: CaptionCue[] = [];
+  for (const block of source
+    .replace(/^\uFEFF/, '')
+    .replace(/\r\n?/g, '\n')
+    .trim()
+    .split(/\n[\t ]*\n/)) {
+    if (/^(?:WEBVTT|NOTE|STYLE|REGION)(?:\s|$)/.test(block)) continue;
+    const lines = block.split('\n');
+    const timing = lines.findIndex((line) => line.includes('-->'));
+    const match = /^(\S+)\s+-->\s+(\S+)/.exec(lines[timing]?.trim() ?? '');
+    if (timing < 0 || timing > 1 || !match)
+      throw Error('SRT 또는 VTT 자막의 시간 형식을 확인해 주세요.');
+    const text = lines
+      .slice(timing + 1)
+      .join('\n')
+      .replace(/<[^>\n]*>/g, '')
+      .replace(
+        /&(amp|lt|gt);/g,
+        (_, name: 'amp' | 'lt' | 'gt') => ({ amp: '&', lt: '<', gt: '>' })[name]
+      );
+    cues.push({ startFrame: frame(match[1]), endFrame: frame(match[2]), text });
+  }
+  if (!cues.length) throw Error('파일에 불러올 자막이 없어요.');
+  return normalizeCaptionTrack(cues);
 }

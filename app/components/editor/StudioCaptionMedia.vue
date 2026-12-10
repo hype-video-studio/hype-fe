@@ -1,0 +1,272 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import { EDITOR_FPS, TOTAL_FRAMES } from '#shared/studio-audio';
+import {
+  normalizeCaptionTrack,
+  parseCaptionFile,
+  type CaptionCue
+} from '#shared/studio-timeline';
+
+const props = defineProps<{
+  cues: CaptionCue[];
+  custom: boolean;
+  frame: number;
+  busy: boolean;
+}>();
+const emit = defineEmits<{
+  change: [cues: CaptionCue[] | null];
+  seek: [frame: number];
+}>();
+const input = ref<HTMLInputElement | null>(null);
+const draft = ref<{
+  index: number;
+  start: number;
+  end: number;
+  text: string;
+} | null>(null);
+const error = ref('');
+const showReset = ref(false);
+const showImport = ref(false);
+const button =
+  'min-h-8 cursor-pointer rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-(--edit-accent) disabled:opacity-40';
+const seconds = (frame: number) => Number((frame / EDITOR_FPS).toFixed(3));
+const newStart = computed(() => {
+  const covering = props.cues.find(
+    (cue) => cue.startFrame <= props.frame && props.frame < cue.endFrame
+  );
+  return covering?.endFrame ?? props.frame;
+});
+watch(
+  () => props.cues,
+  () => {
+    draft.value = null;
+  }
+);
+
+function edit(index: number, cue: CaptionCue) {
+  draft.value = {
+    index,
+    start: seconds(cue.startFrame),
+    end: seconds(cue.endFrame),
+    text: cue.text
+  };
+  error.value = '';
+  emit('seek', cue.startFrame);
+}
+function add() {
+  const start = newStart.value;
+  const next =
+    props.cues.find((cue) => cue.startFrame >= start)?.startFrame ??
+    TOTAL_FRAMES;
+  if (next <= start) return;
+  draft.value = {
+    index: -1,
+    start: seconds(start),
+    end: seconds(Math.min(start + EDITOR_FPS * 2, next)),
+    text: ''
+  };
+  error.value = '';
+}
+function apply() {
+  if (!draft.value) return;
+  const { index, start, end, text } = draft.value;
+  const next = {
+    startFrame: Math.round(start * EDITOR_FPS),
+    endFrame: Math.round(end * EDITOR_FPS),
+    text
+  };
+  try {
+    emit(
+      'change',
+      normalizeCaptionTrack([
+        ...props.cues.filter((_, slot) => slot !== index),
+        next
+      ])
+    );
+    draft.value = null;
+  } catch (cause) {
+    error.value = (cause as Error).message;
+  }
+}
+async function importFile(event: Event) {
+  const control = event.currentTarget as HTMLInputElement;
+  const file = control.files?.[0];
+  control.value = '';
+  if (!file || props.busy) return;
+  error.value = '';
+  try {
+    if (!/\.(vtt|srt)$/i.test(file.name) || file.size > 128_000) {
+      throw Error('128KB 이하의 SRT 또는 VTT 파일을 선택해 주세요.');
+    }
+    emit('change', parseCaptionFile(await file.text()));
+    showImport.value = false;
+  } catch (cause) {
+    error.value = (cause as Error).message;
+  }
+}
+</script>
+
+<template>
+  <section
+    class="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-3 text-xs"
+    aria-label="자막 편집"
+  >
+    <div class="flex flex-wrap gap-1">
+      <button
+        type="button"
+        :class="button"
+        :disabled="busy || newStart >= TOTAL_FRAMES || cues.length >= 80"
+        @click="add"
+      >
+        자막 추가
+      </button>
+      <button
+        type="button"
+        :class="button"
+        :disabled="busy"
+        @click="showImport = !showImport"
+      >
+        SRT·VTT 불러오기
+      </button>
+      <button
+        v-if="custom"
+        type="button"
+        :class="button"
+        :disabled="busy"
+        @click="showReset = !showReset"
+      >
+        대본 자막 복원
+      </button>
+    </div>
+    <div
+      v-if="showImport"
+      class="space-y-1 rounded border border-(--edit-separator) p-2"
+    >
+      <p>불러온 파일이 현재 자막을 교체합니다.</p>
+      <button
+        type="button"
+        :class="button"
+        :disabled="busy"
+        @click="input?.click()"
+      >
+        파일 선택
+      </button>
+    </div>
+    <input
+      ref="input"
+      aria-label="자막 파일"
+      type="file"
+      accept=".srt,.vtt,text/vtt"
+      class="sr-only"
+      tabindex="-1"
+      @change="importFile"
+    />
+    <div
+      v-if="showReset"
+      class="space-y-1 rounded border border-(--edit-separator) p-2"
+    >
+      <p>지금 편집한 자막을 대본에서 다시 가져옵니다.</p>
+      <button
+        type="button"
+        :class="button"
+        :disabled="busy"
+        @click="
+          emit('change', null);
+          showReset = false;
+        "
+      >
+        복원
+      </button>
+      <button type="button" class="ml-2 underline" @click="showReset = false">
+        닫기
+      </button>
+    </div>
+    <form
+      v-if="draft"
+      class="space-y-2 rounded border border-(--edit-separator) p-2"
+      @submit.prevent="apply"
+    >
+      <div class="flex flex-wrap gap-2">
+        <label class="grid gap-0.5"
+          >시작(초)
+          <input
+            v-model.number="draft.start"
+            type="number"
+            min="0"
+            max="30"
+            step="any"
+            required
+            class="w-20 rounded border border-(--edit-separator) bg-black/20 p-1"
+        /></label>
+        <label class="grid gap-0.5"
+          >끝(초)
+          <input
+            v-model.number="draft.end"
+            type="number"
+            min="0"
+            max="30"
+            step="any"
+            required
+            class="w-20 rounded border border-(--edit-separator) bg-black/20 p-1"
+        /></label>
+      </div>
+      <label class="block"
+        >문구<textarea
+          v-model="draft.text"
+          required
+          maxlength="300"
+          rows="3"
+          class="mt-1 w-full rounded border border-(--edit-separator) bg-black/20 p-1"
+        />
+      </label>
+      <div class="flex gap-1">
+        <button type="submit" :class="button" :disabled="busy">적용</button>
+        <button
+          type="button"
+          :class="button"
+          @click="
+            draft = null;
+            error = '';
+          "
+        >
+          취소
+        </button>
+        <button
+          v-if="draft.index >= 0"
+          type="button"
+          :class="button"
+          :disabled="busy"
+          @click="
+            emit(
+              'change',
+              cues.filter((_, index) => index !== draft?.index)
+            );
+            draft = null;
+          "
+        >
+          자막 삭제
+        </button>
+      </div>
+    </form>
+    <p v-if="error" role="alert" class="text-red-300">{{ error }}</p>
+    <ol
+      v-if="cues.length"
+      class="divide-y divide-(--edit-separator)"
+      aria-label="자막 목록"
+    >
+      <li v-for="(cue, index) in cues" :key="cue.startFrame">
+        <button
+          type="button"
+          :disabled="busy"
+          class="block w-full cursor-pointer py-2 text-left hover:bg-white/5 focus-visible:outline-(--edit-accent)"
+          @click="edit(index, cue)"
+        >
+          <span class="block tabular-nums text-(--edit-secondary)"
+            >{{ seconds(cue.startFrame) }}–{{ seconds(cue.endFrame) }}초</span
+          >
+          <span class="block whitespace-pre-line">{{ cue.text }}</span>
+        </button>
+      </li>
+    </ol>
+  </section>
+</template>

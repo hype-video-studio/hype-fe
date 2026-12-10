@@ -48,6 +48,7 @@ import type { ScriptDraft } from '#shared/studio';
 import StudioAudioLane from '~/components/editor/StudioAudioLane.vue';
 import StudioAudioMedia from '~/components/editor/StudioAudioMedia.vue';
 import StudioAudioPlayback from '~/components/editor/StudioAudioPlayback.vue';
+import StudioCaptionMedia from '~/components/editor/StudioCaptionMedia.vue';
 import { useAudioEditor } from '~/composables/useAudioEditor';
 import StudioPictureLane from '~/components/editor/StudioPictureLane.vue';
 import StudioPictureMedia from '~/components/editor/StudioPictureMedia.vue';
@@ -58,6 +59,7 @@ import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
 import {
   captionsFile,
   pictureAt,
+  timelineCaptions,
   snapPictureFrame,
   PICTURE_MEDIA_DRAG,
   STORYBOARD_MEDIA_DRAG,
@@ -209,7 +211,7 @@ const joinLoop = shallowRef<{
   end: number;
 } | null>(null);
 const audioEditor = useAudioEditor(() => props.url);
-const mediaTab = shallowRef<'video' | 'cut' | 'audio'>('video');
+const mediaTab = shallowRef<'video' | 'cut' | 'audio' | 'caption'>('video');
 const selectedPicture = shallowRef<string | null>(null);
 const selectedAudio = shallowRef<string | null>(null);
 const draggingAudio = shallowRef(false);
@@ -344,10 +346,20 @@ const sourceCutIndex = computed(() => {
   );
   return index >= 0 ? index : undefined;
 });
-const caption = computed(() =>
-  sourceCutIndex.value === undefined
-    ? undefined
-    : pictureTimeline.view?.sourceCuts[sourceCutIndex.value]?.caption
+const captionTrack = computed(
+  () =>
+    pictureTimeline.draft?.captions ??
+    timelineCaptions(
+      pictureTimeline.draft?.clips ?? [],
+      pictureTimeline.view?.sourceCuts ?? []
+    )
+);
+const caption = computed(
+  () =>
+    captionTrack.value.find(
+      (cue) =>
+        cue.startFrame <= audioFrame.value && audioFrame.value < cue.endFrame
+    )?.text
 );
 const zoom = shallowRef(1);
 const timelineViewport = shallowRef<HTMLDivElement | null>(null);
@@ -796,7 +808,8 @@ function downloadCaptions() {
   if (!pictureTimeline.draft || !pictureTimeline.view) return;
   const captions = captionsFile(
     pictureTimeline.draft.clips,
-    pictureTimeline.view.sourceCuts
+    pictureTimeline.view.sourceCuts,
+    pictureTimeline.draft.captions
   );
   const url = URL.createObjectURL(new Blob([captions], { type: 'text/vtt' }));
   const link = document.createElement('a');
@@ -1052,6 +1065,19 @@ function keepFileDropInWorkspace(event: DragEvent) {
           >
             음악
           </button>
+          <button
+            v-if="pictureTimeline.view"
+            type="button"
+            :aria-pressed="mediaTab === 'caption'"
+            @click="
+              mediaTab = 'caption';
+              historyTrack = 'picture';
+              captionVisible = true;
+            "
+            class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
+          >
+            자막 편집
+          </button>
         </div>
         <StudioAudioMedia
           v-if="showAudioMedia"
@@ -1068,6 +1094,16 @@ function keepFileDropInWorkspace(event: DragEvent) {
               void revealAudioTrack(id);
             }
           "
+        />
+        <StudioCaptionMedia
+          v-else-if="mediaTab === 'caption' && pictureTimeline.view"
+          :key="timelineEndpoint ?? ''"
+          :cues="captionTrack"
+          :custom="pictureTimeline.draft?.captions != null"
+          :frame="audioFrame"
+          :busy="timelineBusy || pictureTimeline.conflict"
+          @change="(captions) => pictureTimeline.edit({ captions })"
+          @seek="(frame) => seek(frame / fps)"
         />
         <StudioPictureMedia
           v-else-if="showPictureMedia"
@@ -1768,7 +1804,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
           </p>
           <p
             v-if="captionVisible && caption"
-            class="pointer-events-none absolute bottom-[10%] max-w-[min(85%,48vh)] rounded bg-black/85 px-2 py-1 text-center text-sm text-white"
+            class="pointer-events-none absolute bottom-[10%] max-w-[min(85%,48vh)] rounded bg-black/85 px-2 py-1 text-center text-sm whitespace-pre-line text-white"
           >
             {{ caption }}
           </p>
@@ -2058,6 +2094,32 @@ function keepFileDropInWorkspace(event: DragEvent) {
               >
                 {{ pictureTimeline.error }}
               </p>
+              <ol
+                v-if="mediaTab === 'caption' && captionTrack.length"
+                aria-label="자막 트랙"
+                class="relative mt-1 h-7"
+              >
+                <li
+                  v-for="cue in captionTrack"
+                  :key="cue.startFrame"
+                  class="absolute inset-y-0"
+                  :style="{
+                    left: (cue.startFrame / TOTAL_FRAMES) * 100 + '%',
+                    width:
+                      ((cue.endFrame - cue.startFrame) / TOTAL_FRAMES) * 100 +
+                      '%'
+                  }"
+                >
+                  <button
+                    type="button"
+                    class="size-full cursor-pointer truncate rounded-sm border border-(--edit-separator) bg-white/10 px-1 text-left text-[10px] focus-visible:outline-(--edit-accent)"
+                    :title="cue.text"
+                    @click="seek(cue.startFrame / fps)"
+                  >
+                    {{ cue.text }}
+                  </button>
+                </li>
+              </ol>
               <StudioStoryboardLane
                 v-if="
                   !complete &&

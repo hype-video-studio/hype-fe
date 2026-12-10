@@ -5,6 +5,7 @@ import {
   movePicture,
   movePictureRange,
   moveSelection,
+  parseCaptionFile,
   pictureAt,
   picturePositions,
   rollPicture,
@@ -114,5 +115,25 @@ describe('picture timeline', () => {
       })
     ).toBe(false);
     expect(samePictureEdit(draft, { ...saved, markers: [] })).toBe(false);
+  });
+
+  it('imports SRT and VTT with project-frame timing and preserves manual line breaks', () => {
+    const captions = parseCaptionFile(
+      '1\n00:00:03,000 --> 00:00:05,000\n안녕\n서울\n'
+    );
+    expect(captions).toEqual([
+      { startFrame: 72, endFrame: 120, text: '안녕\n서울' }
+    ]);
+    const vtt = captionsFile(clips, [], captions);
+    expect(parseCaptionFile(vtt)).toEqual(captions);
+    expect(() =>
+      parseCaptionFile(`${vtt}\n00:00:04.000 --> 00:00:06.000\n겹침`)
+    ).toThrow(/겹치지 않게/);
+    expect(
+      samePictureEdit(
+        { revision: 0, clips, markers: [] },
+        { revision: 0, clips, markers: [], captions }
+      )
+    ).toBe(false);
   });
 });

@@ -141,15 +141,11 @@ export function usePictureTimeline(endpoint: () => string | null) {
   });
 
   function edit(
-    changes: Partial<Pick<PictureArrangement, 'clips' | 'markers'>>
+    changes: Partial<Pick<PictureArrangement, 'clips' | 'markers' | 'captions'>>
   ) {
     if (!draft.value || saving.value || loading.value || conflict.value) return;
     const next = { ...draft.value, ...changes };
-    if (
-      next.clips === draft.value.clips &&
-      next.markers === draft.value.markers
-    )
-      return;
+    if (samePictureEdit(next, draft.value)) return;
     past.value = [...past.value.slice(1 - HISTORY_LIMIT), draft.value];
     draft.value = next;
     future.value = [];
