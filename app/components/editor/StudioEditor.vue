@@ -333,6 +333,7 @@ const caption = computed(() =>
 );
 const zoom = shallowRef(1);
 const timelineViewport = shallowRef<HTMLDivElement | null>(null);
+const timelineToolbar = shallowRef<HTMLDivElement | null>(null);
 const snap = shallowRef(true);
 const snapTargets = computed(() => [
   ...pictureTimeline.positions.map(({ startFrame }) => startFrame),
@@ -1798,12 +1799,21 @@ const newRequestId = () => crypto.randomUUID();
         :columnSpan="desktop ? 3 : 2"
         :row="desktop ? 1 : 2"
         :class="panel"
-        ><h2 :class="heading">
-          <ListVideo :size="16" /> 타임라인
-          <span v-if="pictureTimeline.view" class="flex items-center gap-1">
+        ><header
+          class="flex min-h-11 shrink-0 flex-wrap items-center gap-x-1 px-2 text-xs sm:gap-x-2 sm:px-4"
+        >
+          <h2
+            class="flex shrink-0 items-center gap-1.5 whitespace-nowrap font-semibold"
+          >
+            <ListVideo :size="16" aria-hidden="true" /> 타임라인
+          </h2>
+          <span
+            v-if="pictureTimeline.view"
+            class="flex shrink-0 items-center gap-0.5"
+          >
             <button
               type="button"
-              :class="tool"
+              :class="tool + ' max-sm:size-6'"
               aria-label="타임라인 축소"
               :disabled="zoom <= 1"
               @click="setTimelineZoom(-1)"
@@ -1812,7 +1822,7 @@ const newRequestId = () => crypto.randomUUID();
             </button>
             <button
               type="button"
-              :class="tool"
+              :class="tool + ' max-sm:size-6'"
               aria-label="타임라인 확대"
               :disabled="zoom >= 4"
               @click="setTimelineZoom(1)"
@@ -1828,7 +1838,8 @@ const newRequestId = () => crypto.randomUUID();
               스냅
             </button>
           </span>
-          <span class="ml-auto font-normal text-(--edit-secondary)"
+          <span
+            class="ml-auto hidden font-normal text-(--edit-secondary) sm:block"
             ><span
               v-if="videoPlan && !complete"
               class="mr-3 hidden sm:inline"
@@ -1844,56 +1855,66 @@ const newRequestId = () => crypto.randomUUID();
           >
           <div
             v-if="pictureTimeline.view"
-            class="flex shrink-0 items-center gap-0.5"
-            aria-label="타임라인 편집 기록"
+            class="ml-auto flex shrink-0 items-center sm:ml-0"
           >
-            <button
-              type="button"
-              :class="tool"
-              :disabled="timelineBusy || !timelineHistory.canUndo"
-              :aria-label="
-                historyTrack === 'audio'
-                  ? '음악 편집 실행 취소'
-                  : '영상 편집 실행 취소'
-              "
-              :title="
-                historyTrack === 'audio'
-                  ? '음악 편집 실행 취소'
-                  : '영상 편집 실행 취소'
-              "
-              @click="timelineHistory.undo()"
+            <div
+              ref="timelineToolbar"
+              class="flex shrink-0 empty:hidden"
+              @focusin="historyTrack = 'picture'"
+            />
+            <div
+              class="flex shrink-0 items-center gap-0.5 border-l border-(--edit-separator) pl-1"
+              role="group"
+              aria-label="타임라인 편집 기록"
             >
-              <Undo2 :size="15" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              :class="tool"
-              :disabled="timelineBusy || !timelineHistory.canRedo"
-              :aria-label="
-                historyTrack === 'audio'
-                  ? '음악 편집 다시 실행'
-                  : '영상 편집 다시 실행'
-              "
-              :title="
-                historyTrack === 'audio'
-                  ? '음악 편집 다시 실행'
-                  : '영상 편집 다시 실행'
-              "
-              @click="timelineHistory.redo()"
-            >
-              <Redo2 :size="15" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              class="min-h-8 rounded px-2 text-xs font-medium text-(--edit-accent) hover:bg-white/10 focus-visible:outline-(--edit-accent) disabled:text-(--edit-secondary) disabled:opacity-60"
-              aria-label="타임라인 편집 저장"
-              :disabled="timelineBusy || (!canSavePicture && !canSaveAudio)"
-              @click="saveTimeline"
-            >
-              {{ savingTimeline ? '저장 중…' : '저장' }}
-            </button>
+              <button
+                type="button"
+                :class="tool + ' max-sm:size-6'"
+                :disabled="timelineBusy || !timelineHistory.canUndo"
+                :aria-label="
+                  historyTrack === 'audio'
+                    ? '음악 편집 실행 취소'
+                    : '영상 편집 실행 취소'
+                "
+                :title="
+                  historyTrack === 'audio'
+                    ? '음악 편집 실행 취소'
+                    : '영상 편집 실행 취소'
+                "
+                @click="timelineHistory.undo()"
+              >
+                <Undo2 :size="15" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                :class="tool + ' max-sm:size-6'"
+                :disabled="timelineBusy || !timelineHistory.canRedo"
+                :aria-label="
+                  historyTrack === 'audio'
+                    ? '음악 편집 다시 실행'
+                    : '영상 편집 다시 실행'
+                "
+                :title="
+                  historyTrack === 'audio'
+                    ? '음악 편집 다시 실행'
+                    : '영상 편집 다시 실행'
+                "
+                @click="timelineHistory.redo()"
+              >
+                <Redo2 :size="15" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                class="min-h-8 rounded px-1.5 text-xs font-medium sm:px-2 text-(--edit-accent) hover:bg-white/10 focus-visible:outline-(--edit-accent) disabled:text-(--edit-secondary) disabled:opacity-60"
+                aria-label="타임라인 편집 저장"
+                :disabled="timelineBusy || (!canSavePicture && !canSaveAudio)"
+                @click="saveTimeline"
+              >
+                {{ savingTimeline ? '저장 중…' : '저장' }}
+              </button>
+            </div>
           </div>
-        </h2>
+        </header>
         <div
           ref="timelineViewport"
           class="min-h-0 flex-1 overflow-auto px-4 pb-3"
@@ -1934,6 +1955,7 @@ const newRequestId = () => crypto.randomUUID();
                   url + '/timeline/scene-changes' + versionQuery
                 "
                 :looping-frame="joinLoop?.frame ?? null"
+                :toolbar-target="timelineToolbar"
                 @review-join="reviewJoin"
                 @focusin="historyTrack = 'picture'"
                 @seek="(frame) => seek(frame / fps)"

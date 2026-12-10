@@ -37,6 +37,7 @@ const props = defineProps<{
   exactFrame: (sourceFrame: number) => string;
   sceneAnalysisUrl: string;
   loopingFrame: number | null;
+  toolbarTarget: HTMLElement | null;
 }>();
 const emit = defineEmits<{
   seek: [frame: number];
@@ -63,6 +64,8 @@ let scanRequest: AbortController | null = null;
 
 const action =
   'inline-flex min-h-7 items-center justify-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-(--edit-accent) disabled:opacity-40';
+const toolbarButton =
+  'inline-flex size-7 shrink-0 items-center justify-center gap-1.5 rounded text-(--edit-secondary) hover:bg-white/10 hover:text-[CanvasText] focus-visible:outline-2 focus-visible:outline-(--edit-accent) disabled:opacity-40 sm:h-8 sm:w-auto sm:px-2';
 const disabled = computed(
   () =>
     props.busy ||
@@ -402,38 +405,49 @@ function removeMarker() {
         }"
       />
     </ol>
-    <div
-      class="mt-1 flex flex-wrap items-center gap-1.5"
-      aria-label="영상 컷 도구"
-    >
-      <span class="mr-1 text-xs font-medium text-(--edit-secondary)">영상</span>
-      <button
-        type="button"
-        :class="action"
-        aria-label="재생 위치에서 분할"
-        :disabled="disabled || !canSplit"
-        @click="split"
+    <Teleport v-if="toolbarTarget" :to="toolbarTarget">
+      <div
+        role="group"
+        aria-label="영상 컷 도구"
+        class="flex items-center"
+        @keydown="shortcuts"
       >
-        <Scissors :size="13" aria-hidden="true" /> 분할
-      </button>
-      <button
-        type="button"
-        :class="action"
-        :disabled="disabled"
-        @click="beginMarker"
-      >
-        <Bookmark :size="13" aria-hidden="true" /> 마커
-      </button>
-      <button
-        type="button"
-        :class="action"
-        :aria-expanded="showClipTools"
-        :aria-controls="clipToolsId"
-        @click="showClipTools = !showClipTools"
-      >
-        <SlidersHorizontal :size="13" aria-hidden="true" /> 컷 도구
-      </button>
-    </div>
+        <button
+          type="button"
+          :class="toolbarButton"
+          aria-label="재생 위치에서 분할"
+          title="재생 위치에서 분할"
+          :disabled="disabled || !canSplit"
+          @click="split"
+        >
+          <Scissors :size="14" aria-hidden="true" />
+          <span class="hidden sm:inline">분할</span>
+        </button>
+        <button
+          type="button"
+          :class="toolbarButton"
+          aria-label="마커"
+          title="마커"
+          :disabled="disabled"
+          @click="beginMarker"
+        >
+          <Bookmark :size="14" aria-hidden="true" />
+          <span class="hidden sm:inline">마커</span>
+        </button>
+        <button
+          type="button"
+          :class="toolbarButton + ' aria-expanded:text-(--edit-accent)'"
+          aria-label="컷 도구"
+          title="컷 도구"
+          :aria-expanded="showClipTools"
+          :aria-controls="clipToolsId"
+          @click="showClipTools = !showClipTools"
+        >
+          <SlidersHorizontal :size="14" aria-hidden="true" />
+          <span class="hidden sm:inline">컷 도구</span>
+        </button>
+      </div>
+    </Teleport>
     <div
       :id="clipToolsId"
       v-show="showClipTools"
