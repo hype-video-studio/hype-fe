@@ -2,13 +2,26 @@
 import { Film } from '@lucide/vue';
 import type { PictureTimeline } from '~/composables/usePictureTimeline';
 import { EDITOR_FPS } from '#shared/studio-audio';
+import {
+  PICTURE_MEDIA_DRAG,
+  type PictureMediaDrag
+} from '#shared/studio-timeline';
 
-defineProps<{
+const props = defineProps<{
   timeline: PictureTimeline;
   selected: string | null;
   thumbnail: (index: number) => string | undefined;
+  scope: string;
+  busy: boolean;
 }>();
 const emit = defineEmits<{ select: [id: string, frame: number] }>();
+
+function dragClip(event: DragEvent, id: string) {
+  if (!event.dataTransfer || props.busy) return;
+  const payload: PictureMediaDrag = { scope: props.scope, id };
+  event.dataTransfer.setData(PICTURE_MEDIA_DRAG, JSON.stringify(payload));
+  event.dataTransfer.effectAllowed = 'move';
+}
 </script>
 
 <template>
@@ -23,8 +36,10 @@ const emit = defineEmits<{ select: [id: string, frame: number] }>();
       <button
         type="button"
         :aria-pressed="selected === clip.id"
+        :draggable="!busy"
         class="flex min-h-12 w-full items-center gap-2 rounded-md border border-transparent p-1 text-left hover:bg-white/5 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
         @click="emit('select', clip.id, startFrame)"
+        @dragstart="dragClip($event, clip.id)"
       >
         <span
           class="grid h-10 w-12 shrink-0 place-items-center overflow-hidden rounded bg-black/20 text-(--edit-secondary)"
@@ -33,6 +48,7 @@ const emit = defineEmits<{ select: [id: string, frame: number] }>();
             v-if="thumbnail(clip.cutIndex)"
             :src="thumbnail(clip.cutIndex)"
             alt=""
+            draggable="false"
             loading="lazy"
             class="size-full object-cover"
           />

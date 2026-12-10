@@ -3,6 +3,8 @@ import {
   captionsFile,
   followsSource,
   movePicture,
+  movePictureRange,
+  moveSelection,
   pictureAt,
   picturePositions,
   rollPicture,
@@ -19,6 +21,34 @@ const clips = [
 ];
 
 describe('picture timeline', () => {
+  it('moves a full generated range across editable cut boundaries without repeating or losing a frame', () => {
+    let id = 0;
+    const moved = movePictureRange(
+      clips,
+      [84, 224],
+      clips.length,
+      () => `split-${++id}`
+    );
+    const frames = moved.flatMap((clip) =>
+      Array.from(
+        { length: clip.sourceOutFrame - clip.sourceInFrame },
+        (_, i) => clip.sourceInFrame + i
+      )
+    );
+    expect(moved).toHaveLength(6);
+    expect(frames.slice(-140)).toEqual(
+      Array.from({ length: 140 }, (_, frame) => frame + 84)
+    );
+    expect([...frames].sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 720 }, (_, frame) => frame)
+    );
+  });
+
+  it('moves a storyboard group while preserving the order of its shots', () => {
+    const original = [0, 1, 2, 3];
+    expect(moveSelection(original, [2, 1], 4)).toEqual([0, 3, 1, 2]);
+    expect(moveSelection(original, [1, 2], 1)).toBe(original);
+  });
   it('places a suggested cut using half-open source ranges and preserves the full runtime when moved', () => {
     const moved = movePicture(clips, 'two', 0);
     expect(moved.map(({ id }) => id)).toEqual(['two', 'one', 'three', 'four']);

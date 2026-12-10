@@ -2,10 +2,16 @@
 import { ArrowLeft, ArrowRight } from '@lucide/vue';
 import { computed, onMounted, shallowRef, watch } from 'vue';
 import type { Script } from '#shared/studio';
+import {
+  moveSelection,
+  STORYBOARD_MEDIA_DRAG,
+  type StoryboardMediaDrag
+} from '#shared/studio-timeline';
 
 const props = defineProps<{
   cuts: Script['cuts'];
   revision: string;
+  scope: string;
   active: number;
   thumbnail: (index: number) => string | undefined;
   busy: boolean;
@@ -17,7 +23,6 @@ const emit = defineEmits<{
 }>();
 const selected = shallowRef<number | null>(null);
 const order = shallowRef(props.cuts.map((_, index) => index));
-const dragged = shallowRef<number | null>(null);
 const dropSlot = shallowRef<number | null>(null);
 const error = shallowRef('');
 const ready = shallowRef(false);
@@ -40,20 +45,15 @@ watch(() => props.revision, reset);
 watch(dirty, (value) => emit('dirty', value), { flush: 'sync' });
 
 function move(index: number, slot: number) {
-  const before = order.value.indexOf(index);
-  const target = slot > before ? slot - 1 : slot;
-  if (
-    props.busy ||
-    before < 0 ||
-    before === target ||
-    slot < 0 ||
-    slot > order.value.length
-  )
+  moveCuts([index], slot);
+}
+function moveCuts(indices: number[], slot: number) {
+  if (props.busy || !indices.every((index) => order.value.includes(index)))
     return;
-  const next = order.value.filter((item) => item !== index);
-  next.splice(target, 0, index);
+  const next = moveSelection(order.value, indices, slot);
+  if (next === order.value) return;
   order.value = next;
-  selected.value = index;
+  selected.value = indices[0];
   error.value = '';
 }
 async function saveOrder() {
@@ -62,32 +62,39 @@ async function saveOrder() {
 }
 function startDrag(event: DragEvent, index: number) {
   if (props.busy || !event.dataTransfer) return;
-  event.dataTransfer.setData(
-    'application/x-hype-storyboard-cut',
-    String(index)
-  );
+  const payload: StoryboardMediaDrag = { scope: props.scope, indices: [index] };
+  event.dataTransfer.setData(STORYBOARD_MEDIA_DRAG, JSON.stringify(payload));
   event.dataTransfer.effectAllowed = 'move';
-  dragged.value = index;
 }
 function targetSlot(event: DragEvent, index: number) {
   const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
   return index + Number(event.clientX >= bounds.left + bounds.width / 2);
 }
 function allowDrop(event: DragEvent, index: number) {
-  if (props.busy || dragged.value === null) return;
+  if (props.busy || !event.dataTransfer?.types.includes(STORYBOARD_MEDIA_DRAG))
+    return;
   event.preventDefault();
   dropSlot.value = targetSlot(event, index);
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
 }
 function endDrag() {
-  dragged.value = null;
   dropSlot.value = null;
 }
 function drop(event: DragEvent, index: number) {
-  if (dragged.value === null || props.busy) return;
+  if (props.busy || !event.dataTransfer?.types.includes(STORYBOARD_MEDIA_DRAG))
+    return;
   event.preventDefault();
-  move(dragged.value, targetSlot(event, index));
-  endDrag();
+  try {
+    const payload: StoryboardMediaDrag = JSON.parse(
+      event.dataTransfer.getData(STORYBOARD_MEDIA_DRAG)
+    );
+    if (payload?.scope === props.scope && Array.isArray(payload.indices))
+      moveCuts(payload.indices, targetSlot(event, index));
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  } finally {
+    endDrag();
+  }
 }
 </script>
 
@@ -100,6 +107,7 @@ function drop(event: DragEvent, index: number) {
         class="relative min-w-0 basis-0"
         :style="{ flexGrow: cuts[index].endSecond - cuts[index].startSecond }"
         @dragover="allowDrop($event, slot)"
+        @dragleave="endDrag"
         @drop="drop($event, slot)"
       >
         <button

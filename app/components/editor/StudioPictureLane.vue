@@ -23,6 +23,9 @@ import {
   type PictureClip,
   MAX_TIMELINE_MARKERS,
   movePicture,
+  movePictureRange,
+  PICTURE_MEDIA_DRAG,
+  type PictureMediaDrag,
   pictureAt,
   rollPicture,
   snapPictureFrame,
@@ -38,6 +41,7 @@ const props = defineProps<{
   sceneAnalysisUrl: string;
   loopingFrame: number | null;
   toolbarTarget: HTMLElement | null;
+  scope: string;
 }>();
 const emit = defineEmits<{
   seek: [frame: number];
@@ -45,7 +49,6 @@ const emit = defineEmits<{
 }>();
 const selected = defineModel<string | null>('selected', { required: true });
 const movementAnnouncement = shallowRef('');
-const dragged = shallowRef<string | null>(null);
 const slot = shallowRef<number | null>(null);
 const markerText = shallowRef<string | null>(null);
 const markerFrame = shallowRef(0);
@@ -174,6 +177,9 @@ function displayFrame(frame: number) {
 }
 function move(id: string, targetSlot: number) {
   const next = movePicture(clips.value, id, targetSlot);
+  applyMove(next, id);
+}
+function applyMove(next: PictureClip[], id: string) {
   if (next === clips.value) return;
   props.timeline.edit({ clips: next });
   selected.value = id;
@@ -187,11 +193,13 @@ function move(id: string, targetSlot: number) {
   }
 }
 function locateSlot(event: DragEvent) {
-  if (!dragged.value || disabled.value) return;
+  if (!event.dataTransfer?.types.includes(PICTURE_MEDIA_DRAG) || disabled.value)
+    return;
   event.preventDefault();
   const { left, width } = (
     event.currentTarget as HTMLElement
   ).getBoundingClientRect();
+  if (width <= 0) return;
   const at = ((event.clientX - left) * TOTAL_FRAMES) / width;
   const before = props.timeline.positions.findIndex(
     ({ startFrame, endFrame }) => at < (startFrame + endFrame) / 2
@@ -201,22 +209,55 @@ function locateSlot(event: DragEvent) {
 }
 function startDrag(event: DragEvent, id: string) {
   if (!event.dataTransfer || disabled.value) return;
-  dragged.value = id;
+  const payload: PictureMediaDrag = { scope: props.scope, id };
   event.dataTransfer.effectAllowed = 'move';
-  event.dataTransfer.setData('application/x-hype-picture-clip', id);
+  event.dataTransfer.setData(PICTURE_MEDIA_DRAG, JSON.stringify(payload));
 }
 function endDrag() {
-  dragged.value = null;
   slot.value = null;
 }
+function leaveTrack(event: DragEvent) {
+  const target = event.relatedTarget;
+  if (
+    !(target instanceof Node) ||
+    !(event.currentTarget as HTMLElement).contains(target)
+  )
+    endDrag();
+}
 function drop(event: DragEvent) {
-  if (!event.dataTransfer || !dragged.value) return;
-  event.preventDefault();
+  if (!event.dataTransfer?.types.includes(PICTURE_MEDIA_DRAG) || disabled.value)
+    return;
   locateSlot(event);
-  const id = event.dataTransfer.getData('application/x-hype-picture-clip');
-  if (id === dragged.value && slot.value !== null && !disabled.value)
-    move(id, slot.value);
-  endDrag();
+  try {
+    const payload: PictureMediaDrag = JSON.parse(
+      event.dataTransfer.getData(PICTURE_MEDIA_DRAG)
+    );
+    if (payload?.scope !== props.scope || slot.value === null) return;
+    if ('id' in payload && typeof payload.id === 'string') {
+      move(payload.id, slot.value);
+    } else if (
+      'sourceRange' in payload &&
+      Array.isArray(payload.sourceRange) &&
+      payload.sourceRange.length === 2
+    ) {
+      const next = movePictureRange(
+        clips.value,
+        payload.sourceRange,
+        slot.value,
+        () => crypto.randomUUID()
+      );
+      const first = next.find(
+        (clip) =>
+          clip.sourceInFrame >= payload.sourceRange[0] &&
+          clip.sourceOutFrame <= payload.sourceRange[1]
+      );
+      if (first) applyMove(next, first.id);
+    }
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  } finally {
+    endDrag();
+  }
 }
 function split() {
   if (disabled.value || !canSplit.value) return;
@@ -357,6 +398,7 @@ function removeMarker() {
       class="relative mt-2 flex h-12 gap-0.5"
       aria-label="편집 가능한 영상 컷"
       @dragover="locateSlot"
+      @dragleave="leaveTrack"
       @drop="drop"
     >
       <li

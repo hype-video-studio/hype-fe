@@ -3,6 +3,13 @@ import { EDITOR_FPS, TOTAL_FRAMES } from './studio-audio';
 export const MAX_PICTURE_CLIPS = 48;
 export const MAX_TIMELINE_MARKERS = 24;
 export const MAX_PICTURE_FADE_FRAMES = 48;
+export const PICTURE_MEDIA_DRAG = 'application/x-hype-picture-clip';
+export const STORYBOARD_MEDIA_DRAG = 'application/x-hype-storyboard-cut';
+
+export type PictureMediaDrag = { scope: string } & (
+  { id: string } | { sourceRange: [number, number] }
+);
+export type StoryboardMediaDrag = { scope: string; indices: number[] };
 
 export type PictureClip = {
   id: string;
@@ -117,13 +124,21 @@ function fitPictureFades(clip: PictureClip) {
 }
 
 export function movePicture(clips: PictureClip[], id: string, slot: number) {
-  const from = clips.findIndex((clip) => clip.id === id);
-  const target = slot > from ? slot - 1 : slot;
-  if (from < 0 || target === from || slot < 0 || slot > clips.length)
-    return clips;
-  const next = clips.filter((clip) => clip.id !== id);
-  next.splice(target, 0, clips[from]);
-  return next;
+  const clip = clips.find((clip) => clip.id === id);
+  return clip ? moveSelection(clips, [clip], slot) : clips;
+}
+
+export function moveSelection<T>(items: T[], selected: T[], slot: number) {
+  if (!Number.isInteger(slot) || slot < 0 || slot > items.length) return items;
+  const selection = new Set(selected);
+  const moving = items.filter((item) => selection.has(item));
+  if (!moving.length) return items;
+  const target = items
+    .slice(0, slot)
+    .filter((item) => !selection.has(item)).length;
+  const next = items.filter((item) => !selection.has(item));
+  next.splice(target, 0, ...moving);
+  return next.every((item, index) => item === items[index]) ? items : next;
 }
 
 export function splitPicture(
@@ -157,6 +172,50 @@ export function splitPicture(
         ]
       : [item]
   );
+}
+
+export function movePictureRange(
+  clips: PictureClip[],
+  range: [number, number],
+  slot: number,
+  newId: () => string
+) {
+  const [first, end] = range;
+  if (
+    !Number.isInteger(first) ||
+    !Number.isInteger(end) ||
+    first < 0 ||
+    end <= first ||
+    end > TOTAL_FRAMES ||
+    slot < 0 ||
+    slot > clips.length
+  )
+    return clips;
+  let partition = clips;
+  // A provider request can begin or end in the middle of an editable clip.
+  for (const boundary of range) {
+    const overlap = picturePositions(partition).find(
+      ({ clip }) =>
+        clip.sourceInFrame < boundary && boundary < clip.sourceOutFrame
+    );
+    if (overlap) {
+      if (partition.length >= MAX_PICTURE_CLIPS) return clips;
+      partition = splitPicture(
+        partition,
+        overlap.startFrame + boundary - overlap.clip.sourceInFrame,
+        newId()
+      );
+    }
+  }
+  const selected = partition.filter(
+    (clip) => clip.sourceInFrame >= first && clip.sourceOutFrame <= end
+  );
+  const anchor = clips[slot];
+  const target = anchor
+    ? partition.findIndex((clip) => clip.id === anchor.id)
+    : partition.length;
+  const next = moveSelection(partition, selected, target);
+  return next === partition ? clips : next;
 }
 
 export function rollPicture(

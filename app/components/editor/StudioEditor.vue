@@ -58,7 +58,11 @@ import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
 import {
   captionsFile,
   pictureAt,
-  snapPictureFrame
+  snapPictureFrame,
+  PICTURE_MEDIA_DRAG,
+  STORYBOARD_MEDIA_DRAG,
+  type PictureMediaDrag,
+  type StoryboardMediaDrag
 } from '#shared/studio-timeline';
 const heading =
   'flex h-11 shrink-0 items-center gap-2 px-4 text-xs font-semibold';
@@ -299,6 +303,18 @@ const pictureTimeline = usePictureTimeline(() => timelineEndpoint.value);
 const showPictureMedia = computed(
   () => Boolean(pictureTimeline.view) && mediaTab.value === 'cut'
 );
+const storyboardAvailable = computed(
+  () =>
+    !complete.value &&
+    props.view.scriptEditable &&
+    Boolean(props.view.scriptRevision && cuts.value.length)
+);
+const showReferenceMedia = computed(
+  () => storyboardAvailable.value && mediaTab.value === 'cut'
+);
+const storyboardScope = computed(
+  () => props.url + '#' + props.view.scriptRevision
+);
 const {
   rendered: renderedPicture,
   preparing: preparingPicture,
@@ -454,7 +470,7 @@ const editable = computed(
 );
 const mediaCards = computed(() => {
   const usedCovers = new Set<string>();
-  return mediaSegments.value?.length
+  return !showReferenceMedia.value && mediaSegments.value?.length
     ? mediaSegments.value.map((segment, index) => {
         const cutIndices = segment.shots.map((shot) => shot.cutIndex);
         const cover =
@@ -882,9 +898,50 @@ const mediaItems = computed(() =>
       : null;
     const photoOrigin =
       card.cover === undefined ? null : cuts.value[card.cover]?.photo?.origin;
-    return { card, index, hasRenderedClip, thumbnail, photoOrigin };
+    const canDrag =
+      Boolean(
+        timelineEndpoint.value &&
+        pictureTimeline.view &&
+        hasRenderedClip &&
+        !timelineBusy.value
+      ) ||
+      (storyboardAvailable.value &&
+        !busy.value &&
+        !props.saving &&
+        !props.uploading &&
+        !draft.value &&
+        (card.cover !== undefined ||
+          (!showReferenceMedia.value &&
+            Boolean(mediaSegments.value?.[index]))));
+    return { card, index, hasRenderedClip, thumbnail, photoOrigin, canDrag };
   })
 );
+function dragVisualMedia(event: DragEvent, index: number) {
+  const item = mediaItems.value[index];
+  const data = event.dataTransfer;
+  if (!data || !item?.canDrag) return;
+  const source = timelineEndpoint.value;
+  if (source && item.hasRenderedClip) {
+    const payload: PictureMediaDrag = {
+      scope: source,
+      sourceRange: [item.card.start * fps, item.card.end * fps]
+    };
+    data.setData(PICTURE_MEDIA_DRAG, JSON.stringify(payload));
+  } else {
+    const segment = showReferenceMedia.value
+      ? undefined
+      : mediaSegments.value?.[index];
+    const indices = segment
+      ? [...new Set(segment.shots.map((shot) => shot.cutIndex))]
+      : [index];
+    const payload: StoryboardMediaDrag = {
+      scope: storyboardScope.value,
+      indices
+    };
+    data.setData(STORYBOARD_MEDIA_DRAG, JSON.stringify(payload));
+  }
+  data.effectAllowed = 'move';
+}
 const timelineSegments = computed(() =>
   (videoPlan.value?.segments ?? []).map((segment, index) => {
     const fromCut = segment.shots[0].cutIndex + 1;
@@ -946,7 +1003,9 @@ const newRequestId = () => crypto.randomUUID();
           </select>
         </div>
         <div
-          v-if="audioEditor.available || pictureTimeline.view"
+          v-if="
+            audioEditor.available || pictureTimeline.view || storyboardAvailable
+          "
           aria-label="미디어 종류"
           class="mb-2 flex shrink-0 gap-3 border-b border-(--edit-separator) px-3 text-xs"
         >
@@ -962,7 +1021,7 @@ const newRequestId = () => crypto.randomUUID();
             영상
           </button>
           <button
-            v-if="pictureTimeline.view"
+            v-if="pictureTimeline.view || storyboardAvailable"
             type="button"
             :aria-pressed="mediaTab === 'cut'"
             @click="
@@ -971,7 +1030,7 @@ const newRequestId = () => crypto.randomUUID();
             "
             class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
           >
-            컷
+            {{ storyboardAvailable ? '사진' : '컷' }}
           </button>
           <button
             v-if="audioEditor.available"
@@ -1010,6 +1069,8 @@ const newRequestId = () => crypto.randomUUID();
           :timeline="pictureTimeline"
           :thumbnail="timelineThumbnail"
           :selected="selectedPicture"
+          :scope="timelineEndpoint ?? ''"
+          :busy="timelineBusy || pictureTimeline.conflict"
           @select="
             (id, frame) => {
               selectedPicture = id;
@@ -1020,7 +1081,11 @@ const newRequestId = () => crypto.randomUUID();
         />
         <ul
           v-else
-          :aria-label="mediaSegments?.length ? '영상 클립' : '참조 사진'"
+          :aria-label="
+            !showReferenceMedia && mediaSegments?.length
+              ? '영상 클립'
+              : '참조 사진'
+          "
           class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-3"
         >
           <template v-if="preparing && !script"
@@ -1046,13 +1111,16 @@ const newRequestId = () => crypto.randomUUID();
               index,
               hasRenderedClip,
               thumbnail,
-              photoOrigin
+              photoOrigin,
+              canDrag
             } in mediaItems"
             :key="card.start"
           >
             <button
               type="button"
               :aria-pressed="selectedMedia === index"
+              :draggable="canDrag"
+              @dragstart="dragVisualMedia($event, index)"
               @click="
                 () => {
                   chosenMedia = index;
@@ -1060,7 +1128,7 @@ const newRequestId = () => crypto.randomUUID();
                   seekSource(card.start);
                 }
               "
-              class="block w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
+              class="block w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-(--edit-accent) [&[draggable=true]]:cursor-grab"
             >
               <div
                 :class="`relative grid aspect-video place-items-center overflow-hidden rounded-md border ${selectedMedia === index ? 'border-(--edit-accent)' : 'border-(--edit-separator)'}`"
@@ -1068,6 +1136,7 @@ const newRequestId = () => crypto.randomUUID();
                 <img
                   v-if="thumbnail && !failedThumbnails.has(thumbnail)"
                   alt=""
+                  draggable="false"
                   loading="lazy"
                   class="h-full w-full object-contain"
                   :src="thumbnail"
@@ -1081,6 +1150,7 @@ const newRequestId = () => crypto.randomUUID();
                   ><img
                     v-if="card.cover !== undefined"
                     alt=""
+                    draggable="false"
                     class="h-full w-full object-contain"
                     :src="photoSrc(card.cover)"
                     @error="
@@ -1971,6 +2041,7 @@ const newRequestId = () => crypto.randomUUID();
                 "
                 :looping-frame="joinLoop?.frame ?? null"
                 :toolbar-target="timelineToolbar"
+                :scope="timelineEndpoint ?? ''"
                 @review-join="reviewJoin"
                 @focusin="historyTrack = 'picture'"
                 @seek="(frame) => seek(frame / fps)"
@@ -1992,6 +2063,7 @@ const newRequestId = () => crypto.randomUUID();
                 :key="url"
                 :cuts="cuts"
                 :revision="view.scriptRevision"
+                :scope="storyboardScope"
                 :active="active"
                 :thumbnail="timelineThumbnail"
                 :busy="busy || saving || uploading || Boolean(draft)"
