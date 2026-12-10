@@ -208,6 +208,7 @@ const audioEditor = useAudioEditor(() => props.url);
 const mediaTab = shallowRef<'video' | 'cut' | 'audio'>('video');
 const selectedPicture = shallowRef<string | null>(null);
 const selectedAudio = shallowRef<string | null>(null);
+const draggingAudio = shallowRef(false);
 const showAudioMedia = computed(
   () => audioEditor.available && mediaTab.value === 'audio'
 );
@@ -221,6 +222,7 @@ watch(
     stopPlayback();
     mediaTab.value = 'video';
     selectedAudio.value = null;
+    draggingAudio.value = false;
     selectedPicture.value = null;
   }
 );
@@ -673,19 +675,31 @@ function seekSource(seconds: number) {
       : seconds
   );
 }
-async function revealAudioTrack(clipId?: string) {
+async function revealAudioTrack(clipId?: string, preferDropTarget = false) {
   await nextTick();
   const viewport = timelineViewport.value;
-  const target = viewport?.querySelector<HTMLElement>(
-    clipId ? `[data-audio-clip="${CSS.escape(clipId)}"]` : '[data-audio-track]'
-  );
-  if (!viewport || !target) return;
+  if (!viewport) return;
+  const target = clipId
+    ? viewport.querySelector<HTMLElement>(
+        `[data-audio-clip="${CSS.escape(clipId)}"]`
+      )
+    : ((preferDropTarget
+        ? viewport.querySelector<HTMLElement>('[data-audio-drop-track]')
+        : null) ??
+      viewport.querySelector<HTMLElement>(
+        '[data-audio-track], [data-audio-drop-track]'
+      ));
+  if (!target) return;
   const visibleTop = viewport.getBoundingClientRect().top + viewport.clientTop;
   const visibleBottom = visibleTop + viewport.clientHeight;
   const track = target.getBoundingClientRect();
   if (track.top < visibleTop) viewport.scrollTop += track.top - visibleTop;
   else if (track.bottom > visibleBottom)
     viewport.scrollTop += track.bottom - visibleBottom + 8;
+}
+function dragAudioFromMedia(active: boolean) {
+  draggingAudio.value = active;
+  if (active) void revealAudioTrack(undefined, true);
 }
 async function setTimelineZoom(step: number) {
   zoom.value = Math.max(1, Math.min(4, zoom.value + step));
@@ -982,6 +996,7 @@ const newRequestId = () => crypto.randomUUID();
           :frame="audioFrame"
           :playing="playing"
           @audition="stopPlayback"
+          @dragging="dragAudioFromMedia"
           @placed="
             (id) => {
               selectedAudio = id;
@@ -2069,6 +2084,8 @@ const newRequestId = () => crypto.randomUUID();
             <StudioAudioLane
               :busy="timelineBusy"
               :shared-toolbar="Boolean(pictureTimeline.view)"
+              :media-visible="showAudioMedia"
+              :dragging="draggingAudio"
               :snap="snap"
               :snap-targets="snapTargets"
               v-if="audioEditor.available"
@@ -2077,10 +2094,12 @@ const newRequestId = () => crypto.randomUUID();
               :editor="audioEditor"
               :frame="audioFrame"
               :selected="selectedAudio"
+              @dragging="draggingAudio = $event"
               @focusin="historyTrack = 'audio'"
               @select="
                 selectedAudio = $event;
                 historyTrack = 'audio';
+                if ($event) void revealAudioTrack($event);
               "
             />
           </div>

@@ -8,6 +8,7 @@ import {
   type MaybeRefOrGetter
 } from 'vue';
 import {
+  AUDIO_TRACKS,
   TOTAL_FRAMES,
   canPlace,
   type Arrangement,
@@ -147,6 +148,18 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
       volume: 70,
       muted: false
     };
+    if (!canPlace(clip, draft.value.clips, asset.durationFrames)) {
+      clip.track =
+        AUDIO_TRACKS.find(
+          (candidate) =>
+            candidate !== track &&
+            canPlace(
+              { ...clip, track: candidate },
+              draft.value.clips,
+              asset.durationFrames
+            )
+        ) ?? track;
+    }
     return upsert(clip) ? clip.id : null;
   }
 

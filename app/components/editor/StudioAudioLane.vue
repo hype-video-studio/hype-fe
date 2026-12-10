@@ -24,11 +24,16 @@ const props = defineProps<{
   frame: number;
   busy?: boolean;
   sharedToolbar?: boolean;
+  mediaVisible: boolean;
+  dragging: boolean;
   snap: boolean;
   snapTargets: number[];
   selected: string | null;
 }>();
-const emit = defineEmits<{ select: [id: string | null] }>();
+const emit = defineEmits<{
+  select: [id: string | null];
+  dragging: [active: boolean];
+}>();
 const smallButton =
   'inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-(--edit-accent) disabled:cursor-default disabled:opacity-40';
 const gripOffset = 'application/x-hype-audio-offset';
@@ -102,21 +107,21 @@ const clipRows = computed(() =>
     waveform: waveformBars(clip)
   }))
 );
-const secondTrack = shallowRef(false);
-const showSecondTrack = computed(
-  () =>
-    secondTrack.value ||
-    props.editor.draft.clips.some((clip) => audioTrack(clip) === 1)
-);
-const tracks = computed(() =>
-  showSecondTrack.value ? AUDIO_TRACKS : AUDIO_TRACKS.slice(0, 1)
-);
-const rowsForTrack = computed(() =>
-  tracks.value.map((track) => ({
+const rowsForTrack = computed(() => {
+  const rows = AUDIO_TRACKS.map((track) => ({
     track,
     clips: clipRows.value.filter(({ clip }) => audioTrack(clip) === track)
-  }))
-);
+  }));
+  const hasClips = clipRows.value.length > 0;
+  const showDropTarget =
+    !disabled.value &&
+    (props.dragging ||
+      (!hasClips && props.mediaVisible && props.editor.media.length > 0));
+  const empty = showDropTarget
+    ? rows.find((row) => !row.clips.length)
+    : undefined;
+  return rows.filter((row) => row.clips.length || row === empty);
+});
 const showFades = shallowRef(false);
 const showAudioOptions = shallowRef(false);
 const showClipOptions = shallowRef(false);
@@ -192,6 +197,7 @@ function drop(event: DragEvent, track: AudioTrack) {
   )
     return;
   event.preventDefault();
+  emit('dragging', false);
   if (disabled.value) return;
   const { left, width } = (
     event.currentTarget as HTMLElement
@@ -248,6 +254,7 @@ function startDrag(event: DragEvent, clip: AudioClip) {
   data.effectAllowed = 'move';
   data.setData(AUDIO_CLIP_DRAG, clip.id);
   data.setData(gripOffset, String(Math.round(fraction * clip.durationFrames)));
+  emit('dragging', true);
 }
 function nudge(event: KeyboardEvent, clip: AudioClip, direction: number) {
   if (disabled.value) return;
@@ -313,15 +320,6 @@ function remove(clip: AudioClip) {
         <Music2 :size="13" aria-hidden="true" /> 음악
       </span>
       <button
-        v-if="!showSecondTrack"
-        type="button"
-        :class="smallButton"
-        :disabled="disabled"
-        @click="secondTrack = true"
-      >
-        트랙 추가
-      </button>
-      <button
         type="button"
         :class="smallButton"
         :aria-expanded="showAudioOptions"
@@ -378,9 +376,15 @@ function remove(clip: AudioClip) {
     <div
       v-for="{ track, clips: laneClips } in rowsForTrack"
       :key="track"
-      data-audio-track
+      :data-audio-track="laneClips.length ? track : undefined"
+      :data-audio-drop-track="laneClips.length ? undefined : track"
       :aria-label="track === 0 ? '오디오 클립 놓기' : '오디오 2 클립 놓기'"
       class="relative mb-1 h-9 rounded border border-dashed border-(--edit-separator) bg-black/10"
+      :class="
+        !laneClips.length && dragging
+          ? 'border-(--edit-accent)/70 bg-(--edit-accent)/10'
+          : undefined
+      "
       @dragover="allowDrop"
       @drop="drop($event, track)"
     >
@@ -388,7 +392,9 @@ function remove(clip: AudioClip) {
         v-if="!laneClips.length"
         class="pointer-events-none absolute left-2 top-2.5 text-[10px] text-(--edit-secondary)"
         >{{
-          track === 0 ? '미디어에서 음악을 끌어다 놓으세요.' : '오디오 2'
+          dragging
+            ? '놓으면 음악 트랙이 생겨요.'
+            : '미디어에서 음악을 끌어다 놓으세요.'
         }}</span
       >
       <button
@@ -401,6 +407,7 @@ function remove(clip: AudioClip) {
         :aria-pressed="selected === clip.id"
         :draggable="!disabled"
         @dragstart="startDrag($event, clip)"
+        @dragend="emit('dragging', false)"
         @click="emit('select', clip.id)"
         @keydown.left.prevent="nudge($event, clip, -1)"
         @keydown.right.prevent="nudge($event, clip, 1)"

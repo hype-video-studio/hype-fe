@@ -14,7 +14,11 @@ const props = defineProps<{
   frame: number;
   playing: boolean;
 }>();
-const emit = defineEmits<{ audition: []; placed: [id: string] }>();
+const emit = defineEmits<{
+  audition: [];
+  placed: [id: string];
+  dragging: [active: boolean];
+}>();
 const listen = shallowRef<string | null>(null);
 const player = shallowRef<HTMLAudioElement | null>(null);
 const smallButton =
@@ -37,6 +41,7 @@ function startDrag(event: DragEvent, id: string) {
   if (!event.dataTransfer) return;
   event.dataTransfer.effectAllowed = 'copy';
   event.dataTransfer.setData(AUDIO_MEDIA_DRAG, id);
+  emit('dragging', true);
 }
 
 function allowUpload(event: DragEvent) {
@@ -102,6 +107,7 @@ function place(id: string) {
           class="flex w-full cursor-grab items-center gap-1.5 text-xs focus-visible:outline-(--edit-accent)"
           @click="listen = listen === asset.id ? null : asset.id"
           @dragstart="startDrag($event, asset.id)"
+          @dragend="emit('dragging', false)"
         >
           <Music2
             :size="13"
