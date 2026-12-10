@@ -38,6 +38,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
   const draft = shallowRef(empty);
   const saved = shallowRef<Arrangement | null>(null);
   const previous = shallowRef<Arrangement | null>(null);
+  const nextEdit = shallowRef<Arrangement | null>(null);
   const media = shallowRef<AudioMedia[]>([]);
   const available = shallowRef(false);
   const operation = shallowRef<'upload' | 'save' | 'export' | null>(null);
@@ -65,6 +66,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
           draft.value = empty;
           saved.value = null;
           previous.value = null;
+          nextEdit.value = null;
           media.value = [];
           available.value = false;
           operation.value = null;
@@ -81,6 +83,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
             draft.value = data?.arrangement ?? empty;
             media.value = data?.media ?? [];
             previous.value = null;
+            nextEdit.value = null;
             error.value = '';
             conflict.value = false;
           },
@@ -104,6 +107,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     )
       return;
     previous.value = draft.value;
+    nextEdit.value = null;
     draft.value = { ...draft.value, ...changes };
     error.value = '';
   }
@@ -146,16 +150,28 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     return upsert(clip) ? clip.id : null;
   }
 
-  function undo() {
-    if (!previous.value || operation.value) return;
-    const restored = { ...previous.value, revision: draft.value.revision };
+  function restore(arrangement: Arrangement) {
+    const restored = { ...arrangement, revision: draft.value.revision };
     const isSaved =
       saved.value &&
       restored.keepOriginal === saved.value.keepOriginal &&
       restored.clips === saved.value.clips;
     draft.value = isSaved && saved.value ? saved.value : restored;
-    previous.value = null;
     error.value = '';
+  }
+
+  function undo() {
+    if (!previous.value || operation.value) return;
+    nextEdit.value = draft.value;
+    restore(previous.value);
+    previous.value = null;
+  }
+
+  function redo() {
+    if (!nextEdit.value || operation.value) return;
+    previous.value = draft.value;
+    restore(nextEdit.value);
+    nextEdit.value = null;
   }
 
   async function upload(file: File) {
@@ -284,6 +300,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     operation,
     lastExport,
     canUndo: computed(() => previous.value !== null),
+    canRedo: computed(() => nextEdit.value !== null),
     modifiedSound: computed(
       () => draft.value.clips.length > 0 || !draft.value.keepOriginal
     ),
@@ -291,6 +308,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     place,
     upsert,
     undo,
+    redo,
     edit,
     commit,
     reload: () => {

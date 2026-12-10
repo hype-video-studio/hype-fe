@@ -3,9 +3,8 @@ import {
   ArrowLeft,
   ArrowRight,
   Bookmark,
-  Redo2,
   Scissors,
-  Undo2,
+  SlidersHorizontal,
   X
 } from '@lucide/vue';
 import {
@@ -51,6 +50,8 @@ const markerText = shallowRef<string | null>(null);
 const markerFrame = shallowRef(0);
 const markerInput = shallowRef<HTMLInputElement | null>(null);
 const markerLabelId = useId();
+const clipToolsId = useId();
+const showClipTools = shallowRef(false);
 const editingFade = shallowRef(false);
 const comparing = shallowRef(false);
 const compareRight = shallowRef(false);
@@ -160,12 +161,13 @@ watch(
   () => {
     selected.value = null;
     markerText.value = null;
+    showClipTools.value = false;
   }
 );
 
 function displayFrame(frame: number) {
   const seconds = String(Math.floor(frame / EDITOR_FPS)).padStart(2, '0');
-  return seconds + ':' + String(frame % EDITOR_FPS).padStart(2, '0');
+  return '00:' + seconds + ':' + String(frame % EDITOR_FPS).padStart(2, '0');
 }
 function move(id: string, targetSlot: number) {
   const next = movePicture(clips.value, id, targetSlot);
@@ -401,36 +403,18 @@ function removeMarker() {
       />
     </ol>
     <div
-      class="mt-1.5 flex flex-wrap items-center gap-1.5"
+      class="mt-1 flex flex-wrap items-center gap-1.5"
       aria-label="영상 컷 도구"
     >
+      <span class="mr-1 text-xs font-medium text-(--edit-secondary)">영상</span>
       <button
         type="button"
         :class="action"
+        aria-label="재생 위치에서 분할"
         :disabled="disabled || !canSplit"
         @click="split"
       >
-        <Scissors :size="13" aria-hidden="true" /> 재생 위치에서 분할
-      </button>
-      <button
-        type="button"
-        :class="action"
-        :disabled="disabled || selectedIndex <= 0"
-        aria-label="선택한 컷 앞으로 이동"
-        @click="selected && move(selected, selectedIndex - 1)"
-      >
-        <ArrowLeft :size="13" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        :class="action"
-        :disabled="
-          disabled || selectedIndex < 0 || selectedIndex >= clips.length - 1
-        "
-        aria-label="선택한 컷 뒤로 이동"
-        @click="selected && move(selected, selectedIndex + 2)"
-      >
-        <ArrowRight :size="13" aria-hidden="true" />
+        <Scissors :size="13" aria-hidden="true" /> 분할
       </button>
       <button
         type="button"
@@ -440,14 +424,26 @@ function removeMarker() {
       >
         <Bookmark :size="13" aria-hidden="true" /> 마커
       </button>
-      <label
-        class="inline-flex items-center gap-1.5 text-xs text-(--edit-secondary)"
+      <button
+        type="button"
+        :class="action"
+        :aria-expanded="showClipTools"
+        :aria-controls="clipToolsId"
+        @click="showClipTools = !showClipTools"
       >
-        컷 선택
+        <SlidersHorizontal :size="13" aria-hidden="true" /> 컷 도구
+      </button>
+    </div>
+    <div
+      :id="clipToolsId"
+      v-show="showClipTools"
+      class="my-2 rounded border border-(--edit-separator) bg-black/10 px-2 py-1.5"
+    >
+      <div class="flex flex-wrap items-center gap-1.5">
         <select
           :value="selected ?? ''"
           aria-label="편집할 영상 컷"
-          class="min-h-7 max-w-40 rounded border border-(--edit-separator) bg-(--edit-panel) px-1.5 focus-visible:outline-(--edit-accent)"
+          class="min-h-7 max-w-40 rounded border border-(--edit-separator) bg-(--edit-panel) px-1.5 text-xs focus-visible:outline-(--edit-accent)"
           @change="
             (event) => {
               selected =
@@ -456,7 +452,7 @@ function removeMarker() {
             }
           "
         >
-          <option value="">선택</option>
+          <option value="">컷 선택</option>
           <option
             v-for="({ clip }, index) in timeline.positions"
             :key="clip.id"
@@ -466,206 +462,202 @@ function removeMarker() {
             {{ timeline.view?.sourceCuts[clip.cutIndex]?.title }}
           </option>
         </select>
-      </label>
-      <button
-        type="button"
-        :class="action + ' ml-auto'"
-        aria-label="영상 편집 실행 취소"
-        :disabled="disabled || !timeline.canUndo"
-        @click="timeline.undo()"
-      >
-        <Undo2 :size="13" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        :class="action"
-        aria-label="영상 편집 다시 실행"
-        :disabled="disabled || !timeline.canRedo"
-        @click="timeline.redo()"
-      >
-        <Redo2 :size="13" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        :class="action"
-        :disabled="disabled || !timeline.dirty"
-        @click="timeline.persist()"
-      >
-        {{ timeline.saving ? '저장 중…' : '영상 편집 저장' }}
-      </button>
-    </div>
-    <div
-      v-if="selectedPosition"
-      class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-(--edit-secondary)"
-    >
-      <span class="tabular-nums"
-        >{{ displayFrame(selectedPosition.startFrame) }}–{{
-          displayFrame(selectedPosition.endFrame)
-        }}</span
-      >
-      <button
-        type="button"
-        :class="action"
-        :disabled="disabled || !canRoll"
-        aria-label="선택한 컷의 끝 경계를 한 프레임 앞당기기"
-        @click="roll(-1)"
-      >
-        경계 −1
-      </button>
-      <button
-        type="button"
-        :class="action"
-        :disabled="disabled || !canRoll"
-        aria-label="선택한 컷의 끝 경계를 한 프레임 늦추기"
-        @click="roll(1)"
-      >
-        경계 +1
-      </button>
-      <button
-        type="button"
-        :class="action"
-        :disabled="disabled || !canRoll"
-        @click="roll(frame - selectedPosition.endFrame)"
-      >
-        재생 위치로 경계 이동
-      </button>
-      <button
-        v-if="comparison"
-        type="button"
-        :class="action"
-        :aria-expanded="comparing"
-        @click="
-          comparing = !comparing;
-          compareRight = false;
-          compareError = false;
-        "
-      >
-        경계 비교
-      </button>
-      <button
-        v-if="comparison"
-        type="button"
-        :class="action"
-        :aria-pressed="loopingFrame === selectedPosition.endFrame"
-        @click="emit('reviewJoin', selectedPosition.endFrame)"
-      >
-        {{
-          loopingFrame === selectedPosition.endFrame
-            ? '경계 반복 끄기'
-            : '경계 반복 재생'
-        }}
-      </button>
-    </div>
-    <div
-      v-if="canRoll"
-      class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-(--edit-secondary)"
-    >
-      <button
-        v-if="sceneChanges === null"
-        type="button"
-        :class="action"
-        :disabled="disabled || scanningScenes"
-        @click="scanScenes"
-      >
-        {{ scanningScenes ? '장면 전환 확인 중…' : '장면 전환 찾기' }}
-      </button>
-      <button
-        v-else-if="sceneSuggestion !== null"
-        type="button"
-        :class="action"
-        :disabled="disabled"
-        @click="roll(sceneSuggestion)"
-      >
-        경계 {{ sceneSuggestion > 0 ? '+' : '' }}{{ sceneSuggestion }}프레임
-        적용
-      </button>
-      <span v-else>앞뒤 12프레임 안에 이동할 경계가 없어요.</span>
-      <p v-if="scanError" role="alert" class="text-red-300">{{ scanError }}</p>
-    </div>
-    <div
-      v-if="selectedPosition"
-      class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-(--edit-secondary)"
-    >
-      <button
-        type="button"
-        :class="action"
-        :aria-expanded="editingFade"
-        @click="editingFade = !editingFade"
-      >
-        영상 페이드
-      </button>
-      <template v-if="editingFade">
-        <label
-          v-for="field in [
-            { key: 'fadeInFrames', name: '영상 페이드 인(프레임)' },
-            { key: 'fadeOutFrames', name: '영상 페이드 아웃(프레임)' }
-          ] as const"
-          :key="selectedPosition.clip.id + field.key"
-          class="flex items-center gap-1"
+        <button
+          v-if="selectedPosition"
+          type="button"
+          :class="action"
+          :disabled="disabled || selectedIndex <= 0"
+          aria-label="선택한 컷 앞으로 이동"
+          @click="selected && move(selected, selectedIndex - 1)"
         >
-          {{ field.name }}
-          <input
-            :key="selectedPosition.clip[field.key] ?? 0"
-            type="number"
-            min="0"
-            step="1"
-            :max="fadeCapacity(selectedPosition.clip, field.key)"
-            :value="selectedPosition.clip[field.key] ?? 0"
-            :disabled="
-              disabled || !fadeCapacity(selectedPosition.clip, field.key)
-            "
-            class="w-14 rounded border border-(--edit-separator) bg-black/15 px-1 py-0.5 tabular-nums"
-            @keydown.enter.prevent="
-              ($event.currentTarget as HTMLInputElement).blur()
-            "
-            @blur="changeFade($event, selectedPosition.clip, field.key)"
-          />
-        </label>
+          <ArrowLeft :size="13" aria-hidden="true" /> 앞으로
+        </button>
+        <button
+          v-if="selectedPosition"
+          type="button"
+          :class="action"
+          :disabled="disabled || selectedIndex >= clips.length - 1"
+          aria-label="선택한 컷 뒤로 이동"
+          @click="selected && move(selected, selectedIndex + 2)"
+        >
+          뒤로 <ArrowRight :size="13" aria-hidden="true" />
+        </button>
+      </div>
+      <div
+        v-if="selectedPosition"
+        class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-(--edit-secondary)"
+      >
+        <span class="tabular-nums"
+          >{{ displayFrame(selectedPosition.startFrame) }}–{{
+            displayFrame(selectedPosition.endFrame)
+          }}</span
+        >
+        <button
+          type="button"
+          :class="action"
+          :disabled="disabled || !canRoll"
+          aria-label="선택한 컷의 끝 경계를 한 프레임 앞당기기"
+          @click="roll(-1)"
+        >
+          경계 −1
+        </button>
+        <button
+          type="button"
+          :class="action"
+          :disabled="disabled || !canRoll"
+          aria-label="선택한 컷의 끝 경계를 한 프레임 늦추기"
+          @click="roll(1)"
+        >
+          경계 +1
+        </button>
+        <button
+          type="button"
+          :class="action"
+          :disabled="disabled || !canRoll"
+          @click="roll(frame - selectedPosition.endFrame)"
+        >
+          재생 위치로 경계 이동
+        </button>
         <button
           v-if="comparison"
           type="button"
           :class="action"
-          :disabled="disabled || dipFrames === 0"
-          @click="dipToBlack"
-        >
-          검정으로 전환
-        </button>
-      </template>
-    </div>
-    <div
-      v-if="comparing && comparison"
-      class="mt-2 grid w-fit grid-cols-2 gap-2 text-[11px] text-(--edit-secondary)"
-      aria-label="원본 경계 프레임"
-    >
-      <figure>
-        <figcaption>이전 컷 마지막</figcaption>
-        <img
-          :key="comparison[0]"
-          :src="exactFrame(comparison[0])"
-          alt="이전 컷 마지막 프레임"
-          class="mt-0.5 aspect-[9/16] w-16 rounded bg-black object-cover"
-          @load="compareRight = true"
-          @error="
-            compareError = true;
-            compareRight = true;
+          :aria-expanded="comparing"
+          @click="
+            comparing = !comparing;
+            compareRight = false;
+            compareError = false;
           "
-        />
-      </figure>
-      <figure>
-        <figcaption>다음 컷 처음</figcaption>
-        <img
-          v-if="compareRight"
-          :key="comparison[1]"
-          :src="exactFrame(comparison[1])"
-          alt="다음 컷 첫 프레임"
-          class="mt-0.5 aspect-[9/16] w-16 rounded bg-black object-cover"
-          @error="compareError = true"
-        />
-        <div v-else class="mt-0.5 aspect-[9/16] w-16 rounded bg-black/30" />
-      </figure>
-      <p v-if="compareError" role="alert" class="col-span-2 text-red-300">
-        경계 프레임을 불러오지 못했어요.
-      </p>
+        >
+          경계 비교
+        </button>
+        <button
+          v-if="comparison"
+          type="button"
+          :class="action"
+          :aria-pressed="loopingFrame === selectedPosition.endFrame"
+          @click="emit('reviewJoin', selectedPosition.endFrame)"
+        >
+          {{
+            loopingFrame === selectedPosition.endFrame
+              ? '경계 반복 끄기'
+              : '경계 반복 재생'
+          }}
+        </button>
+      </div>
+      <div
+        v-if="canRoll"
+        class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-(--edit-secondary)"
+      >
+        <button
+          v-if="sceneChanges === null"
+          type="button"
+          :class="action"
+          :disabled="disabled || scanningScenes"
+          @click="scanScenes"
+        >
+          {{ scanningScenes ? '장면 전환 확인 중…' : '장면 전환 찾기' }}
+        </button>
+        <button
+          v-else-if="sceneSuggestion !== null"
+          type="button"
+          :class="action"
+          :disabled="disabled"
+          @click="roll(sceneSuggestion)"
+        >
+          경계 {{ sceneSuggestion > 0 ? '+' : '' }}{{ sceneSuggestion }}프레임
+          적용
+        </button>
+        <span v-else>앞뒤 12프레임 안에 이동할 경계가 없어요.</span>
+        <p v-if="scanError" role="alert" class="text-red-300">
+          {{ scanError }}
+        </p>
+      </div>
+      <div
+        v-if="selectedPosition"
+        class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-(--edit-secondary)"
+      >
+        <button
+          type="button"
+          :class="action"
+          :aria-expanded="editingFade"
+          @click="editingFade = !editingFade"
+        >
+          영상 페이드
+        </button>
+        <template v-if="editingFade">
+          <label
+            v-for="field in [
+              { key: 'fadeInFrames', name: '영상 페이드 인(프레임)' },
+              { key: 'fadeOutFrames', name: '영상 페이드 아웃(프레임)' }
+            ] as const"
+            :key="selectedPosition.clip.id + field.key"
+            class="flex items-center gap-1"
+          >
+            {{ field.name }}
+            <input
+              :key="selectedPosition.clip[field.key] ?? 0"
+              type="number"
+              min="0"
+              step="1"
+              :max="fadeCapacity(selectedPosition.clip, field.key)"
+              :value="selectedPosition.clip[field.key] ?? 0"
+              :disabled="
+                disabled || !fadeCapacity(selectedPosition.clip, field.key)
+              "
+              class="w-14 rounded border border-(--edit-separator) bg-black/15 px-1 py-0.5 tabular-nums"
+              @keydown.enter.prevent="
+                ($event.currentTarget as HTMLInputElement).blur()
+              "
+              @blur="changeFade($event, selectedPosition.clip, field.key)"
+            />
+          </label>
+          <button
+            v-if="comparison"
+            type="button"
+            :class="action"
+            :disabled="disabled || dipFrames === 0"
+            @click="dipToBlack"
+          >
+            검정으로 전환
+          </button>
+        </template>
+      </div>
+      <div
+        v-if="comparing && comparison"
+        class="mt-2 grid w-fit grid-cols-2 gap-2 text-[11px] text-(--edit-secondary)"
+        aria-label="원본 경계 프레임"
+      >
+        <figure>
+          <figcaption>이전 컷 마지막</figcaption>
+          <img
+            :key="comparison[0]"
+            :src="exactFrame(comparison[0])"
+            alt="이전 컷 마지막 프레임"
+            class="mt-0.5 aspect-[9/16] w-16 rounded bg-black object-cover"
+            @load="compareRight = true"
+            @error="
+              compareError = true;
+              compareRight = true;
+            "
+          />
+        </figure>
+        <figure>
+          <figcaption>다음 컷 처음</figcaption>
+          <img
+            v-if="compareRight"
+            :key="comparison[1]"
+            :src="exactFrame(comparison[1])"
+            alt="다음 컷 첫 프레임"
+            class="mt-0.5 aspect-[9/16] w-16 rounded bg-black object-cover"
+            @error="compareError = true"
+          />
+          <div v-else class="mt-0.5 aspect-[9/16] w-16 rounded bg-black/30" />
+        </figure>
+        <p v-if="compareError" role="alert" class="col-span-2 text-red-300">
+          경계 프레임을 불러오지 못했어요.
+        </p>
+      </div>
     </div>
     <form
       v-if="markerText !== null"
@@ -713,11 +705,5 @@ function removeMarker() {
     >
       저장된 영상 편집 다시 불러오기
     </button>
-    <p
-      v-else-if="timeline.dirty"
-      class="mt-1 text-[11px] text-(--edit-secondary)"
-    >
-      저장하지 않은 영상 편집
-    </p>
   </section>
 </template>

@@ -20,10 +20,12 @@ import {
   Music2,
   Pause,
   Play,
+  Redo2,
   RotateCcw,
   SkipBack,
   SkipForward,
   Sparkle,
+  Undo2,
   Upload,
   Volume1,
   Volume2,
@@ -128,7 +130,7 @@ const desktopRows = [
 const mobileRows = [
   { defaultSize: 216, minSize: 100 },
   { minSize: 260 },
-  { defaultSize: '30%', minSize: 170 }
+  { defaultSize: '35%', minSize: 210 }
 ];
 const handle =
   'relative grid place-items-center hover:before:bg-(--edit-accent) focus-visible:before:bg-(--edit-accent) active:before:bg-(--edit-accent)';
@@ -338,6 +340,38 @@ const snapTargets = computed(() => [
   TOTAL_FRAMES
 ]);
 const exporting = shallowRef(false);
+const savingTimeline = shallowRef(false);
+const historyTrack = shallowRef<'picture' | 'audio'>('picture');
+const timelineHistory = computed(() =>
+  historyTrack.value === 'audio' && audioEditor.ready
+    ? audioEditor
+    : pictureTimeline
+);
+const canSavePicture = computed(
+  () => pictureTimeline.dirty && !pictureTimeline.conflict
+);
+const canSaveAudio = computed(() => audioEditor.dirty && !audioEditor.conflict);
+const timelineBusy = computed(
+  () =>
+    exporting.value ||
+    savingTimeline.value ||
+    pictureTimeline.saving ||
+    Boolean(audioEditor.operation)
+);
+
+async function saveTimeline() {
+  if (timelineBusy.value) return;
+  const endpoint = timelineEndpoint.value;
+  savingTimeline.value = true;
+  try {
+    if (canSavePicture.value && !(await pictureTimeline.persist())) return;
+    if (endpoint === timelineEndpoint.value && canSaveAudio.value) {
+      await audioEditor.commit();
+    }
+  } finally {
+    savingTimeline.value = false;
+  }
+}
 
 watch(pictureSignature, () => {
   stopPlayback();
@@ -531,6 +565,7 @@ async function confirmRedo() {
   }
 }
 function selectVersion(version: string) {
+  if (savingTimeline.value) return;
   video.value?.pause();
   preview.value = version;
   chosenMedia.value = null;
@@ -742,7 +777,7 @@ function downloadCaptions() {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 async function downloadEdit() {
-  if (exporting.value || audioEditor.operation) return;
+  if (timelineBusy.value) return;
   exporting.value = true;
   const source = timelineEndpoint.value;
   const version = effectiveVersion.value ?? null;
@@ -868,6 +903,7 @@ const newRequestId = () => crypto.randomUUID();
             v-if="versions.length > 0"
             aria-label="영상 버전"
             :value="currentPreview ?? ''"
+            :disabled="savingTimeline"
             @change="
               (event) =>
                 selectVersion((event.currentTarget as HTMLInputElement).value)
@@ -902,7 +938,10 @@ const newRequestId = () => crypto.randomUUID();
           <button
             type="button"
             :aria-pressed="mediaTab === 'video'"
-            @click="mediaTab = 'video'"
+            @click="
+              mediaTab = 'video';
+              historyTrack = 'picture';
+            "
             class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
           >
             영상
@@ -911,7 +950,10 @@ const newRequestId = () => crypto.randomUUID();
             v-if="pictureTimeline.view"
             type="button"
             :aria-pressed="mediaTab === 'cut'"
-            @click="mediaTab = 'cut'"
+            @click="
+              mediaTab = 'cut';
+              historyTrack = 'picture';
+            "
             class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
           >
             컷
@@ -923,6 +965,7 @@ const newRequestId = () => crypto.randomUUID();
             @click="
               () => {
                 mediaTab = 'audio';
+                historyTrack = 'audio';
                 void revealAudioTrack();
               }
             "
@@ -941,6 +984,7 @@ const newRequestId = () => crypto.randomUUID();
           @placed="
             (id) => {
               selectedAudio = id;
+              historyTrack = 'audio';
               void revealAudioTrack(id);
             }
           "
@@ -953,6 +997,7 @@ const newRequestId = () => crypto.randomUUID();
           @select="
             (id, frame) => {
               selectedPicture = id;
+              historyTrack = 'picture';
               seek(frame / fps);
             }
           "
@@ -1457,11 +1502,7 @@ const newRequestId = () => crypto.randomUUID();
               "
               :class="action"
               type="button"
-              :disabled="
-                Boolean(audioEditor.operation) ||
-                pictureTimeline.saving ||
-                exporting
-              "
+              :disabled="timelineBusy"
               @click="downloadEdit"
             >
               <ArrowDownToLine :size="14" aria-hidden="true" />
@@ -1789,7 +1830,7 @@ const newRequestId = () => crypto.randomUUID();
           </span>
           <span class="ml-auto font-normal text-(--edit-secondary)"
             ><span
-              v-if="videoPlan"
+              v-if="videoPlan && !complete"
               class="mr-3 hidden sm:inline"
               :title="
                 videoPlan.maximumSeconds && videoPlan.maximumReferences
@@ -1797,8 +1838,61 @@ const newRequestId = () => crypto.randomUUID();
                   : undefined
               "
               >영상 요청 {{ videoPlan.segments.length }}회</span
-            >{{ frameTimecode(TOTAL_SECONDS) }}</span
+            ><span class="hidden sm:inline">{{
+              frameTimecode(TOTAL_SECONDS)
+            }}</span></span
           >
+          <div
+            v-if="pictureTimeline.view"
+            class="flex shrink-0 items-center gap-0.5"
+            aria-label="타임라인 편집 기록"
+          >
+            <button
+              type="button"
+              :class="tool"
+              :disabled="timelineBusy || !timelineHistory.canUndo"
+              :aria-label="
+                historyTrack === 'audio'
+                  ? '음악 편집 실행 취소'
+                  : '영상 편집 실행 취소'
+              "
+              :title="
+                historyTrack === 'audio'
+                  ? '음악 편집 실행 취소'
+                  : '영상 편집 실행 취소'
+              "
+              @click="timelineHistory.undo()"
+            >
+              <Undo2 :size="15" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              :class="tool"
+              :disabled="timelineBusy || !timelineHistory.canRedo"
+              :aria-label="
+                historyTrack === 'audio'
+                  ? '음악 편집 다시 실행'
+                  : '영상 편집 다시 실행'
+              "
+              :title="
+                historyTrack === 'audio'
+                  ? '음악 편집 다시 실행'
+                  : '영상 편집 다시 실행'
+              "
+              @click="timelineHistory.redo()"
+            >
+              <Redo2 :size="15" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              class="min-h-8 rounded px-2 text-xs font-medium text-(--edit-accent) hover:bg-white/10 focus-visible:outline-(--edit-accent) disabled:text-(--edit-secondary) disabled:opacity-60"
+              aria-label="타임라인 편집 저장"
+              :disabled="timelineBusy || (!canSavePicture && !canSaveAudio)"
+              @click="saveTimeline"
+            >
+              {{ savingTimeline ? '저장 중…' : '저장' }}
+            </button>
+          </div>
         </h2>
         <div
           ref="timelineViewport"
@@ -1832,7 +1926,7 @@ const newRequestId = () => crypto.randomUUID();
                 v-if="pictureTimeline.view"
                 :timeline="pictureTimeline"
                 v-model:selected="selectedPicture"
-                :busy="exporting"
+                :busy="timelineBusy"
                 :frame="audioFrame"
                 :thumbnail="timelineThumbnail"
                 :exact-frame="timelineFrame"
@@ -1841,6 +1935,7 @@ const newRequestId = () => crypto.randomUUID();
                 "
                 :looping-frame="joinLoop?.frame ?? null"
                 @review-join="reviewJoin"
+                @focusin="historyTrack = 'picture'"
                 @seek="(frame) => seek(frame / fps)"
               />
               <p
@@ -1932,7 +2027,14 @@ const newRequestId = () => crypto.randomUUID();
                 </li>
               </ol>
               <div
-                class="pointer-events-none absolute inset-y-0 w-px bg-current"
+                class="pointer-events-none absolute top-0 w-px bg-current"
+                :class="
+                  pictureTimeline.view
+                    ? pictureTimeline.draft?.markers.length
+                      ? 'h-[104px]'
+                      : 'h-[84px]'
+                    : 'bottom-0'
+                "
                 aria-hidden="true"
                 :style="{
                   left:
@@ -1943,7 +2045,8 @@ const newRequestId = () => crypto.randomUUID();
               </div>
             </div>
             <StudioAudioLane
-              :busy="exporting"
+              :busy="timelineBusy"
+              :shared-toolbar="Boolean(pictureTimeline.view)"
               :snap="snap"
               :snap-targets="snapTargets"
               v-if="audioEditor.available"
@@ -1952,10 +2055,17 @@ const newRequestId = () => crypto.randomUUID();
               :editor="audioEditor"
               :frame="audioFrame"
               :selected="selectedAudio"
-              @select="selectedAudio = $event"
+              @focusin="historyTrack = 'audio'"
+              @select="
+                selectedAudio = $event;
+                historyTrack = 'audio';
+              "
             />
           </div>
           <div
+            v-if="
+              !audioEditor.available || audioRecoverable || view.uploadedAudio
+            "
             class="mt-2 flex min-h-8 flex-wrap items-center gap-2 text-xs text-(--edit-secondary)"
           >
             <Music2 :size="14" aria-hidden="true" /><span>{{

@@ -23,6 +23,7 @@ const props = defineProps<{
   url: string;
   frame: number;
   busy?: boolean;
+  sharedToolbar?: boolean;
   snap: boolean;
   snapTargets: number[];
   selected: string | null;
@@ -117,6 +118,8 @@ const rowsForTrack = computed(() =>
   }))
 );
 const showFades = shallowRef(false);
+const showAudioOptions = shallowRef(false);
+const showClipOptions = shallowRef(false);
 const fields = computed(() => {
   const clip = active.value;
   const asset = clip && mediaById.value.get(clip.mediaId);
@@ -303,30 +306,12 @@ function remove(clip: AudioClip) {
 
 <template>
   <section class="mt-2" aria-label="음악 트랙">
-    <div class="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-      <span class="inline-flex items-center gap-1.5"
-        ><Music2 :size="13" aria-hidden="true" />음악</span
+    <div class="mb-1 flex flex-wrap items-center gap-1.5 text-xs">
+      <span
+        class="mr-1 inline-flex items-center gap-1.5 font-medium text-(--edit-secondary)"
       >
-      <label
-        class="inline-flex cursor-pointer items-center gap-1.5 text-(--edit-secondary)"
-      >
-        <input
-          type="checkbox"
-          class="accent-(--edit-accent)"
-          :disabled="disabled"
-          :checked="editor.draft.keepOriginal"
-          @change="
-            editor.edit({
-              clips: editor.draft.clips,
-              keepOriginal: ($event.currentTarget as HTMLInputElement).checked
-            })
-          "
-        />
-        원본 소리 유지
-      </label>
-      <span v-if="!editor.draft.keepOriginal" class="text-(--edit-secondary)"
-        >영상에 들어 있는 목소리와 배경음도 꺼져요.</span
-      >
+        <Music2 :size="13" aria-hidden="true" /> 음악
+      </span>
       <button
         v-if="!showSecondTrack"
         type="button"
@@ -334,25 +319,62 @@ function remove(clip: AudioClip) {
         :disabled="disabled"
         @click="secondTrack = true"
       >
-        오디오 트랙 추가
-      </button>
-      <button
-        type="button"
-        :class="smallButton + ' ml-auto'"
-        :disabled="!editor.canUndo || disabled"
-        @click="editor.undo()"
-      >
-        실행 취소
+        트랙 추가
       </button>
       <button
         type="button"
         :class="smallButton"
-        :disabled="!editor.dirty || disabled"
-        @click="editor.commit()"
+        :aria-expanded="showAudioOptions"
+        @click="showAudioOptions = !showAudioOptions"
       >
-        {{ editor.operation === 'save' ? '저장 중…' : '음악 편집 저장' }}
+        음악 설정
       </button>
+      <button
+        v-if="active"
+        type="button"
+        :class="smallButton"
+        :aria-expanded="showClipOptions"
+        @click="showClipOptions = !showClipOptions"
+      >
+        클립 편집
+      </button>
+      <template v-if="!sharedToolbar">
+        <button
+          type="button"
+          :class="smallButton + ' ml-auto'"
+          :disabled="!editor.canUndo || disabled"
+          @click="editor.undo()"
+        >
+          실행 취소
+        </button>
+        <button
+          type="button"
+          :class="smallButton"
+          :disabled="!editor.dirty || disabled"
+          @click="editor.commit()"
+        >
+          {{ editor.operation === 'save' ? '저장 중…' : '음악 편집 저장' }}
+        </button>
+      </template>
     </div>
+    <label
+      v-if="showAudioOptions"
+      class="mb-1 inline-flex cursor-pointer items-center gap-1.5 text-xs text-(--edit-secondary)"
+    >
+      <input
+        type="checkbox"
+        class="accent-(--edit-accent)"
+        :disabled="disabled"
+        :checked="editor.draft.keepOriginal"
+        @change="
+          editor.edit({
+            clips: editor.draft.clips,
+            keepOriginal: ($event.currentTarget as HTMLInputElement).checked
+          })
+        "
+      />
+      원본 소리 유지
+    </label>
     <div
       v-for="{ track, clips: laneClips } in rowsForTrack"
       :key="track"
@@ -410,7 +432,7 @@ function remove(clip: AudioClip) {
       </button>
     </div>
     <div
-      v-if="active && fields.length"
+      v-if="showClipOptions && active && fields.length"
       class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-(--edit-secondary)"
       aria-label="선택한 음악 클립 편집"
     >
@@ -516,7 +538,7 @@ function remove(clip: AudioClip) {
       저장된 음악 편집 다시 불러오기
     </button>
     <p
-      v-if="editor.dirty && !editor.error"
+      v-if="!sharedToolbar && editor.dirty && !editor.error"
       class="mt-1 text-[11px] text-(--edit-secondary)"
     >
       저장하지 않은 음악 편집
