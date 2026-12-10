@@ -27,6 +27,28 @@ export type Arrangement = {
 };
 export type AudioView = { arrangement: Arrangement; media: AudioMedia[] };
 
+export function sameAudioEdit(left: Arrangement, right: Arrangement) {
+  return (
+    left.keepOriginal === right.keepOriginal &&
+    left.clips.length === right.clips.length &&
+    left.clips.every((clip, index) => {
+      const other = right.clips[index];
+      return (
+        clip.id === other.id &&
+        clip.mediaId === other.mediaId &&
+        clip.startFrame === other.startFrame &&
+        clip.sourceInFrame === other.sourceInFrame &&
+        clip.durationFrames === other.durationFrames &&
+        clip.volume === other.volume &&
+        clip.muted === other.muted &&
+        audioTrack(clip) === audioTrack(other) &&
+        (clip.fadeInFrames ?? 0) === (other.fadeInFrames ?? 0) &&
+        (clip.fadeOutFrames ?? 0) === (other.fadeOutFrames ?? 0)
+      );
+    })
+  );
+}
+
 export function endFrame(clip: AudioClip) {
   return clip.startFrame + clip.durationFrames;
 }

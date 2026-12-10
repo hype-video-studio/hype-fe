@@ -953,11 +953,16 @@ const timelineSegments = computed(() =>
   })
 );
 const newRequestId = () => crypto.randomUUID();
+function keepFileDropInWorkspace(event: DragEvent) {
+  if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+}
 </script>
 <template>
   <section
     data-edit-workspace
     aria-label="영상 편집기"
+    @dragover="keepFileDropInWorkspace"
+    @drop="keepFileDropInWorkspace"
     class="relative flex min-h-[680px] flex-1 flex-col overflow-hidden text-[CanvasText] [--edit-panel:#2c2c2e] [--edit-accent:#0a84ff] [--edit-secondary:color-mix(in_srgb,CanvasText_68%,transparent)] [--edit-separator:color-mix(in_srgb,CanvasText_18%,transparent)] supports-[color:AccentColor]:[--edit-accent:AccentColor] contrast-more:[--edit-panel:#3a3a3c] contrast-more:[--edit-secondary:CanvasText] contrast-more:[--edit-separator:GrayText] md:min-h-[560px]"
   >
     <Grid

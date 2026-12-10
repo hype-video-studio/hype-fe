@@ -11,6 +11,7 @@ import {
   AUDIO_TRACKS,
   TOTAL_FRAMES,
   canPlace,
+  sameAudioEdit,
   type Arrangement,
   type AudioClip,
   type AudioMedia,
@@ -19,6 +20,41 @@ import {
 } from '#shared/studio-audio';
 
 const empty: Arrangement = { revision: 0, keepOriginal: true, clips: [] };
+const HISTORY_LIMIT = 50;
+const draftKey = (url: string) => 'hype-audio-draft:' + url;
+
+function readDraft(url: string, sources: AudioMedia[]) {
+  try {
+    const item = JSON.parse(
+      sessionStorage.getItem(draftKey(url)) ?? 'null'
+    ) as Arrangement | null;
+    if (
+      !item ||
+      !Number.isSafeInteger(item.revision) ||
+      item.revision < 0 ||
+      typeof item.keepOriginal !== 'boolean' ||
+      !Array.isArray(item.clips) ||
+      item.clips.length > 12 ||
+      !item.clips.every(
+        (clip, index) =>
+          clip &&
+          typeof clip.id === 'string' &&
+          (clip.track == null || AUDIO_TRACKS.includes(clip.track)) &&
+          canPlace(
+            clip,
+            item.clips.slice(0, index),
+            sources.find((source) => source.id === clip.mediaId)
+              ?.durationFrames ?? 0
+          ) &&
+          !item.clips.slice(0, index).some((other) => other.id === clip.id)
+      )
+    )
+      return null;
+    return item;
+  } catch {
+    return null;
+  }
+}
 
 async function getAudioView(
   endpoint: string,
@@ -38,8 +74,8 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
   const endpoint = computed(() => toValue(url) + '/audio-edit');
   const draft = shallowRef(empty);
   const saved = shallowRef<Arrangement | null>(null);
-  const previous = shallowRef<Arrangement | null>(null);
-  const nextEdit = shallowRef<Arrangement | null>(null);
+  const past = shallowRef<Arrangement[]>([]);
+  const future = shallowRef<Arrangement[]>([]);
   const media = shallowRef<AudioMedia[]>([]);
   const available = shallowRef(false);
   const operation = shallowRef<'upload' | 'save' | 'export' | null>(null);
@@ -50,10 +86,24 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     version: string | null;
   } | null>(null);
   const dirty = computed(
-    () => saved.value !== null && draft.value !== saved.value
+    () => saved.value !== null && !sameAudioEdit(draft.value, saved.value)
   );
   const reloadCount = shallowRef(0);
   let project: AbortSignal;
+
+  function syncDraftStorage() {
+    if (!saved.value) return;
+    try {
+      if (dirty.value)
+        sessionStorage.setItem(
+          draftKey(endpoint.value),
+          JSON.stringify(draft.value)
+        );
+      else sessionStorage.removeItem(draftKey(endpoint.value));
+    } catch {
+      // The saved server edit is still available if browser storage is disabled.
+    }
+  }
 
   onMounted(() => {
     watch(
@@ -66,8 +116,8 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
         if (current !== prior?.[0]) {
           draft.value = empty;
           saved.value = null;
-          previous.value = null;
-          nextEdit.value = null;
+          past.value = [];
+          future.value = [];
           media.value = [];
           available.value = false;
           operation.value = null;
@@ -81,12 +131,20 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
             if (request.signal.aborted) return;
             available.value = data !== null;
             saved.value = data?.arrangement ?? null;
-            draft.value = data?.arrangement ?? empty;
             media.value = data?.media ?? [];
-            previous.value = null;
-            nextEdit.value = null;
+            const local = data && readDraft(current, data.media);
+            const recovered =
+              local && data && !sameAudioEdit(local, data.arrangement)
+                ? local
+                : null;
+            draft.value = recovered ?? data?.arrangement ?? empty;
+            past.value = recovered && data ? [data.arrangement] : [];
+            future.value = [];
             error.value = '';
             conflict.value = false;
+            if (recovered && recovered.revision !== data?.arrangement.revision)
+              saveConflict();
+            if (!recovered) syncDraftStorage();
           },
           () => {
             if (request.signal.aborted) return;
@@ -100,21 +158,23 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
   });
 
   function edit(changes: Pick<Arrangement, 'clips' | 'keepOriginal'>) {
+    const next = { ...draft.value, ...changes };
     if (
       operation.value ||
       !saved.value ||
-      (changes.clips === draft.value.clips &&
-        changes.keepOriginal === draft.value.keepOriginal)
+      conflict.value ||
+      sameAudioEdit(next, draft.value)
     )
       return;
-    previous.value = draft.value;
-    nextEdit.value = null;
-    draft.value = { ...draft.value, ...changes };
+    past.value = [...past.value.slice(1 - HISTORY_LIMIT), draft.value];
+    future.value = [];
+    draft.value = next;
     error.value = '';
+    syncDraftStorage();
   }
 
   function upsert(clip: AudioClip) {
-    if (operation.value || !saved.value) return false;
+    if (operation.value || !saved.value || conflict.value) return false;
     const asset = media.value.find((item) => item.id === clip.mediaId);
     const others = draft.value.clips.filter(
       (existing) => existing.id !== clip.id
@@ -163,28 +223,17 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     return upsert(clip) ? clip.id : null;
   }
 
-  function restore(arrangement: Arrangement) {
-    const restored = { ...arrangement, revision: draft.value.revision };
-    const isSaved =
-      saved.value &&
-      restored.keepOriginal === saved.value.keepOriginal &&
-      restored.clips === saved.value.clips;
-    draft.value = isSaved && saved.value ? saved.value : restored;
+  function step(from: typeof past, to: typeof future) {
+    const previous = from.value.at(-1);
+    if (!previous || operation.value || conflict.value) return;
+    to.value = [...to.value.slice(1 - HISTORY_LIMIT), draft.value];
+    from.value = from.value.slice(0, -1);
+    draft.value = {
+      ...previous,
+      revision: saved.value?.revision ?? previous.revision
+    };
     error.value = '';
-  }
-
-  function undo() {
-    if (!previous.value || operation.value) return;
-    nextEdit.value = draft.value;
-    restore(previous.value);
-    previous.value = null;
-  }
-
-  function redo() {
-    if (!nextEdit.value || operation.value) return;
-    previous.value = draft.value;
-    restore(nextEdit.value);
-    nextEdit.value = null;
+    syncDraftStorage();
   }
 
   async function upload(file: File) {
@@ -249,6 +298,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     if (!signal.aborted) {
       saved.value = next;
       draft.value = next;
+      syncDraftStorage();
     }
     return next;
   }
@@ -257,7 +307,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     version: string | null;
     timelineRevision?: number;
   }) {
-    if (operation.value || !saved.value) return;
+    if (operation.value || !saved.value || conflict.value) return;
     const signal = project;
     const current = endpoint.value;
     operation.value = picture ? 'export' : 'save';
@@ -312,20 +362,26 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     conflict,
     operation,
     lastExport,
-    canUndo: computed(() => previous.value !== null),
-    canRedo: computed(() => nextEdit.value !== null),
+    canUndo: computed(() => !conflict.value && past.value.length > 0),
+    canRedo: computed(() => !conflict.value && future.value.length > 0),
     modifiedSound: computed(
       () => draft.value.clips.length > 0 || !draft.value.keepOriginal
     ),
     upload,
     place,
     upsert,
-    undo,
-    redo,
+    undo: () => step(past, future),
+    redo: () => step(future, past),
     edit,
     commit,
     reload: () => {
-      if (!operation.value) reloadCount.value++;
+      if (operation.value) return;
+      try {
+        if (conflict.value) sessionStorage.removeItem(draftKey(endpoint.value));
+      } catch {
+        // The server remains the source of the saved arrangement.
+      }
+      reloadCount.value++;
     }
   });
 }
