@@ -1,0 +1,117 @@
+import { createSSRApp, h } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+import { createMemoryHistory, createRouter } from 'vue-router';
+import { expect, it, vi } from 'vitest';
+import FlowWorkspace from '~/components/flow/FlowWorkspace.vue';
+import type { StudioView } from '#shared/studio';
+
+const draft: StudioView = {
+  prompt: '경주 관광',
+  status: 'VIDEO_PENDING',
+  selection: {
+    kind: 'kind1',
+    title: '경주 관광',
+    hook: '',
+    audioMode: 'SILENT'
+  },
+  script: {
+    title: '경주 관광',
+    musicStyle: null,
+    cuts: [
+      { startSecond: 0, endSecond: 12 },
+      { startSecond: 12, endSecond: 20 },
+      { startSecond: 20, endSecond: 30 }
+    ].map((range, index) => ({
+      ...range,
+      title: `${index + 1}번 컷`,
+      place: '경주',
+      scene: '풍경',
+      motion: '고정',
+      lyric: null,
+      photo: null,
+      continuePrevious: false
+    }))
+  },
+  scriptRevision: 'draft',
+  scriptEditable: false,
+  videoPlan: {
+    segments: [
+      {
+        startSecond: 0,
+        endSecond: 15,
+        renderSeconds: 15,
+        shots: [
+          { cutIndex: 0, startSecond: 0, endSecond: 12 },
+          { cutIndex: 1, startSecond: 12, endSecond: 15 }
+        ]
+      },
+      {
+        startSecond: 15,
+        endSecond: 20,
+        renderSeconds: 5,
+        shots: [{ cutIndex: 1, startSecond: 15, endSecond: 20 }]
+      },
+      {
+        startSecond: 20,
+        endSecond: 30,
+        renderSeconds: 10,
+        shots: [{ cutIndex: 2, startSecond: 20, endSecond: 30 }]
+      }
+    ],
+    segmentStatuses: ['READY', 'SUBMITTED', 'WAITING'],
+    segmentProgress: [100, 45, null],
+    readySegments: 1,
+    maximumSeconds: 15,
+    maximumReferences: 5
+  },
+  readyAssets: 1,
+  totalAssets: 3,
+  uploadedAudio: false,
+  errorCode: null
+};
+
+async function timelineCuts(view: StudioView) {
+  vi.stubGlobal('useRuntimeConfig', () => ({
+    public: { apiBaseUrl: 'http://localhost:8080' }
+  }));
+  const app = createSSRApp(() =>
+    h(FlowWorkspace, { id: 'flow-id', initial: view, editing: true })
+  );
+  app.use(createRouter({ history: createMemoryHistory(), routes: [] }));
+  const html = await renderToString(app);
+  const timeline = html.match(
+    /aria-label="대본 장면 타임라인"[^>]*>(.*?)<\/ol>/s
+  )?.[1];
+  return timeline?.split('</li>').filter((item) => item.includes('<li'));
+}
+
+it('renders a spinner on each unfinished timeline cut while its video requests are pending', async () => {
+  const cuts = await timelineCuts(draft);
+  expect(cuts).toHaveLength(3);
+  expect(cuts?.[0]).toContain('생성 완료');
+  expect(cuts?.[0]).not.toContain('animate-spin');
+  expect(cuts?.[1]).toContain('생성 중 · 45%');
+  expect(cuts?.[1]).toContain('animate-spin');
+  expect(cuts?.[2]).toContain('접수 대기');
+  expect(cuts?.[2]).toContain('animate-spin');
+});
+
+it('marks only the cuts affected by a clip regeneration', async () => {
+  const cuts = await timelineCuts({
+    ...draft,
+    renders: {
+      published: 'original',
+      attempt: 'redone',
+      replacedSegments: [1],
+      versions: [],
+      plan: null
+    }
+  });
+  expect(cuts).toHaveLength(3);
+  expect(cuts?.[0]).toContain('기존 클립 유지');
+  expect(cuts?.[0]).not.toContain('animate-spin');
+  expect(cuts?.[1]).toContain('생성 중 · 45%');
+  expect(cuts?.[1]).toContain('animate-spin');
+  expect(cuts?.[2]).toContain('기존 클립 유지');
+  expect(cuts?.[2]).not.toContain('animate-spin');
+});

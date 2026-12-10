@@ -49,6 +49,7 @@ import StudioAudioLane from '~/components/editor/StudioAudioLane.vue';
 import StudioAudioMedia from '~/components/editor/StudioAudioMedia.vue';
 import StudioAudioPlayback from '~/components/editor/StudioAudioPlayback.vue';
 import StudioCaptionMedia from '~/components/editor/StudioCaptionMedia.vue';
+import StudioClipProgress from '~/components/editor/StudioClipProgress.vue';
 import { useAudioEditor } from '~/composables/useAudioEditor';
 import StudioPictureLane from '~/components/editor/StudioPictureLane.vue';
 import StudioPictureMedia from '~/components/editor/StudioPictureMedia.vue';
@@ -92,17 +93,23 @@ const tool =
 const action =
   'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md bg-(--edit-accent) px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-45';
 const clipProgress = {
-  waiting: { label: '접수 대기', active: false },
-  submitting: { label: '요청 중', active: false },
-  generating: { label: '생성 중', active: true },
-  retrying: { label: '미접수 · 재시도 예정', active: false },
-  unchanged: { label: '기존 클립 유지', active: false },
-  replaced: { label: '다시 생성 완료', active: false },
-  ready: { label: '생성 완료', active: false },
-  uncertain: { label: '접수 확인 필요', active: false },
-  paused: { label: '생성 보류', active: false }
+  waiting: { label: '접수 대기', active: true, priority: 1 },
+  submitting: { label: '요청 중', active: true, priority: 4 },
+  generating: { label: '생성 중', active: true, priority: 5 },
+  retrying: { label: '미접수 · 재시도 예정', active: true, priority: 3 },
+  unchanged: { label: '기존 클립 유지', active: false, priority: -1 },
+  replaced: { label: '다시 생성 완료', active: false, priority: 0 },
+  ready: { label: '생성 완료', active: false, priority: 0 },
+  uncertain: { label: '접수 확인 필요', active: false, priority: 3 },
+  failed: { label: '생성 실패', active: false, priority: 2 },
+  paused: { label: '생성 보류', active: false, priority: 2 }
 } as const;
-function clipProgressFor(view: StudioView, index: number, generating: boolean) {
+type ClipProgress = { label: string; active: boolean; priority: number };
+function clipProgressFor(
+  view: StudioView,
+  index: number,
+  submitting: boolean
+): ClipProgress | null {
   const plan = view.videoPlan;
   const status = plan?.segmentStatuses?.[index];
   if (
@@ -112,7 +119,8 @@ function clipProgressFor(view: StudioView, index: number, generating: boolean) {
   ) {
     return clipProgress.ready;
   }
-  if (generating || view.status === 'VIDEO_PENDING') {
+  if (status === 'FAILED' && !submitting) return clipProgress.failed;
+  if (submitting || view.status === 'VIDEO_PENDING') {
     if (status === 'SUBMITTED') {
       const percent = plan?.segmentProgress?.[index];
       return percent === null || percent === undefined
@@ -121,7 +129,7 @@ function clipProgressFor(view: StudioView, index: number, generating: boolean) {
     }
     if (
       status === 'SUBMITTING' ||
-      (generating && index === (plan?.readySegments ?? 0))
+      (submitting && index === (plan?.readySegments ?? 0))
     ) {
       return clipProgress.submitting;
     }
@@ -362,8 +370,11 @@ const storyboardAvailable = computed(
     props.view.scriptEditable &&
     Boolean(props.view.scriptRevision && cuts.value.length)
 );
+const referenceMediaAvailable = computed(
+  () => !pictureTimeline.view && cuts.value.length > 0
+);
 const showReferenceMedia = computed(
-  () => storyboardAvailable.value && mediaTab.value === 'cut'
+  () => referenceMediaAvailable.value && mediaTab.value === 'cut'
 );
 const storyboardScope = computed(
   () => props.url + '#' + props.view.scriptRevision
@@ -672,6 +683,37 @@ const videoPlan = computed(() =>
 const mediaSegments = computed(
   () => displayedVersion.value?.segments ?? videoPlan.value?.segments
 );
+const segmentProgress = computed(() =>
+  mediaSegments.value?.map((_, index) => {
+    const version = displayedVersion.value;
+    if (version) {
+      if (version.replacedSegments.includes(index))
+        return clipProgress.replaced;
+      return version.legacy ? clipProgress.ready : clipProgress.unchanged;
+    }
+    if (
+      viewingAttempt.value &&
+      !renders.value?.replacedSegments.includes(index)
+    )
+      return clipProgress.unchanged;
+    return clipProgressFor(props.view, index, busy.value && props.generating);
+  })
+);
+const cutProgress = computed(() => {
+  const progressByCut = new Map<number, ClipProgress>();
+  mediaSegments.value?.forEach(({ shots }, index) => {
+    const progress = segmentProgress.value?.[index];
+    if (!progress) return;
+    for (const { cutIndex } of shots) {
+      const current = progressByCut.get(cutIndex);
+      // A cut spanning two requests stays pending until both requests finish.
+      if (!current || progress.priority > current.priority) {
+        progressByCut.set(cutIndex, progress);
+      }
+    }
+  });
+  return progressByCut;
+});
 const cannotGroup = computed(
   () =>
     props.view.scriptEditable &&
@@ -718,16 +760,7 @@ const mediaCards = computed(() => {
             : cutIndices.some((cutIndex) => cuts.value[cutIndex].photo)
               ? '사진 불러오기 실패'
               : '사용 가능한 사진 없음',
-          progress: displayedVersion.value
-            ? displayedVersion.value.replacedSegments.includes(index)
-              ? clipProgress.replaced
-              : displayedVersion.value.legacy
-                ? clipProgress.ready
-                : clipProgress.unchanged
-            : viewingAttempt.value &&
-                !renders.value?.replacedSegments.includes(index)
-              ? clipProgress.unchanged
-              : clipProgressFor(props.view, index, props.generating)
+          progress: segmentProgress.value?.[index]
         };
       })
     : cuts.value.map((cut, index) => ({
@@ -739,7 +772,7 @@ const mediaCards = computed(() => {
         photoMessage: cut.photo
           ? '사진 불러오기 실패'
           : '사용 가능한 사진 없음',
-        progress: null
+        progress: cutProgress.value.get(index)
       }));
 });
 const activeMedia = computed(() => {
@@ -1099,10 +1132,11 @@ watch(video, (player) => {
 const mediaItems = computed(() =>
   mediaCards.value.map((card, index) => {
     const hasRenderedClip =
-      displayedVersion.value ||
-      (viewingAttempt.value &&
-        videoPlan.value?.segmentStatuses?.[index] === 'READY') ||
-      (!attempt.value && props.view.status === 'COMPLETE');
+      !showReferenceMedia.value &&
+      (displayedVersion.value ||
+        (viewingAttempt.value &&
+          videoPlan.value?.segmentStatuses?.[index] === 'READY') ||
+        (!attempt.value && props.view.status === 'COMPLETE'));
     const thumbnail = hasRenderedClip
       ? props.url +
         '/video/clips/' +
@@ -1223,7 +1257,9 @@ function keepFileDropInWorkspace(event: DragEvent) {
         </div>
         <div
           v-if="
-            audioEditor.available || pictureTimeline.view || storyboardAvailable
+            audioEditor.available ||
+            pictureTimeline.view ||
+            referenceMediaAvailable
           "
           aria-label="미디어 종류"
           class="mb-2 flex shrink-0 gap-3 overflow-x-auto border-b border-(--edit-separator) px-3 text-xs whitespace-nowrap"
@@ -1240,7 +1276,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
             영상
           </button>
           <button
-            v-if="pictureTimeline.view || storyboardAvailable"
+            v-if="pictureTimeline.view || referenceMediaAvailable"
             type="button"
             :aria-pressed="mediaTab === 'cut'"
             @click="
@@ -1358,7 +1394,9 @@ function keepFileDropInWorkspace(event: DragEvent) {
           :aria-label="
             !showReferenceMedia && mediaSegments?.length
               ? '영상 클립'
-              : '참조 사진'
+              : busy
+                ? '컷별 미디어'
+                : '참조 사진'
           "
           class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-3"
         >
@@ -1447,18 +1485,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
                       }}</span
                     ></template
                   ></template
-                ><span
-                  v-if="card.progress"
-                  class="absolute top-1.5 left-1.5 inline-flex max-w-[calc(100%-0.75rem)] items-center gap-1 rounded-sm bg-black/80 px-1.5 py-0.5 text-[10px] font-medium text-white"
-                  ><LoaderCircle
-                    v-if="card.progress.active"
-                    :size="11"
-                    aria-hidden="true"
-                    class="shrink-0 animate-spin motion-reduce:animate-none"
-                  /><span class="truncate" :title="card.progress.label">{{
-                    card.progress.label
-                  }}</span></span
-                ><span
+                ><StudioClipProgress :progress="card.progress" /><span
                   v-if="photoOrigin"
                   class="absolute bottom-1 left-1 rounded-sm bg-black/80 px-1.5 py-0.5 text-[10px] text-white"
                   >{{
@@ -2391,6 +2418,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
               </ol>
               <StudioStoryboardLane
                 v-if="
+                  !busy &&
                   !complete &&
                   view.scriptEditable &&
                   view.scriptRevision &&
@@ -2430,6 +2458,10 @@ function keepFileDropInWorkspace(event: DragEvent) {
                         : undefined
                     "
                   >
+                    <StudioClipProgress
+                      v-if="busy"
+                      :progress="cutProgress.get(index)"
+                    />
                     <span
                       class="w-full truncate bg-black/65 px-1.5 py-0.5 text-[10px] text-white"
                       >{{ cut.title }}</span
