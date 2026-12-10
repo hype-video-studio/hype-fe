@@ -1520,7 +1520,9 @@ function keepFileDropInWorkspace(event: DragEvent) {
                 {{
                   redoPlan.provider === 'agnes-video-2.5-flash'
                     ? 'Agnes Video 2.5 Flash'
-                    : redoPlan.provider
+                    : redoPlan.provider === 'byteplus-seedance-1.0-pro'
+                      ? 'Seedance 1.0 Pro'
+                      : redoPlan.provider
                 }}
               </p>
               <div class="flex flex-wrap items-center justify-end gap-2">
