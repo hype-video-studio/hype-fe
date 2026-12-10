@@ -63,10 +63,14 @@ import {
   captionsFile,
   pictureAt,
   timelineCaptions,
+  normalizeCaptionTrack,
+  CAPTION_MEDIA_DRAG,
   snapPictureFrame,
   PICTURE_MEDIA_DRAG,
   STORYBOARD_MEDIA_DRAG,
   type PictureMediaDrag,
+  type CaptionDrag,
+  type CaptionCue,
   type StoryboardMediaDrag
 } from '#shared/studio-timeline';
 import {
@@ -76,7 +80,8 @@ import {
   VISUAL_CLIP_DRAG,
   type VisualClip,
   type VisualDrag,
-  type VisualLayer
+  type VisualLayer,
+  visualDropFrame
 } from '#shared/studio-visual';
 const heading =
   'flex h-11 shrink-0 items-center gap-2 px-4 text-xs font-semibold';
@@ -394,6 +399,7 @@ const captionTrack = computed(
       pictureTimeline.view?.sourceCuts ?? []
     )
 );
+const captionPlacementError = shallowRef('');
 const caption = computed(
   () =>
     captionTrack.value.find(
@@ -517,6 +523,77 @@ function removeVisual(id: string) {
   });
   visualSelection.value = null;
   visualError.value = '';
+}
+
+function updateCaptions(captions: CaptionCue[] | null) {
+  captionPlacementError.value = '';
+  pictureTimeline.edit({ captions });
+}
+
+function startCaptionDrag(event: DragEvent, cue: CaptionCue) {
+  if (
+    timelineBusy.value ||
+    pictureTimeline.conflict ||
+    !event.dataTransfer ||
+    !timelineEndpoint.value
+  )
+    return;
+  const payload: CaptionDrag = {
+    startFrame: cue.startFrame,
+    scope: timelineEndpoint.value
+  };
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData(CAPTION_MEDIA_DRAG, JSON.stringify(payload));
+}
+
+function allowCaptionDrop(event: DragEvent) {
+  if (
+    !timelineBusy.value &&
+    !pictureTimeline.conflict &&
+    event.dataTransfer?.types.includes(CAPTION_MEDIA_DRAG)
+  ) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+  }
+}
+
+function dropCaption(event: DragEvent) {
+  if (
+    timelineBusy.value ||
+    pictureTimeline.conflict ||
+    !event.dataTransfer?.types.includes(CAPTION_MEDIA_DRAG)
+  )
+    return;
+  event.preventDefault();
+  const frame = visualDropFrame(event);
+  if (frame === null) return;
+  try {
+    const payload: CaptionDrag = JSON.parse(
+      event.dataTransfer.getData(CAPTION_MEDIA_DRAG)
+    );
+    if (payload.scope !== timelineEndpoint.value) return;
+    const cue = captionTrack.value.find(
+      (item) => item.startFrame === payload.startFrame
+    );
+    if (!cue) return;
+    const startFrame = Math.min(
+      frame,
+      TOTAL_FRAMES - (cue.endFrame - cue.startFrame)
+    );
+    if (startFrame === cue.startFrame) return;
+    const endFrame = startFrame + cue.endFrame - cue.startFrame;
+    updateCaptions(
+      normalizeCaptionTrack(
+        captionTrack.value.map((item) =>
+          item === cue ? { ...item, startFrame, endFrame } : item
+        )
+      )
+    );
+    seek(startFrame / fps);
+  } catch (error) {
+    if (!(error instanceof SyntaxError))
+      captionPlacementError.value = (error as Error).message;
+  }
 }
 
 watch(pictureSignature, () => {
@@ -1140,7 +1217,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
             audioEditor.available || pictureTimeline.view || storyboardAvailable
           "
           aria-label="미디어 종류"
-          class="mb-2 flex shrink-0 gap-3 border-b border-(--edit-separator) px-3 text-xs"
+          class="mb-2 flex shrink-0 gap-3 overflow-x-auto border-b border-(--edit-separator) px-3 text-xs whitespace-nowrap"
         >
           <button
             type="button"
@@ -1229,7 +1306,9 @@ function keepFileDropInWorkspace(event: DragEvent) {
           :custom="pictureTimeline.draft?.captions != null"
           :frame="audioFrame"
           :busy="timelineBusy || pictureTimeline.conflict"
-          @change="(captions) => pictureTimeline.edit({ captions })"
+          :scope="timelineEndpoint ?? ''"
+          :placement-error="captionPlacementError"
+          @change="updateCaptions"
           @seek="(frame) => seek(frame / fps)"
         />
         <StudioVisualMedia
@@ -2273,6 +2352,8 @@ function keepFileDropInWorkspace(event: DragEvent) {
                 v-if="mediaTab === 'caption' && captionTrack.length"
                 aria-label="자막 트랙"
                 class="relative mt-1 h-7"
+                @dragover="allowCaptionDrop"
+                @drop="dropCaption"
               >
                 <li
                   v-for="cue in captionTrack"
@@ -2288,8 +2369,10 @@ function keepFileDropInWorkspace(event: DragEvent) {
                   <button
                     type="button"
                     class="size-full cursor-pointer truncate rounded-sm border border-(--edit-separator) bg-white/10 px-1 text-left text-[10px] focus-visible:outline-(--edit-accent)"
+                    :draggable="!timelineBusy && !pictureTimeline.conflict"
                     :title="cue.text"
                     @click="seek(cue.startFrame / fps)"
+                    @dragstart="startCaptionDrag($event, cue)"
                   >
                     {{ cue.text }}
                   </button>

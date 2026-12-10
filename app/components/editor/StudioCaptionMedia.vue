@@ -2,8 +2,10 @@
 import { computed, ref, watch } from 'vue';
 import { EDITOR_FPS, TOTAL_FRAMES } from '#shared/studio-audio';
 import {
+  CAPTION_MEDIA_DRAG,
   normalizeCaptionTrack,
   parseCaptionFile,
+  type CaptionDrag,
   type CaptionCue
 } from '#shared/studio-timeline';
 
@@ -12,6 +14,8 @@ const props = defineProps<{
   custom: boolean;
   frame: number;
   busy: boolean;
+  scope: string;
+  placementError: string;
 }>();
 const emit = defineEmits<{
   change: [cues: CaptionCue[] | null];
@@ -52,6 +56,15 @@ function edit(index: number, cue: CaptionCue) {
   };
   error.value = '';
   emit('seek', cue.startFrame);
+}
+function startDrag(event: DragEvent, cue: CaptionCue) {
+  if (props.busy || !event.dataTransfer) return;
+  const payload: CaptionDrag = {
+    startFrame: cue.startFrame,
+    scope: props.scope
+  };
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData(CAPTION_MEDIA_DRAG, JSON.stringify(payload));
 }
 function add() {
   const start = newStart.value;
@@ -248,7 +261,9 @@ async function importFile(event: Event) {
         </button>
       </div>
     </form>
-    <p v-if="error" role="alert" class="text-red-300">{{ error }}</p>
+    <p v-if="error || placementError" role="alert" class="text-red-300">
+      {{ error || placementError }}
+    </p>
     <ol
       v-if="cues.length"
       class="divide-y divide-(--edit-separator)"
@@ -258,8 +273,10 @@ async function importFile(event: Event) {
         <button
           type="button"
           :disabled="busy"
-          class="block w-full cursor-pointer py-2 text-left hover:bg-white/5 focus-visible:outline-(--edit-accent)"
+          :draggable="!busy"
+          class="block w-full cursor-grab py-2 text-left hover:bg-white/5 focus-visible:outline-(--edit-accent)"
           @click="edit(index, cue)"
+          @dragstart="startDrag($event, cue)"
         >
           <span class="block tabular-nums text-(--edit-secondary)"
             >{{ seconds(cue.startFrame) }}–{{ seconds(cue.endFrame) }}초</span

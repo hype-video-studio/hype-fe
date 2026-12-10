@@ -6,6 +6,7 @@ export const MAX_TIMELINE_MARKERS = 24;
 export const MAX_PICTURE_FADE_FRAMES = 48;
 export const PICTURE_MEDIA_DRAG = 'application/x-hype-picture-clip';
 export const STORYBOARD_MEDIA_DRAG = 'application/x-hype-storyboard-cut';
+export const CAPTION_MEDIA_DRAG = 'application/x-hype-caption-cue';
 
 export type PictureMediaDrag = { scope: string } & (
   { id: string } | { sourceRange: [number, number] }
@@ -23,6 +24,7 @@ export type PictureClip = {
 
 export type TimelineMarker = { frame: number; label: string };
 export type CaptionCue = { startFrame: number; endFrame: number; text: string };
+export type CaptionDrag = { startFrame: number; scope: string };
 
 export type PictureArrangement = {
   revision: number;
