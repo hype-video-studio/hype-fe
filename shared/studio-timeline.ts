@@ -1,4 +1,5 @@
 import { EDITOR_FPS, TOTAL_FRAMES } from './studio-audio';
+import type { VisualClip } from './studio-visual';
 
 export const MAX_PICTURE_CLIPS = 48;
 export const MAX_TIMELINE_MARKERS = 24;
@@ -28,6 +29,7 @@ export type PictureArrangement = {
   clips: PictureClip[];
   markers: TimelineMarker[];
   captions?: CaptionCue[] | null;
+  visuals?: VisualClip[];
 };
 
 export type PictureSourceCut = {
@@ -75,7 +77,8 @@ export function samePictureEdit(
         marker.label === right.markers[index].label
     ) &&
     JSON.stringify(left.captions ?? null) ===
-      JSON.stringify(right.captions ?? null)
+      JSON.stringify(right.captions ?? null) &&
+    JSON.stringify(left.visuals ?? []) === JSON.stringify(right.visuals ?? [])
   );
 }
 

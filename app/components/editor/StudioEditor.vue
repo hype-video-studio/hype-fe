@@ -53,8 +53,11 @@ import { useAudioEditor } from '~/composables/useAudioEditor';
 import StudioPictureLane from '~/components/editor/StudioPictureLane.vue';
 import StudioPictureMedia from '~/components/editor/StudioPictureMedia.vue';
 import StudioStoryboardLane from '~/components/editor/StudioStoryboardLane.vue';
+import StudioVisualMedia from '~/components/editor/StudioVisualMedia.vue';
+import StudioVisualLane from '~/components/editor/StudioVisualLane.vue';
 import { usePictureTimeline } from '~/composables/usePictureTimeline';
 import { usePicturePreview } from '~/composables/usePicturePreview';
+import { useVisualMedia } from '~/composables/useVisualMedia';
 import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
 import {
   captionsFile,
@@ -66,6 +69,15 @@ import {
   type PictureMediaDrag,
   type StoryboardMediaDrag
 } from '#shared/studio-timeline';
+import {
+  fitVisuals,
+  placeVisual,
+  VISUAL_ASSET_DRAG,
+  VISUAL_CLIP_DRAG,
+  type VisualClip,
+  type VisualDrag,
+  type VisualLayer
+} from '#shared/studio-visual';
 const heading =
   'flex h-11 shrink-0 items-center gap-2 px-4 text-xs font-semibold';
 const panel =
@@ -211,7 +223,9 @@ const joinLoop = shallowRef<{
   end: number;
 } | null>(null);
 const audioEditor = useAudioEditor(() => props.url);
-const mediaTab = shallowRef<'video' | 'cut' | 'audio' | 'caption'>('video');
+const mediaTab = shallowRef<'video' | 'cut' | 'audio' | 'caption' | 'visual'>(
+  'video'
+);
 const selectedPicture = shallowRef<string | null>(null);
 const selectedAudio = shallowRef<string | null>(null);
 const draggingAudio = shallowRef(false);
@@ -302,6 +316,32 @@ const timelineEndpoint = computed(() =>
     : null
 );
 const pictureTimeline = usePictureTimeline(() => timelineEndpoint.value);
+const visualEndpoint = computed(() =>
+  timelineEndpoint.value ? props.url + '/timeline/media' : null
+);
+const visualMedia = useVisualMedia(() => visualEndpoint.value);
+const visualClips = computed(() => pictureTimeline.draft?.visuals ?? []);
+const visualTitles = computed(() =>
+  Object.fromEntries(visualMedia.assets.map((asset) => [asset.id, asset.name]))
+);
+const visualSelection = shallowRef<string | null>(null);
+const draggingVisual = shallowRef(false);
+const visualError = shallowRef('');
+const selectedVisual = computed(
+  () =>
+    visualClips.value.find((clip) => clip.id === visualSelection.value) ?? null
+);
+const replacements = computed(() =>
+  visualClips.value.filter((clip) => clip.layer === 'REPLACEMENT')
+);
+const overlays = computed(() =>
+  visualClips.value.filter((clip) => clip.layer === 'OVERLAY')
+);
+watch(timelineEndpoint, () => {
+  visualSelection.value = null;
+  draggingVisual.value = false;
+  visualError.value = '';
+});
 const showPictureMedia = computed(
   () => Boolean(pictureTimeline.view) && mediaTab.value === 'cut'
 );
@@ -402,6 +442,81 @@ async function saveTimeline() {
   } finally {
     savingTimeline.value = false;
   }
+}
+
+function selectVisual(clip: VisualClip) {
+  historyTrack.value = 'picture';
+  mediaTab.value = 'visual';
+  visualSelection.value = clip.id;
+  seek(clip.startFrame / fps);
+}
+
+function updateVisual(clip: VisualClip) {
+  if (timelineBusy.value || pictureTimeline.conflict) return;
+  const asset = visualMedia.assets.find((item) => item.id === clip.assetId);
+  if (!asset) return;
+  const next = fitVisuals(visualClips.value, clip, asset);
+  if (!next) {
+    visualError.value =
+      '다른 미디어와 겹치지 않도록 위치를 조정하고 영상과 원본 길이를 확인해 주세요. 배치는 8개까지 할 수 있어요.';
+    return;
+  }
+  visualError.value = '';
+  pictureTimeline.edit({ visuals: next });
+  selectVisual(clip);
+}
+
+function placeVisualAsset(id: string, layer: VisualLayer, frame?: number) {
+  const asset = visualMedia.assets.find((item) => item.id === id);
+  if (!asset) return;
+  const anchor = Math.min(TOTAL_FRAMES - 1, frame ?? audioFrame.value);
+  const position =
+    frame === undefined
+      ? (pictureTimeline.positions.find(
+          (item) => item.clip.id === selectedPicture.value
+        ) ?? pictureAt(pictureTimeline.positions, anchor))
+      : pictureAt(pictureTimeline.positions, anchor);
+  const start =
+    layer === 'REPLACEMENT' ? (position?.startFrame ?? anchor) : anchor;
+  const duration =
+    layer === 'REPLACEMENT' && position ? position.endFrame - start : fps * 3;
+  updateVisual(placeVisual(asset, crypto.randomUUID(), layer, start, duration));
+}
+
+function dropVisual(event: DragEvent, layer: VisualLayer, frame: number) {
+  draggingVisual.value = false;
+  const data = event.dataTransfer;
+  if (!data) return;
+  const moving = data.types.includes(VISUAL_CLIP_DRAG);
+  try {
+    const payload: VisualDrag = JSON.parse(
+      data.getData(moving ? VISUAL_CLIP_DRAG : VISUAL_ASSET_DRAG)
+    );
+    if (payload.scope !== timelineEndpoint.value) return;
+    if (!moving) {
+      placeVisualAsset(payload.id, layer, frame);
+      return;
+    }
+    const clip = visualClips.value.find((item) => item.id === payload.id);
+    if (!clip) return;
+    const position = pictureAt(pictureTimeline.positions, frame);
+    updateVisual({
+      ...clip,
+      layer,
+      startFrame:
+        layer === 'REPLACEMENT' ? (position?.startFrame ?? frame) : frame
+    });
+  } catch (cause) {
+    if (!(cause instanceof SyntaxError)) throw cause;
+  }
+}
+
+function removeVisual(id: string) {
+  pictureTimeline.edit({
+    visuals: visualClips.value.filter((clip) => clip.id !== id)
+  });
+  visualSelection.value = null;
+  visualError.value = '';
 }
 
 watch(pictureSignature, () => {
@@ -1078,6 +1193,18 @@ function keepFileDropInWorkspace(event: DragEvent) {
           >
             자막 편집
           </button>
+          <button
+            v-if="pictureTimeline.view"
+            type="button"
+            :aria-pressed="mediaTab === 'visual'"
+            @click="
+              mediaTab = 'visual';
+              historyTrack = 'picture';
+            "
+            class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
+          >
+            내 미디어
+          </button>
         </div>
         <StudioAudioMedia
           v-if="showAudioMedia"
@@ -1104,6 +1231,24 @@ function keepFileDropInWorkspace(event: DragEvent) {
           :busy="timelineBusy || pictureTimeline.conflict"
           @change="(captions) => pictureTimeline.edit({ captions })"
           @seek="(frame) => seek(frame / fps)"
+        />
+        <StudioVisualMedia
+          v-else-if="
+            mediaTab === 'visual' && visualEndpoint && timelineEndpoint
+          "
+          :key="timelineEndpoint"
+          :assets="visualMedia.assets"
+          :selected="selectedVisual"
+          :url="visualEndpoint"
+          :scope="timelineEndpoint"
+          :uploading="visualMedia.uploading || visualMedia.loading"
+          :busy="timelineBusy || pictureTimeline.conflict"
+          :error="visualError || visualMedia.error"
+          @upload="visualMedia.upload"
+          @place="placeVisualAsset"
+          @patch="updateVisual"
+          @remove="removeVisual"
+          @dragging="draggingVisual = $event"
         />
         <StudioPictureMedia
           v-else-if="showPictureMedia"
@@ -2069,6 +2214,19 @@ function keepFileDropInWorkspace(event: DragEvent) {
                   class="absolute inset-0 size-full cursor-crosshair opacity-0 focus-visible:opacity-100"
                 />
               </div>
+              <StudioVisualLane
+                v-if="
+                  pictureTimeline.view && (overlays.length || draggingVisual)
+                "
+                :clips="overlays"
+                :titles="visualTitles"
+                :scope="timelineEndpoint ?? ''"
+                :selected="visualSelection"
+                :busy="timelineBusy || pictureTimeline.conflict"
+                @select="selectVisual"
+                @place="(event, frame) => dropVisual(event, 'OVERLAY', frame)"
+                @dragging="draggingVisual = $event"
+              />
               <StudioPictureLane
                 v-if="pictureTimeline.view"
                 :timeline="pictureTimeline"
@@ -2086,7 +2244,24 @@ function keepFileDropInWorkspace(event: DragEvent) {
                 @review-join="reviewJoin"
                 @focusin="historyTrack = 'picture'"
                 @seek="(frame) => seek(frame / fps)"
-              />
+                @visual-drop="
+                  (event, frame) => dropVisual(event, 'REPLACEMENT', frame)
+                "
+              >
+                <template #visuals>
+                  <StudioVisualLane
+                    v-if="replacements.length"
+                    embedded
+                    :clips="replacements"
+                    :titles="visualTitles"
+                    :scope="timelineEndpoint ?? ''"
+                    :selected="visualSelection"
+                    :busy="timelineBusy || pictureTimeline.conflict"
+                    @select="selectVisual"
+                    @dragging="draggingVisual = $event"
+                  />
+                </template>
+              </StudioPictureLane>
               <p
                 v-else-if="pictureTimeline.error"
                 role="alert"

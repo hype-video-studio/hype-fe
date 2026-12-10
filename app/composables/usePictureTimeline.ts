@@ -46,6 +46,7 @@ export function usePictureTimeline(endpoint: () => string | null) {
     const original = view.value.original.clips;
     const clips = draft.value.clips;
     return (
+      Boolean(draft.value.visuals?.length) ||
       clips.length !== original.length ||
       clips.some((clip, index) => {
         const baseline = original[index];
@@ -64,7 +65,10 @@ export function usePictureTimeline(endpoint: () => string | null) {
     Boolean(draft.value && !followsSource(draft.value.clips))
   );
   const needsRender = computed(() =>
-    Boolean(draft.value && pictureNeedsRender(draft.value.clips))
+    Boolean(
+      draft.value &&
+      (draft.value.visuals?.length || pictureNeedsRender(draft.value.clips))
+    )
   );
   let currentRequest: AbortSignal;
 
@@ -141,7 +145,9 @@ export function usePictureTimeline(endpoint: () => string | null) {
   });
 
   function edit(
-    changes: Partial<Pick<PictureArrangement, 'clips' | 'markers' | 'captions'>>
+    changes: Partial<
+      Pick<PictureArrangement, 'clips' | 'markers' | 'captions' | 'visuals'>
+    >
   ) {
     if (!draft.value || saving.value || loading.value || conflict.value) return;
     const next = { ...draft.value, ...changes };

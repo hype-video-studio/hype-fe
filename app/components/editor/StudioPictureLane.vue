@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { hasVisualDrag, visualDropFrame } from '#shared/studio-visual';
 import {
   ArrowLeft,
   ArrowRight,
@@ -44,6 +45,7 @@ const props = defineProps<{
   scope: string;
 }>();
 const emit = defineEmits<{
+  visualDrop: [event: DragEvent, frame: number];
   seek: [frame: number];
   reviewJoin: [frame: number];
 }>();
@@ -206,6 +208,16 @@ function locateSlot(event: DragEvent) {
   );
   slot.value = before === -1 ? clips.value.length : before;
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+}
+function allowVisualDrop(event: DragEvent) {
+  if (!disabled.value && hasVisualDrag(event)) event.preventDefault();
+}
+function dropVisual(event: DragEvent) {
+  if (disabled.value || !hasVisualDrag(event)) return;
+  const frame = visualDropFrame(event);
+  if (frame === null) return;
+  event.preventDefault();
+  emit('visualDrop', event, frame);
 }
 function startDrag(event: DragEvent, id: string) {
   if (!event.dataTransfer || disabled.value) return;
@@ -394,59 +406,62 @@ function removeMarker() {
         <Bookmark :size="12" fill="currentColor" aria-hidden="true" />
       </button>
     </div>
-    <ol
-      class="relative mt-2 flex h-12 gap-0.5"
-      aria-label="편집 가능한 영상 컷"
-      @dragover="locateSlot"
-      @dragleave="leaveTrack"
-      @drop="drop"
-    >
-      <li
-        v-for="({ clip, startFrame, endFrame }, index) in timeline.positions"
-        :key="clip.id"
-        class="min-w-0 basis-0"
-        :style="{ flexGrow: endFrame - startFrame }"
+    <div class="relative mt-2" @dragover="allowVisualDrop" @drop="dropVisual">
+      <ol
+        class="relative flex h-12 gap-0.5"
+        aria-label="편집 가능한 영상 컷"
+        @dragover="locateSlot"
+        @dragleave="leaveTrack"
+        @drop="drop"
       >
-        <button
-          type="button"
-          :draggable="!disabled"
-          :aria-pressed="selected === clip.id"
-          :aria-current="
-            currentPosition?.clip.id === clip.id ? 'true' : undefined
-          "
-          :aria-label="`${index + 1}번째 컷 · ${timeline.view?.sourceCuts[clip.cutIndex]?.title ?? ''} · ${displayFrame(startFrame)}`"
-          :title="timeline.view?.sourceCuts[clip.cutIndex]?.title"
-          class="relative flex h-full w-full cursor-grab items-end overflow-hidden rounded-sm border border-(--edit-separator) bg-[#34343a] bg-cover bg-center text-left aria-current:border-(--edit-accent)/70 aria-pressed:border-(--edit-accent) aria-pressed:ring-1 aria-pressed:ring-(--edit-accent) focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
-          :style="
-            thumbnail(clip.cutIndex)
-              ? { backgroundImage: `url(${thumbnail(clip.cutIndex)})` }
-              : undefined
-          "
-          @click="
-            selected = clip.id;
-            emit('seek', startFrame);
-          "
-          @dragstart="startDrag($event, clip.id)"
-          @dragend="endDrag"
-          @keydown.alt.left.prevent="move(clip.id, index - 1)"
-          @keydown.alt.right.prevent="move(clip.id, index + 2)"
+        <li
+          v-for="({ clip, startFrame, endFrame }, index) in timeline.positions"
+          :key="clip.id"
+          class="min-w-0 basis-0"
+          :style="{ flexGrow: endFrame - startFrame }"
         >
-          <span
-            class="w-full truncate bg-black/65 px-1.5 py-0.5 text-[10px] text-white"
+          <button
+            type="button"
+            :draggable="!disabled"
+            :aria-pressed="selected === clip.id"
+            :aria-current="
+              currentPosition?.clip.id === clip.id ? 'true' : undefined
+            "
+            :aria-label="`${index + 1}번째 컷 · ${timeline.view?.sourceCuts[clip.cutIndex]?.title ?? ''} · ${displayFrame(startFrame)}`"
+            :title="timeline.view?.sourceCuts[clip.cutIndex]?.title"
+            class="relative flex h-full w-full cursor-grab items-end overflow-hidden rounded-sm border border-(--edit-separator) bg-[#34343a] bg-cover bg-center text-left aria-current:border-(--edit-accent)/70 aria-pressed:border-(--edit-accent) aria-pressed:ring-1 aria-pressed:ring-(--edit-accent) focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
+            :style="
+              thumbnail(clip.cutIndex)
+                ? { backgroundImage: `url(${thumbnail(clip.cutIndex)})` }
+                : undefined
+            "
+            @click="
+              selected = clip.id;
+              emit('seek', startFrame);
+            "
+            @dragstart="startDrag($event, clip.id)"
+            @dragend="endDrag"
+            @keydown.alt.left.prevent="move(clip.id, index - 1)"
+            @keydown.alt.right.prevent="move(clip.id, index + 2)"
           >
-            {{ timeline.view?.sourceCuts[clip.cutIndex]?.title }}
-          </span>
-        </button>
-      </li>
-      <li
-        v-if="slot !== null"
-        aria-hidden="true"
-        class="pointer-events-none absolute -inset-y-0.5 z-10 w-0.5 -translate-x-1/2 bg-(--edit-accent)"
-        :style="{
-          left: `${((timeline.positions[slot]?.startFrame ?? TOTAL_FRAMES) / TOTAL_FRAMES) * 100}%`
-        }"
-      />
-    </ol>
+            <span
+              class="w-full truncate bg-black/65 px-1.5 py-0.5 text-[10px] text-white"
+            >
+              {{ timeline.view?.sourceCuts[clip.cutIndex]?.title }}
+            </span>
+          </button>
+        </li>
+        <li
+          v-if="slot !== null"
+          aria-hidden="true"
+          class="pointer-events-none absolute -inset-y-0.5 z-10 w-0.5 -translate-x-1/2 bg-(--edit-accent)"
+          :style="{
+            left: `${((timeline.positions[slot]?.startFrame ?? TOTAL_FRAMES) / TOTAL_FRAMES) * 100}%`
+          }"
+        />
+      </ol>
+      <slot name="visuals" />
+    </div>
     <Teleport v-if="toolbarTarget" :to="toolbarTarget">
       <div
         role="group"

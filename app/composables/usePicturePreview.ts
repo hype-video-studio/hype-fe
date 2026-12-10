@@ -21,7 +21,8 @@ export function usePicturePreview(
           fadeInFrames ?? 0,
           fadeOutFrames ?? 0
         ]
-      )
+      ),
+      timeline.draft.visuals ?? []
     ]);
   });
   const rendered = computed(() =>
