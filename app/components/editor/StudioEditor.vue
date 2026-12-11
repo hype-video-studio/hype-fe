@@ -2176,7 +2176,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
         </div>
         <div
           ref="viewer"
-          class="relative grid min-h-40 flex-1 place-items-center overflow-hidden bg-black"
+          class="relative grid min-h-40 flex-1 place-items-center overflow-hidden bg-black [container-type:size]"
         >
           <video
             v-if="complete"
@@ -2265,14 +2265,16 @@ function keepFileDropInWorkspace(event: DragEvent) {
           >
             {{ pictureError }}
           </p>
-          <p
+          <div
             v-if="
               captionVisible && caption && !seekingPicture && !preparingPicture
             "
-            class="pointer-events-none absolute bottom-[17%] max-w-[min(85%,48vh)] rounded bg-black/85 px-2 py-1 text-center text-sm whitespace-pre-line text-white"
+            class="pointer-events-none absolute top-1/2 left-1/2 aspect-[9/16] w-[min(100cqw,56.25cqh)] -translate-x-1/2 -translate-y-1/2 overflow-hidden"
           >
-            {{ caption }}
-          </p>
+            <p class="absolute top-[79%] left-1/2 w-max max-w-[90%] -translate-x-1/2 -translate-y-1/2 rounded bg-black/85 px-[0.35em] py-[0.2em] text-center text-[clamp(9px,min(4.17cqw,2.34cqh),14px)] leading-tight wrap-break-word whitespace-pre-line text-white">
+              {{ caption }}
+            </p>
+          </div>
           <StudioAudioPlayback
             v-if="audioEditor.draft.clips.length"
             :url="url"
