@@ -151,7 +151,7 @@ async function importFile(event: Event) {
         :disabled="busy"
         @click="showReset = !showReset"
       >
-        자동 자막으로 복원
+        자동 자막 복원
       </button>
     </div>
     <div

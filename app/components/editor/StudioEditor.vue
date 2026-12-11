@@ -1751,7 +1751,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
             title="재생 순서는 타임라인 기준"
             class="text-xs break-keep text-(--edit-secondary)"
           >
-            {{ desktop ? '재생 순서는 타임라인 기준' : '타임라인 순서' }}
+            {{ desktop ? '재생 순서는 타임라인 기준' : '재생은 타임라인 기준' }}
           </span>
         </header>
         <div
