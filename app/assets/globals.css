@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @source '../../nuxt.config.ts';
+@source '../pages/발표.vue';
 
 @theme {
   --font-sans: system-ui, sans-serif;
