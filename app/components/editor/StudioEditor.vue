@@ -97,6 +97,7 @@ const tool =
 const action =
   'inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md bg-(--edit-accent) px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-45';
 const clipProgress = {
+  awaitingReceipt: { label: '접수 대기', active: true, priority: 1 },
   waiting: { label: '전달 대기', active: true, priority: 1 },
   submitting: { label: '요청 중', active: true, priority: 4 },
   generating: { label: '생성 중', active: true, priority: 5 },
@@ -141,7 +142,9 @@ function clipProgressFor(
       plan?.segmentStatuses?.indexOf('WAITING') ?? plan?.readySegments;
     if (view.errorCode === 'QUEUE_FULL' && index === firstWaiting)
       return clipProgress.retrying;
-    return clipProgress.waiting;
+    return view.status === 'VIDEO_PENDING'
+      ? clipProgress.waiting
+      : clipProgress.awaitingReceipt;
   }
   if (view.status === 'VIDEO_UNCERTAIN' && status === 'SUBMITTING')
     return clipProgress.uncertain;
