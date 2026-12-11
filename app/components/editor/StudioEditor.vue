@@ -398,6 +398,7 @@ const pictureUrl = computed(
 const needsPictureRender = computed(
   () => pictureTimeline.needsRender && !renderedPicture.value
 );
+const seekingPicture = shallowRef(false);
 const captionVisible = shallowRef(true);
 const currentPicture = computed(() =>
   pictureAt(pictureTimeline.positions, audioFrame.value)
@@ -637,6 +638,7 @@ function dropCaption(event: DragEvent) {
 
 watch(pictureSignature, () => {
   stopPlayback();
+  chosenMedia.value = null;
   seek(time.value);
 });
 const displayDefault = computed(() => currentPreview.value === published.value);
@@ -987,7 +989,17 @@ function seek(seconds: number) {
   const mapped = needsPictureRender.value
     ? pictureAt(pictureTimeline.positions, Math.floor(next * fps + 0.000001))
     : null;
-  player.currentTime = mapped ? (mapped.sourceFrame + 0.5) / fps : next;
+  const target = mapped ? (mapped.sourceFrame + 0.5) / fps : next;
+  if (player.currentTime !== target) {
+    seekingPicture.value = true;
+    player.currentTime = target;
+  }
+}
+function pictureSeekReady(event: Event) {
+  const player = event.currentTarget as HTMLVideoElement;
+  if (player.seeking || player.readyState < 2) return;
+  seekingPicture.value = false;
+  if (event.type === 'seeked') refreshTime(event);
 }
 function seekSource(seconds: number) {
   const frame = Math.min(TOTAL_FRAMES - 1, Math.round(seconds * fps));
@@ -2075,8 +2087,12 @@ function keepFileDropInWorkspace(event: DragEvent) {
             preload="metadata"
             crossorigin="use-credentials"
             @loadedmetadata="metadataLoaded"
+            @loadeddata="pictureSeekReady"
             @timeupdate="refreshTime"
-            @seeked="refreshTime"
+            @seeking="seekingPicture = true"
+            @seeked="pictureSeekReady"
+            @emptied="seekingPicture = false"
+            @error="seekingPicture = false"
             @play="() => (playing = true)"
             @pause="() => (playing = false)"
             @ended="() => (playing = false)"
@@ -2128,16 +2144,18 @@ function keepFileDropInWorkspace(event: DragEvent) {
                   class="text-(--edit-secondary)" /></template></template
           ></template>
           <div
-            v-if="preparingPicture"
+            v-if="preparingPicture || (complete && seekingPicture)"
             role="status"
-            class="absolute inset-0 flex items-center justify-center gap-2 bg-black/45 text-xs"
+            class="absolute inset-0 flex items-center justify-center gap-2 bg-black text-xs"
           >
             <LoaderCircle
               :size="16"
               aria-hidden="true"
               class="animate-spin motion-reduce:animate-none"
             />
-            편집 영상 준비 중
+            {{
+              preparingPicture ? '편집 영상 준비 중' : '영상 프레임 맞추는 중'
+            }}
           </div>
           <p
             v-if="pictureError"
@@ -2147,7 +2165,9 @@ function keepFileDropInWorkspace(event: DragEvent) {
             {{ pictureError }}
           </p>
           <p
-            v-if="captionVisible && caption"
+            v-if="
+              captionVisible && caption && !seekingPicture && !preparingPicture
+            "
             class="pointer-events-none absolute bottom-[17%] max-w-[min(85%,48vh)] rounded bg-black/85 px-2 py-1 text-center text-sm whitespace-pre-line text-white"
           >
             {{ caption }}
