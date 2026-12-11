@@ -110,7 +110,7 @@ it('renders a spinner on each unfinished timeline cut while its video requests a
   expect(cuts?.[0]).not.toContain('animate-spin');
   expect(cuts?.[1]).toContain('생성 중 · 45%');
   expect(cuts?.[1]).toContain('animate-spin');
-  expect(cuts?.[2]).toContain('접수 대기');
+  expect(cuts?.[2]).toContain('전달 대기');
   expect(cuts?.[2]).toContain('animate-spin');
 });
 
