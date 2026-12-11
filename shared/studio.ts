@@ -40,7 +40,14 @@ export type Selection = Pick<Idea, 'title' | 'hook'> & {
 export type SegmentStatus =
   'WAITING' | 'SUBMITTING' | 'SUBMITTED' | 'READY' | 'FAILED';
 
-export type ClipRedo = { index: number; segments: number[]; cuts: number[] };
+export type VideoWork = { seconds: number; estimatedUsd?: number };
+
+export type ClipRedo = {
+  index: number;
+  segments: number[];
+  cuts: number[];
+  work?: VideoWork;
+};
 
 export type VideoPlan = {
   segments: {
@@ -55,6 +62,7 @@ export type VideoPlan = {
   maximumSeconds: number | null;
   maximumReferences: number | null;
   continuityBreaks?: number[];
+  newWork?: VideoWork | null;
 };
 
 export type StudioView = {
@@ -94,6 +102,7 @@ export type StudioView = {
       provider: string;
       available: boolean;
       fullRequests: number | null;
+      fullWork?: VideoWork | null;
       clips: ClipRedo[];
     } | null;
   } | null;

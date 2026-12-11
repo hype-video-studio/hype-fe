@@ -758,7 +758,8 @@ const mediaCards = computed(() => {
           cutIndices.find((cutIndex) => {
             const photo = cuts.value[cutIndex].photo;
             return photo && hasPhoto(cutIndex) && !usedCovers.has(photo.url);
-          });
+          }) ??
+          cutIndices.find(hasPhoto);
         const source = cover === undefined ? null : cuts.value[cover].photo;
         if (source) usedCovers.add(source.url);
         const firstCut = cutIndices[0] + 1;
@@ -772,11 +773,11 @@ const mediaCards = computed(() => {
               ? `컷 ${firstCut}`
               : `컷 ${firstCut}–${lastCut}`,
           cover,
-          photoMessage: cutIndices.some((cutIndex) => hasPhoto(cutIndex))
-            ? '별도 참조 사진 없음'
-            : cutIndices.some((cutIndex) => cuts.value[cutIndex].photo)
-              ? '사진 불러오기 실패'
-              : '사용 가능한 사진 없음',
+          photoMessage: cutIndices.some(
+            (cutIndex) => cuts.value[cutIndex].photo
+          )
+            ? '사진 불러오기 실패'
+            : '사용 가능한 사진 없음',
           progress: segmentProgress.value?.[index]
         };
       })
@@ -825,6 +826,20 @@ const requestCount = computed(() =>
     ? redoPlan.value?.fullRequests
     : redo.value?.choice.segments.length
 );
+const redoWork = computed(() =>
+  redo.value?.choice === 'full'
+    ? redoPlan.value?.fullWork
+    : redo.value?.choice.work
+);
+const redoSelection = computed(() =>
+  redo.value && redo.value.choice !== 'full'
+    ? mediaCards.value[redo.value.choice.index]
+    : undefined
+);
+const usd = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD'
+});
 const renderingIndices = computed(() =>
   attempt.value
     ? (renders.value?.replacedSegments ?? [])
@@ -1556,6 +1571,24 @@ function keepFileDropInWorkspace(event: DragEvent) {
                     : `컷 ${redo.choice.cuts.map((index) => index + 1).join(', ')}`
                 }}
                 · {{ requestCount }}건 요청
+                <span v-if="redoWork">· 재생성 {{ redoWork.seconds }}초</span>
+              </p>
+              <p
+                v-if="
+                  redoSelection &&
+                  redoWork &&
+                  redoWork.seconds > redoSelection.end - redoSelection.start
+                "
+                class="text-(--edit-secondary)"
+              >
+                선택한 클립 {{ redoSelection.end - redoSelection.start }}초와
+                연결 구간을 함께 다시 만들어요.
+              </p>
+              <p
+                v-if="redoWork?.estimatedUsd != null"
+                class="text-(--edit-secondary)"
+              >
+                영상 예상 정가 {{ usd.format(redoWork.estimatedUsd) }}
               </p>
               <p class="break-words text-(--edit-secondary)">
                 {{
@@ -1639,8 +1672,15 @@ function keepFileDropInWorkspace(event: DragEvent) {
           class="flex h-11 shrink-0 items-center justify-between gap-2 px-4"
         >
           <h2 class="flex items-center gap-2 text-xs font-semibold">
-            <Sparkle :size="15" aria-hidden="true" /> 영상 대본
+            <Sparkle :size="15" aria-hidden="true" />
+            {{ pictureTimeline.reordered ? '원본 영상 대본' : '영상 대본' }}
           </h2>
+          <span
+            v-if="pictureTimeline.reordered"
+            class="text-xs text-(--edit-secondary)"
+          >
+            재생 순서는 타임라인 기준
+          </span>
         </header>
         <div
           class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3"
@@ -1813,6 +1853,15 @@ function keepFileDropInWorkspace(event: DragEvent) {
           >
             {{ videoPlan.continuityBreaks.map(timecode).join(' · ') }}에서 영상
             요청이 나뉘어요.
+          </p>
+          <p
+            v-if="review && !busy && videoPlan?.newWork"
+            class="text-xs text-(--edit-secondary)"
+          >
+            새로 생성할 영상 {{ videoPlan.newWork.seconds }}초
+            <span v-if="videoPlan.newWork.estimatedUsd != null">
+              · 예상 정가 {{ usd.format(videoPlan.newWork.estimatedUsd) }}
+            </span>
           </p>
           <output v-if="busy" class="block text-xs text-(--edit-secondary)"
             ><span

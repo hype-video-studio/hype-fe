@@ -369,6 +369,7 @@ function checkPhoto(image: unknown, index: number) {
         ><label
           v-if="index > 0"
           class="flex cursor-pointer items-center gap-2 text-xs text-(--edit-secondary)"
+          title="같은 장소에서 동작을 이어갈 때 바로 앞 컷의 참조 사진을 공유해요."
           ><input
             type="checkbox"
             :checked="Boolean(cut.continuePrevious)"
@@ -381,7 +382,7 @@ function checkPhoto(image: unknown, index: number) {
                     .checked
                 })
             "
-          />이전 컷과 동작 이어가기</label
+          />같은 장소에서 동작 이어가기</label
         ><label v-if="lyrics" :class="label"
           >가사<textarea
             :class="field"
