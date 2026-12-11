@@ -943,6 +943,7 @@ const missingLyrics = computed(
 const generationReview = shallowRef<InstanceType<
   typeof StudioGenerationReview
 > | null>(null);
+const scriptPanel = shallowRef<InstanceType<typeof StudioScript> | null>(null);
 const generationRevision = computed(
   () => props.view.videoRevision ?? props.view.scriptRevision
 );
@@ -965,6 +966,13 @@ const canGenerate = computed(
 function showGenerationReview() {
   if (canGenerate.value && generationRevision.value)
     generationReview.value?.open(generationRevision.value);
+}
+async function inspectGenerationCut(index: number) {
+  const cut = cuts.value[index];
+  if (!cut) return;
+  seekSource(cut.startSecond);
+  await nextTick();
+  scriptPanel.value?.focusCut(index);
 }
 function approveGeneration(revision: string) {
   if (revision !== generationRevision.value) {
@@ -1726,6 +1734,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
         >
           <StudioScript
             v-if="script"
+            ref="scriptPanel"
             :script="script"
             :active="active"
             :revision="view.scriptRevision"
@@ -2036,6 +2045,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
               :uploaded-audio="view.uploadedAudio"
               :can-confirm="canGenerate"
               @approve="approveGeneration"
+              @inspect-cut="inspectGenerationCut"
             />
             <a
               v-if="

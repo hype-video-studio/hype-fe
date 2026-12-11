@@ -13,7 +13,10 @@ const props = defineProps<{
   uploadedAudio: boolean;
   canConfirm: boolean;
 }>();
-const emit = defineEmits<{ approve: [revision: string] }>();
+const emit = defineEmits<{
+  approve: [revision: string];
+  inspectCut: [index: number];
+}>();
 const dialog = shallowRef<HTMLDialogElement | null>(null);
 const title = useId();
 const quote = shallowRef<{
@@ -52,6 +55,10 @@ function approve() {
   dialog.value?.close();
   emit('approve', accepted);
 }
+function inspectCut(index: number) {
+  dialog.value?.close();
+  emit('inspectCut', index);
+}
 defineExpose({ open });
 </script>
 
@@ -74,13 +81,28 @@ defineExpose({ open });
     </p>
     <p v-else class="mt-2">저장된 작업을 이어서 진행해요.</p>
     <ol v-if="requests.length" class="mt-2 space-y-1 text-xs text-white/70">
-      <li v-for="segment in requests" :key="segment.startSecond">
-        {{ timecode(segment.startSecond) }}–{{ timecode(segment.endSecond) }} ·
-        {{
-          [...new Set(segment.shots.map(({ cutIndex }) => cutIndex + 1))]
-            .map((index) => `컷 ${index}`)
-            .join(', ')
-        }}
+      <li
+        v-for="segment in requests"
+        :key="segment.startSecond"
+        class="flex flex-wrap items-baseline gap-x-1.5"
+      >
+        <span
+          >{{ timecode(segment.startSecond) }}–{{
+            timecode(segment.endSecond)
+          }}</span
+        >
+        <button
+          v-for="index in new Set(
+            segment.shots.map(({ cutIndex }) => cutIndex)
+          )"
+          :key="index"
+          type="button"
+          :aria-label="`컷 ${index + 1} 대본과 참조 사진 확인`"
+          class="min-h-6 cursor-pointer rounded-sm px-1 text-white underline decoration-white/35 underline-offset-2 hover:decoration-white focus-visible:outline-(--edit-accent)"
+          @click="inspectCut(index)"
+        >
+          컷 {{ index + 1 }}
+        </button>
       </li>
     </ol>
     <p v-if="quotedPlan?.estimatedTotalUsd != null" class="mt-2">

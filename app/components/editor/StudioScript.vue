@@ -40,6 +40,10 @@ type Props = {
 };
 const props = defineProps<Props>();
 const id = useId();
+defineExpose({
+  focusCut: (index: number) =>
+    document.getElementById(`${id}-cut-${index}`)?.focus()
+});
 const target = computed(() =>
   props.draft?.kind === 'cut'
     ? props.draft.values.startSecond
@@ -255,6 +259,7 @@ function checkPhoto(image: unknown, index: number) {
     >
       <div class="flex items-center gap-2">
         <button
+          :id="`${id}-cut-${index}`"
           type="button"
           :aria-current="index === active ? 'true' : undefined"
           class="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left focus-visible:outline-(--edit-accent) aria-current:text-(--edit-accent)"
