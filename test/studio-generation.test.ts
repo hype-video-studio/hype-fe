@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import FlowWorkspace from '~/components/flow/FlowWorkspace.vue';
 import type { StudioView } from '#shared/studio';
 
-const draft: StudioView = {
+const draft = {
   prompt: '경주 관광',
   status: 'VIDEO_PENDING',
   selection: {
@@ -68,9 +68,9 @@ const draft: StudioView = {
   totalAssets: 3,
   uploadedAudio: false,
   errorCode: null
-};
+} satisfies StudioView;
 
-async function timelineCuts(view: StudioView) {
+async function renderWorkspace(view: StudioView) {
   vi.stubGlobal('useRuntimeConfig', () => ({
     public: { apiBaseUrl: 'http://localhost:8080' }
   }));
@@ -78,12 +78,30 @@ async function timelineCuts(view: StudioView) {
     h(FlowWorkspace, { id: 'flow-id', initial: view, editing: true })
   );
   app.use(createRouter({ history: createMemoryHistory(), routes: [] }));
-  const html = await renderToString(app);
+  return renderToString(app);
+}
+
+async function timelineCuts(view: StudioView) {
+  const html = await renderWorkspace(view);
   const timeline = html.match(
     /aria-label="대본 장면 타임라인"[^>]*>(.*?)<\/ol>/s
   )?.[1];
   return timeline?.split('</li>').filter((item) => item.includes('<li'));
 }
+
+it('acknowledges a saved video job before the provider submits its first clip', async () => {
+  const html = await renderWorkspace({
+    ...draft,
+    videoPlan: {
+      ...draft.videoPlan,
+      segmentStatuses: ['WAITING', 'WAITING', 'WAITING'],
+      segmentProgress: [null, null, null],
+      readySegments: 0
+    },
+    readyAssets: 0
+  });
+  expect(html).toContain('생성 요청을 접수했어요. 영상 모델에 전달할 차례를 기다리고 있어요.');
+});
 
 it('renders a spinner on each unfinished timeline cut while its video requests are pending', async () => {
   const cuts = await timelineCuts(draft);

@@ -1950,7 +1950,9 @@ function keepFileDropInWorkspace(event: DragEvent) {
                           videoPlan &&
                           videoPlan.readySegments === videoPlan.segments.length
                         ? '음악을 생성하는 중이에요.'
-                        : '영상 생성 요청을 준비하는 중이에요.'
+                        : view.status === 'VIDEO_PENDING'
+                          ? '생성 요청을 접수했어요. 영상 모델에 전달할 차례를 기다리고 있어요.'
+                          : '영상 생성 요청을 보내는 중이에요.'
             }}</output
           >
           <p
