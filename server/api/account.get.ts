@@ -14,7 +14,11 @@ export default defineEventHandler(async (event) => {
     });
     if (!response.ok) return null;
     const user = await response.json();
-    return typeof user.email === 'string' ? user.email : null;
+    return typeof user.email === 'string'
+      ? user.email
+      : user.email === null && typeof user.id === 'number'
+        ? '게스트'
+        : null;
   } catch {
     return null;
   }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { LogOut, User } from '@lucide/vue';
+import LoginDialog from '~/components/auth/LoginDialog.vue';
 
 const {
   public: { apiBaseUrl: apiUrl }
@@ -55,11 +56,7 @@ defineProps<{ email: string | null }>();
         role="alert"
         class="hidden text-sm text-red-300 target:inline"
         >로그인에 실패했습니다. 다시 시도해 주세요.</span
-      ><a
-        :href="`${apiUrl}/oauth2/authorization/google`"
-        class="inline-flex min-h-8 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-[#3182f6] px-3 py-1.5 text-sm leading-4 font-semibold text-white"
-        >로그인</a
-      >
+      ><LoginDialog />
     </div>
   </header>
 </template>
