@@ -1579,16 +1579,17 @@ function keepFileDropInWorkspace(event: DragEvent) {
                       }}</span
                     ></template
                   ></template
-                ><StudioClipProgress :progress="card.progress" /><span
-                  v-if="photoOrigin"
-                  class="absolute bottom-1 left-1 rounded-sm bg-black/80 px-1.5 py-0.5 text-[10px] text-white"
-                  >{{
-                    photoOrigin === 'AI' ? 'AI 이미지 참조' : '내 사진 참조'
-                  }}</span
-                ><span
-                  class="absolute right-1 bottom-1 px-1 text-[10px] text-white text-shadow-md text-shadow-black"
-                  >{{ timecode(card.end - card.start) }}</span
-                >
+                ><StudioClipProgress :progress="card.progress" />
+                <div class="pointer-events-none absolute inset-x-1 bottom-1 flex min-w-0 items-end gap-1">
+                  <span
+                    v-if="photoOrigin"
+                    class="min-w-0 truncate rounded-sm bg-black/80 px-1.5 py-0.5 text-[10px] text-white"
+                    >{{ photoOrigin === 'AI' ? 'AI 이미지 참조' : '내 사진 참조' }}</span
+                  >
+                  <span class="ml-auto shrink-0 px-1 text-[10px] text-white text-shadow-md text-shadow-black"
+                    >{{ timecode(card.end - card.start) }}</span
+                  >
+                </div>
               </div>
               <span class="mt-2 flex items-center gap-2 text-xs"
                 ><component
@@ -1618,14 +1619,16 @@ function keepFileDropInWorkspace(event: DragEvent) {
               : '새 버전 생성이 보류됐어요. 기본 영상은 계속 재생할 수 있어요.'
           }}</output><button
             v-if="displayedVersion && !displayDefault"
-            :class="action"
+            :class="`${action} whitespace-nowrap`"
             type="button"
+            aria-label="이 버전을 기본으로"
             :disabled="generating"
             @click="
               () => displayedVersion && onPublishVersion(displayedVersion.id)
             "
           >
-            이 버전을 기본으로</button
+            <span class="sm:hidden">기본으로</span>
+            <span class="hidden sm:inline">이 버전을 기본으로</span></button
           ><template
             v-if="
               displayDefault &&
