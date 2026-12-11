@@ -1583,8 +1583,12 @@ function keepFileDropInWorkspace(event: DragEvent) {
                 <div class="pointer-events-none absolute inset-x-1 bottom-1 flex min-w-0 items-end gap-1">
                   <span
                     v-if="photoOrigin"
-                    class="min-w-0 truncate rounded-sm bg-black/80 px-1.5 py-0.5 text-[10px] text-white"
-                    >{{ photoOrigin === 'AI' ? 'AI 이미지 참조' : '내 사진 참조' }}</span
+                    :title="photoOrigin === 'AI' ? 'AI 이미지 참조' : '내 사진 참조'"
+                    class="min-w-0 truncate rounded-sm bg-black/80 px-1 py-0.5 text-[10px] text-white sm:px-1.5"
+                  >
+                    <span class="sm:hidden">{{ photoOrigin === 'AI' ? 'AI' : '내 사진' }}</span>
+                    <span class="hidden sm:inline">{{ photoOrigin === 'AI' ? 'AI 이미지 참조' : '내 사진 참조' }}</span>
+                  </span
                   >
                   <span class="ml-auto shrink-0 px-1 text-[10px] text-white text-shadow-md text-shadow-black"
                     >{{ timecode(card.end - card.start) }}</span
