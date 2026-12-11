@@ -67,6 +67,7 @@ jobs:
             --build-arg "NODE_VERSION=$(jq -r .engines.node package.json)" \
             --build-arg "NUXT_PUBLIC_APP_URL=$NUXT_PUBLIC_APP_URL" \
             --build-arg "NUXT_PUBLIC_API_BASE_URL=$NUXT_PUBLIC_API_BASE_URL" \
+            --build-arg "SOURCE_REVISION=$GITHUB_SHA" \
             --tag "hype-fe:$GITHUB_SHA" .
       - name: Deploy image
         if: steps.revision.outputs.current == 'true'
@@ -84,6 +85,10 @@ jobs:
             -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
             -o "UserKnownHostsFile=$ssh_dir/known_hosts" -i "$ssh_dir/key" \
             "$DEPLOY_TARGET" "$GITHUB_SHA"
-      - name: Verify public endpoint
+      - name: Verify public release
         if: steps.revision.outputs.current == 'true'
-        run: curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors --max-time 15 "$NUXT_PUBLIC_APP_URL/" -o /dev/null
+        run: |
+          curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors --max-time 15 "$NUXT_PUBLIC_APP_URL/" -o /dev/null
+          curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-all-errors --max-time 15 \
+            --header 'Cache-Control: no-cache' "$NUXT_PUBLIC_APP_URL/release.json?revision=$GITHUB_SHA" \
+            | jq -e --arg revision "$GITHUB_SHA" '.revision == $revision'
