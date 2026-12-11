@@ -60,6 +60,7 @@ import StudioVisualMedia from '~/components/editor/StudioVisualMedia.vue';
 import StudioVisualLane from '~/components/editor/StudioVisualLane.vue';
 import { usePictureTimeline } from '~/composables/usePictureTimeline';
 import { usePicturePreview } from '~/composables/usePicturePreview';
+import { usePictureStills } from '~/composables/usePictureStills';
 import { useVisualMedia } from '~/composables/useVisualMedia';
 import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
 import {
@@ -331,6 +332,10 @@ const timelineEndpoint = computed(() =>
     : null
 );
 const pictureTimeline = usePictureTimeline(() => timelineEndpoint.value);
+const sourceStill = usePictureStills(
+  () => timelineEndpoint.value,
+  () => pictureTimeline.view?.sourceCuts
+);
 const visualEndpoint = computed(() =>
   timelineEndpoint.value ? props.url + '/timeline/media' : null
 );
@@ -1102,12 +1107,7 @@ function metadataLoaded() {
   seek(time.value);
 }
 function timelineThumbnail(index: number) {
-  const source = pictureTimeline.view?.sourceCuts[index];
-  if (source && source.photo !== undefined) {
-    return source.photo
-      ? props.url + '/timeline/references/' + index + versionQuery.value
-      : undefined;
-  }
+  if (pictureTimeline.view) return sourceStill(index);
   return hasPhoto(index) ? photoSrc(index) : undefined;
 }
 function timelineFrame(frame: number) {
@@ -1333,8 +1333,9 @@ function keepFileDropInWorkspace(event: DragEvent) {
             pictureTimeline.view ||
             referenceMediaAvailable
           "
+          role="group"
           aria-label="미디어 종류"
-          class="mb-2 flex shrink-0 gap-3 overflow-x-auto border-b border-(--edit-separator) px-3 text-xs whitespace-nowrap"
+          class="mb-2 flex shrink-0 flex-wrap gap-x-1 border-b border-(--edit-separator) px-2 text-xs whitespace-nowrap"
         >
           <button
             type="button"
@@ -1385,7 +1386,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
             "
             class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
           >
-            자막 편집
+            자막
           </button>
           <button
             v-if="pictureTimeline.view"
@@ -2072,7 +2073,14 @@ function keepFileDropInWorkspace(event: DragEvent) {
         :row="desktop ? 0 : 1"
         :columnSpan="desktop ? 1 : 2"
         :class="panel"
-        ><h2 :class="heading"><Monitor :size="15" /> 뷰어</h2>
+        ><h2 :class="heading">
+          <Monitor :size="15" /> 뷰어
+          <span
+            v-if="!desktop && cuts[complete ? active : previewPhoto]?.place"
+            class="ml-auto max-w-[70%] truncate font-normal text-(--edit-secondary)"
+            >{{ cuts[complete ? active : previewPhoto].place }}</span
+          >
+        </h2>
         <div
           ref="viewer"
           class="relative grid min-h-40 flex-1 place-items-center overflow-hidden bg-black"

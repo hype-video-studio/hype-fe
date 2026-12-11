@@ -266,6 +266,7 @@ function checkPhoto(image: unknown, index: number) {
               v-if="source"
               :src="source"
               :alt="`${saved.place} ${saved.photo?.origin === 'AI' ? 'AI 생성 이미지' : '참조 사진'}`"
+              title="영상 생성용 참조 사진"
               :width="80"
               :height="45"
               loading="lazy"
