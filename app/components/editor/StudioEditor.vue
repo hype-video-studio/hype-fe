@@ -2150,10 +2150,11 @@ function keepFileDropInWorkspace(event: DragEvent) {
           <h2
             class="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold"
           >
-            <Monitor :size="15" class="shrink-0" /> 뷰어
+            <Monitor :size="15" class="shrink-0" />
+            <span class="shrink-0 whitespace-nowrap">뷰어</span>
             <span
               v-if="!desktop && cuts[complete ? active : previewPhoto]?.place"
-              class="ml-auto truncate font-normal text-(--edit-secondary)"
+              class="ml-auto min-w-0 truncate font-normal text-(--edit-secondary)"
               >{{ cuts[complete ? active : previewPhoto].place }}</span
             >
           </h2>
