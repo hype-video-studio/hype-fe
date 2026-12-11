@@ -41,8 +41,11 @@ type Props = {
 const props = defineProps<Props>();
 const id = useId();
 defineExpose({
-  focusCut: (index: number) =>
-    document.getElementById(`${id}-cut-${index}`)?.focus()
+  focusCut: (index: number) => {
+    const button = document.getElementById(`${id}-cut-${index}`);
+    button?.closest('li')?.scrollIntoView({ block: 'nearest' });
+    button?.focus({ preventScroll: true });
+  }
 });
 const target = computed(() =>
   props.draft?.kind === 'cut'
