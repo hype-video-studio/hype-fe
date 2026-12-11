@@ -1127,7 +1127,8 @@ function metadataLoaded() {
   seek(time.value);
 }
 function timelineThumbnail(index: number) {
-  if (pictureTimeline.view) return sourceStill(index);
+  const still = pictureTimeline.view ? sourceStill(index) : undefined;
+  if (still) return still;
   return hasPhoto(index) ? photoSrc(index) : undefined;
 }
 function timelineFrame(frame: number) {
