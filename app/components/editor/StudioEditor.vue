@@ -13,6 +13,7 @@ import {
   FileText,
   Film,
   FolderOpen,
+  Image as ImageIcon,
   ListVideo,
   LoaderCircle,
   Maximize,
@@ -773,7 +774,7 @@ const mediaCards = computed(() => {
         return {
           start: segment.startSecond,
           end: segment.endSecond,
-          title: `영상 ${index + 1}`,
+          title: `${props.view.status === 'REVIEW' ? '예정 클립' : '영상'} ${index + 1}`,
           detail:
             lastCut === firstCut
               ? `컷 ${firstCut}`
@@ -1579,10 +1580,14 @@ function keepFileDropInWorkspace(event: DragEvent) {
                 >
               </div>
               <span class="mt-2 flex items-center gap-2 text-xs"
-                ><Film :size="13" class="shrink-0" aria-hidden="true" /><span
-                  class="truncate"
-                  :title="card.title"
-                  >{{ card.title }}</span
+                ><component
+                  :is="hasRenderedClip ? Film : ImageIcon"
+                  :size="13"
+                  class="shrink-0"
+                  aria-hidden="true"
+                /><span class="truncate" :title="card.title">{{
+                  card.title
+                }}</span
                 ><span
                   v-if="card.detail"
                   class="ml-auto shrink-0 text-[10px] text-(--edit-secondary)"
@@ -1716,17 +1721,26 @@ function keepFileDropInWorkspace(event: DragEvent) {
         label="미디어 너비"
       /><Cell :column="1" :row="0" :class="panel"
         ><header
-          class="flex h-11 shrink-0 items-center justify-between gap-2 px-4"
+          class="flex h-11 shrink-0 items-center justify-between gap-1 px-3 sm:gap-2 sm:px-4"
         >
-          <h2 class="flex items-center gap-2 text-xs font-semibold">
-            <Sparkle :size="15" aria-hidden="true" />
-            {{ pictureTimeline.reordered ? '원본 영상 대본' : '영상 대본' }}
+          <h2
+            class="flex shrink-0 items-center gap-1.5 text-xs font-semibold whitespace-nowrap"
+          >
+            <Sparkle :size="15" class="shrink-0" aria-hidden="true" />
+            {{
+              pictureTimeline.reordered
+                ? desktop
+                  ? '원본 영상 대본'
+                  : '원본 대본'
+                : '영상 대본'
+            }}
           </h2>
           <span
             v-if="pictureTimeline.reordered"
+            title="재생 순서는 타임라인 기준"
             class="text-xs break-keep text-(--edit-secondary)"
           >
-            재생 순서는 타임라인 기준
+            {{ desktop ? '재생 순서는 타임라인 기준' : '타임라인 순서' }}
           </span>
         </header>
         <div
@@ -2484,9 +2498,11 @@ function keepFileDropInWorkspace(event: DragEvent) {
               <div
                 class="relative flex h-7 justify-between border-b border-(--edit-separator) text-[10px] text-(--edit-secondary)"
               >
-                <span v-for="s in [0, 5, 10, 15, 20, 25, 30]" :key="s">{{
-                  timecode(s)
-                }}</span><input
+                <span
+                  v-for="s in [0, 5, 10, 15, 20, 25, 30]"
+                  :key="s"
+                  class="first:pl-2"
+                  >{{ timecode(s) }}</span><input
                   aria-label="타임라인 재생 위치"
                   type="range"
                   :min="0"
