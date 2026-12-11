@@ -396,7 +396,7 @@ const pictureUrl = computed(
 const needsPictureRender = computed(
   () => pictureTimeline.needsRender && !renderedPicture.value
 );
-const captionVisible = shallowRef(false);
+const captionVisible = shallowRef(true);
 const currentPicture = computed(() =>
   pictureAt(pictureTimeline.positions, audioFrame.value)
 );
@@ -408,13 +408,19 @@ const sourceCutIndex = computed(() => {
   );
   return index >= 0 ? index : undefined;
 });
-const captionTrack = computed(
+const captionCues = computed(
   () =>
     pictureTimeline.draft?.captions ??
     timelineCaptions(
       pictureTimeline.draft?.clips ?? [],
       pictureTimeline.view?.sourceCuts ?? []
     )
+);
+const captionsEnabled = computed(
+  () => pictureTimeline.draft?.captionsEnabled !== false
+);
+const captionTrack = computed(() =>
+  captionsEnabled.value ? captionCues.value : []
 );
 const captionPlacementError = shallowRef('');
 watch(timelineEndpoint, () => {
@@ -546,8 +552,17 @@ function removeVisual(id: string) {
 }
 
 function updateCaptions(captions: CaptionCue[] | null) {
+  historyTrack.value = 'picture';
   captionPlacementError.value = '';
   pictureTimeline.edit({ captions });
+}
+
+function toggleCaptions() {
+  historyTrack.value = 'picture';
+  captionPlacementError.value = '';
+  const enabled = !captionsEnabled.value;
+  pictureTimeline.edit({ captionsEnabled: enabled });
+  if (enabled) captionVisible.value = true;
 }
 
 function startCaptionDrag(event: DragEvent, cue: CaptionCue) {
@@ -570,6 +585,7 @@ function allowCaptionDrop(event: DragEvent) {
   if (
     !timelineBusy.value &&
     !pictureTimeline.conflict &&
+    captionsEnabled.value &&
     event.dataTransfer?.types.includes(CAPTION_MEDIA_DRAG)
   ) {
     event.preventDefault();
@@ -581,6 +597,7 @@ function dropCaption(event: DragEvent) {
   if (
     timelineBusy.value ||
     pictureTimeline.conflict ||
+    !captionsEnabled.value ||
     !event.dataTransfer?.types.includes(CAPTION_MEDIA_DRAG)
   )
     return;
@@ -1039,12 +1056,8 @@ function timelineFrame(frame: number) {
   return props.url + '/timeline/frames/' + frame + versionQuery.value;
 }
 function downloadCaptions() {
-  if (!pictureTimeline.draft || !pictureTimeline.view) return;
-  const captions = captionsFile(
-    pictureTimeline.draft.clips,
-    pictureTimeline.view.sourceCuts,
-    pictureTimeline.draft.captions
-  );
+  if (!captionTrack.value.length) return;
+  const captions = captionsFile(captionTrack.value);
   const url = URL.createObjectURL(new Blob([captions], { type: 'text/vtt' }));
   const link = document.createElement('a');
   link.href = url;
@@ -1055,7 +1068,8 @@ function downloadCaptions() {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 async function downloadEdit() {
-  if (timelineBusy.value) return;
+  if (timelineBusy.value || !audioEditor.ready || pictureTimeline.loading)
+    return;
   exporting.value = true;
   const source = timelineEndpoint.value;
   const version = effectiveVersion.value ?? null;
@@ -1347,7 +1361,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
         <StudioCaptionMedia
           v-else-if="mediaTab === 'caption' && pictureTimeline.view"
           :key="timelineEndpoint ?? ''"
-          :cues="captionTrack"
+          :cues="captionCues"
           :custom="pictureTimeline.draft?.captions != null"
           :frame="audioFrame"
           :busy="timelineBusy || pictureTimeline.conflict"
@@ -1885,17 +1899,21 @@ function keepFileDropInWorkspace(event: DragEvent) {
             >
               대본 다시 시도</button
             ><button
-              v-if="
-                complete &&
-                (audioEditor.modifiedSound || pictureTimeline.edited)
-              "
+              v-if="complete && (timelineEndpoint || audioEditor.modifiedSound)"
               :class="action"
               type="button"
-              :disabled="timelineBusy"
+              :disabled="
+                timelineBusy ||
+                !audioEditor.ready ||
+                pictureTimeline.loading ||
+                Boolean(timelineEndpoint && !pictureTimeline.view) ||
+                pictureTimeline.conflict ||
+                audioEditor.conflict
+              "
               @click="downloadEdit"
             >
               <ArrowDownToLine :size="14" aria-hidden="true" />
-              {{ exporting ? '편집 영상 만드는 중…' : '편집 영상 다운로드' }}
+              {{ exporting ? '편집 영상 만드는 중…' : '영상 다운로드' }}
             </button>
             <a
               v-else-if="complete"
@@ -1948,8 +1966,12 @@ function keepFileDropInWorkspace(event: DragEvent) {
             </button>
             <a
               v-if="
+                captionTrack.length &&
+                !pictureTimeline.dirty &&
                 audioEditor.lastExport &&
-                audioEditor.lastExport.version === (effectiveVersion ?? null)
+                audioEditor.lastExport.version === (effectiveVersion ?? null) &&
+                audioEditor.lastExport.timelineRevision ===
+                  pictureTimeline.draft?.revision
               "
               :href="audioEditor.lastExport.caption"
               class="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-(--edit-separator) px-2 text-xs focus-visible:outline-(--edit-accent)"
@@ -2066,7 +2088,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
           </p>
           <p
             v-if="captionVisible && caption"
-            class="pointer-events-none absolute bottom-[10%] max-w-[min(85%,48vh)] rounded bg-black/85 px-2 py-1 text-center text-sm whitespace-pre-line text-white"
+            class="pointer-events-none absolute bottom-[17%] max-w-[min(85%,48vh)] rounded bg-black/85 px-2 py-1 text-center text-sm whitespace-pre-line text-white"
           >
             {{ caption }}
           </p>
@@ -2153,7 +2175,8 @@ function keepFileDropInWorkspace(event: DragEvent) {
             v-if="pictureTimeline.view"
             type="button"
             :class="tool"
-            aria-label="자막"
+            aria-label="자막 미리보기"
+            :disabled="!captionTrack.length"
             :aria-pressed="captionVisible"
             @click="captionVisible = !captionVisible"
           >
@@ -2165,6 +2188,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
             :class="tool"
             aria-label="편집 자막 다운로드"
             title="자막 파일 다운로드"
+            :disabled="!captionTrack.length"
             @click="downloadCaptions"
           >
             <FileText :size="14" aria-hidden="true" />
@@ -2386,36 +2410,67 @@ function keepFileDropInWorkspace(event: DragEvent) {
               >
                 {{ pictureTimeline.error }}
               </p>
-              <ol
-                v-if="mediaTab === 'caption' && captionTrack.length"
+              <section
+                v-if="pictureTimeline.view"
                 aria-label="자막 트랙"
-                class="relative mt-1 h-7"
-                @dragover="allowCaptionDrop"
-                @drop="dropCaption"
+                class="mt-1"
               >
-                <li
-                  v-for="cue in captionTrack"
-                  :key="cue.startFrame"
-                  class="absolute inset-y-0"
-                  :style="{
-                    left: (cue.startFrame / TOTAL_FRAMES) * 100 + '%',
-                    width:
-                      ((cue.endFrame - cue.startFrame) / TOTAL_FRAMES) * 100 +
-                      '%'
-                  }"
-                >
+                <div class="flex items-center gap-2 px-1 text-[10px]">
                   <button
                     type="button"
-                    class="size-full cursor-pointer truncate rounded-sm border border-(--edit-separator) bg-white/10 px-1 text-left text-[10px] focus-visible:outline-(--edit-accent)"
-                    :draggable="!timelineBusy && !pictureTimeline.conflict"
-                    :title="cue.text"
-                    @click="seek(cue.startFrame / fps)"
-                    @dragstart="startCaptionDrag($event, cue)"
+                    class="cursor-pointer py-1 hover:underline focus-visible:outline-(--edit-accent)"
+                    aria-label="자막 편집 열기"
+                    @click="mediaTab = 'caption'"
                   >
-                    {{ cue.text }}
+                    자막
                   </button>
-                </li>
-              </ol>
+                  <span class="opacity-60">
+                    {{
+                      !captionsEnabled
+                        ? '꺼짐'
+                        : pictureTimeline.draft?.captions != null
+                          ? '직접 편집'
+                          : '자동'
+                    }}
+                  </span>
+                  <button
+                    type="button"
+                    class="cursor-pointer rounded border border-(--edit-separator) px-1.5 py-0.5 hover:bg-white/10 focus-visible:outline-(--edit-accent) disabled:opacity-40"
+                    :disabled="timelineBusy || pictureTimeline.conflict"
+                    @click="toggleCaptions"
+                  >
+                    {{ captionsEnabled ? '자막 끄기' : '자막 켜기' }}
+                  </button>
+                </div>
+                <ol
+                  class="relative h-7 rounded-sm border border-(--edit-separator)"
+                  @dragover="allowCaptionDrop"
+                  @drop="dropCaption"
+                >
+                  <li
+                    v-for="cue in captionTrack"
+                    :key="cue.startFrame"
+                    class="absolute inset-y-0"
+                    :style="{
+                      left: (cue.startFrame / TOTAL_FRAMES) * 100 + '%',
+                      width:
+                        ((cue.endFrame - cue.startFrame) / TOTAL_FRAMES) * 100 +
+                        '%'
+                    }"
+                  >
+                    <button
+                      type="button"
+                      class="size-full cursor-pointer truncate rounded-sm border border-(--edit-separator) bg-white/10 px-1 text-left text-[10px] focus-visible:outline-(--edit-accent)"
+                      :draggable="!timelineBusy && !pictureTimeline.conflict"
+                      :title="cue.text"
+                      @click="seek(cue.startFrame / fps)"
+                      @dragstart="startCaptionDrag($event, cue)"
+                    >
+                      {{ cue.text }}
+                    </button>
+                  </li>
+                </ol>
+              </section>
               <StudioStoryboardLane
                 v-if="
                   !busy &&

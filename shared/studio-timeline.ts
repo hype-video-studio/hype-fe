@@ -31,6 +31,7 @@ export type PictureArrangement = {
   clips: PictureClip[];
   markers: TimelineMarker[];
   captions?: CaptionCue[] | null;
+  captionsEnabled?: boolean;
   visuals?: VisualClip[];
 };
 
@@ -80,6 +81,7 @@ export function samePictureEdit(
     ) &&
     JSON.stringify(left.captions ?? null) ===
       JSON.stringify(right.captions ?? null) &&
+    (left.captionsEnabled !== false) === (right.captionsEnabled !== false) &&
     JSON.stringify(left.visuals ?? []) === JSON.stringify(right.visuals ?? [])
   );
 }
@@ -285,7 +287,7 @@ export function timelineCaptions(
     for (const source of cuts) {
       const first = Math.max(clip.sourceInFrame, source.startFrame);
       const end = Math.min(clip.sourceOutFrame, source.endFrame);
-      const text = source.caption?.trim();
+      const text = source.caption?.trim().replace(/\s+/g, ' ');
       if (first >= end || !text) continue;
       const startFrame = timelineStart + first - clip.sourceInFrame;
       const endFrame = timelineStart + end - clip.sourceInFrame;
@@ -303,20 +305,14 @@ function cueTimestamp(frame: number) {
   return `00:00:${String(Math.floor(milliseconds / 1000)).padStart(2, '0')}.${String(milliseconds % 1000).padStart(3, '0')}`;
 }
 
-export function captionsFile(
-  clips: PictureClip[],
-  cuts: PictureSourceCut[],
-  captions?: CaptionCue[] | null
-) {
-  const cues = (captions ?? timelineCaptions(clips, cuts)).map(
-    ({ startFrame, endFrame, text }) => {
-      const safe = (captions == null ? text.replace(/\s+/g, ' ') : text)
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;');
-      return `${cueTimestamp(startFrame)} --> ${cueTimestamp(endFrame)}\n${safe}\n`;
-    }
-  );
+export function captionsFile(captions: CaptionCue[]) {
+  const cues = captions.map(({ startFrame, endFrame, text }) => {
+    const safe = text
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;');
+    return `${cueTimestamp(startFrame)} --> ${cueTimestamp(endFrame)}\n${safe}\n`;
+  });
   return 'WEBVTT\n\n' + cues.join('\n');
 }
 

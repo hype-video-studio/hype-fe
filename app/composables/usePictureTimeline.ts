@@ -41,25 +41,6 @@ export function usePictureTimeline(endpoint: () => string | null) {
   const saving = shallowRef(false);
   const reloadCount = shallowRef(0);
   const dirty = computed(() => !samePictureEdit(draft.value, saved.value));
-  const edited = computed(() => {
-    if (!draft.value || !view.value) return false;
-    const original = view.value.original.clips;
-    const clips = draft.value.clips;
-    return (
-      Boolean(draft.value.visuals?.length) ||
-      clips.length !== original.length ||
-      clips.some((clip, index) => {
-        const baseline = original[index];
-        return (
-          clip.id !== baseline.id ||
-          clip.sourceInFrame !== baseline.sourceInFrame ||
-          clip.sourceOutFrame !== baseline.sourceOutFrame ||
-          clip.cutIndex !== baseline.cutIndex ||
-          Boolean(clip.fadeInFrames || clip.fadeOutFrames)
-        );
-      })
-    );
-  });
   const positions = computed(() => picturePositions(draft.value?.clips ?? []));
   const reordered = computed(() =>
     Boolean(draft.value && !followsSource(draft.value.clips))
@@ -146,7 +127,10 @@ export function usePictureTimeline(endpoint: () => string | null) {
 
   function edit(
     changes: Partial<
-      Pick<PictureArrangement, 'clips' | 'markers' | 'captions' | 'visuals'>
+      Pick<
+        PictureArrangement,
+        'clips' | 'markers' | 'captions' | 'captionsEnabled' | 'visuals'
+      >
     >
   ) {
     if (!draft.value || saving.value || loading.value || conflict.value) return;
@@ -234,7 +218,6 @@ export function usePictureTimeline(endpoint: () => string | null) {
     positions,
     reordered,
     needsRender,
-    edited,
     conflict,
     error,
     loading,

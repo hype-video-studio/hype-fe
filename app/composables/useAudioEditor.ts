@@ -84,6 +84,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
   const lastExport = shallowRef<{
     caption: string;
     version: string | null;
+    timelineRevision?: number;
   } | null>(null);
   const dirty = computed(
     () => saved.value !== null && !sameAudioEdit(draft.value, saved.value)
@@ -328,14 +329,18 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
       });
       if (response.status === 409 && !signal.aborted) throw saveConflict();
       if (!response.ok)
-        throw Error('음악을 합친 영상을 만들지 못했어요. 다시 시도해 주세요.');
+        throw Error('편집 영상을 내보내지 못했어요. 다시 시도해 주세요.');
       const { id, captions }: { id: string; captions?: boolean } =
         await response.json();
       if (signal.aborted) return;
       const link = document.createElement('a');
       link.href = current + '/exports/' + encodeURIComponent(id);
       lastExport.value = captions
-        ? { caption: link.href + '/captions', version: picture.version }
+        ? {
+            caption: link.href + '/captions',
+            version: picture.version,
+            timelineRevision: picture.timelineRevision
+          }
         : null;
       link.download = '';
       document.body.append(link);

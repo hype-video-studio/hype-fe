@@ -148,7 +148,7 @@ async function importFile(event: Event) {
         :disabled="busy"
         @click="showReset = !showReset"
       >
-        대본 자막 복원
+        자동 자막으로 복원
       </button>
     </div>
     <div
@@ -178,7 +178,7 @@ async function importFile(event: Event) {
       v-if="showReset"
       class="space-y-1 rounded border border-(--edit-separator) p-2"
     >
-      <p>지금 편집한 자막을 대본에서 다시 가져옵니다.</p>
+      <p>편집한 자막을 지우고 컷 순서에 맞춰 자동 자막을 배치합니다.</p>
       <button
         type="button"
         :class="button"

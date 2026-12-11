@@ -11,7 +11,8 @@ import {
   rollPicture,
   samePictureEdit,
   snapPictureFrame,
-  splitPicture
+  splitPicture,
+  timelineCaptions
 } from '../shared/studio-timeline';
 
 const clips = [
@@ -85,12 +86,9 @@ describe('picture timeline', () => {
       endFrame: clips[index].sourceOutFrame
     }));
     const fragments = splitPicture(movePicture(clips, 'two', 0), 1, 'fragment');
-    expect(captionsFile(fragments, labels)).toContain(
-      '00:00:00.000 --> 00:00:05.000\nB &amp; C'
-    );
-    expect(captionsFile(fragments, labels)).toContain(
-      '00:00:05.000 --> 00:00:09.000\nA &lt; B'
-    );
+    const vtt = captionsFile(timelineCaptions(fragments, labels));
+    expect(vtt).toContain('00:00:00.000 --> 00:00:05.000\nB &amp; C');
+    expect(vtt).toContain('00:00:05.000 --> 00:00:09.000\nA &lt; B');
   });
   it('recognizes an already committed draft when only the revision and default fade fields differ', () => {
     const draft = {
@@ -115,6 +113,12 @@ describe('picture timeline', () => {
       })
     ).toBe(false);
     expect(samePictureEdit(draft, { ...saved, markers: [] })).toBe(false);
+    expect(samePictureEdit(draft, { ...saved, captionsEnabled: false })).toBe(
+      false
+    );
+    expect(samePictureEdit(draft, { ...saved, captionsEnabled: true })).toBe(
+      true
+    );
   });
 
   it('imports SRT and VTT with project-frame timing and preserves manual line breaks', () => {
@@ -124,7 +128,7 @@ describe('picture timeline', () => {
     expect(captions).toEqual([
       { startFrame: 72, endFrame: 120, text: '안녕\n서울' }
     ]);
-    const vtt = captionsFile(clips, [], captions);
+    const vtt = captionsFile(captions);
     expect(parseCaptionFile(vtt)).toEqual(captions);
     expect(() =>
       parseCaptionFile(`${vtt}\n00:00:04.000 --> 00:00:06.000\n겹침`)
