@@ -182,8 +182,9 @@ async function request(
     return;
   pending.value = true;
   error.value = '';
+  const endpoint = url.value;
   try {
-    const response = await fetch(url.value + '/' + action, {
+    const response = await fetch(endpoint + '/' + action, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -195,16 +196,20 @@ async function request(
       error.value =
         '오늘의 대본 생성 한도에 도달했어요. 내일 다시 시도해 주세요.';
     } else if (response.status === 503) {
+      if (action === 'video' && (await restoreVideoReceipt(endpoint))) return;
       error.value =
         action === 'script'
           ? '대본 생성 서비스가 아직 연결되지 않았어요.'
           : '영상 또는 음악 생성 서비스에 연결할 수 없어요. 편집 화면에서 MP3를 넣을 수 있어요.';
     } else if (response.status === 409 && action === 'video') {
-      const latest = await fetch(url.value, {
+      const latest = await fetch(endpoint, {
         credentials: 'include',
         cache: 'no-store'
       });
-      if (latest.ok) view.value = await latest.json();
+      if (latest.ok) {
+        const updated: StudioView = await latest.json();
+        if (endpoint === url.value) view.value = updated;
+      }
       error.value =
         '최신 대본, 사진, 음원과 영상 요청 계획을 확인한 뒤 다시 시도해 주세요.';
     } else if (!response.ok) {
@@ -213,12 +218,36 @@ async function request(
       view.value = await response.json();
     }
   } catch {
+    if (action === 'video' && (await restoreVideoReceipt(endpoint))) return;
     error.value =
       action === 'video'
         ? '영상 요청의 접수 상태를 확인해 주세요. 편집 화면을 새로고침하면 최신 상태가 표시돼요.'
         : '요청을 완료하지 못했어요. 다시 시도해 주세요.';
   } finally {
     pending.value = false;
+  }
+}
+
+async function restoreVideoReceipt(endpoint: string) {
+  try {
+    const response = await fetch(endpoint, {
+      credentials: 'include',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(2500)
+    });
+    if (!response.ok) return false;
+    const updated: StudioView = await response.json();
+    if (
+      endpoint !== url.value ||
+      (updated.status !== 'VIDEO_PENDING' &&
+        updated.status !== 'VIDEO_UNCERTAIN' &&
+        updated.status !== 'COMPLETE')
+    )
+      return false;
+    view.value = updated;
+    return true;
+  } catch {
+    return false;
   }
 }
 async function saveScript(script: Script, revision: string | null) {
