@@ -819,6 +819,9 @@ const canRedo = computed(() =>
     redoPlan.value?.available &&
     displayDefault.value &&
     !busy.value &&
+    !pictureTimeline.loading &&
+    !pictureTimeline.saving &&
+    !pictureTimeline.conflict &&
     !props.uploading &&
     !props.saving &&
     !props.recovering &&
@@ -859,11 +862,15 @@ const renderedClips = computed(
     ).length
 );
 async function confirmRedo() {
-  if (!redo.value || !requestCount.value || !canRedo.value) return;
+  const selection = redo.value;
+  const count = requestCount.value;
+  if (!selection || !count || !canRedo.value) return;
+  if (pictureTimeline.dirty && !(await pictureTimeline.persist())) return;
+  if (redo.value !== selection || !canRedo.value) return;
   const clipIndex =
-    redo.value.choice === 'full' ? undefined : redo.value.choice.index;
-  if (await props.onRedo(redo.value.requestId, clipIndex, requestCount.value)) {
-    preview.value = redo.value.requestId;
+    selection.choice === 'full' ? undefined : selection.choice.index;
+  if (await props.onRedo(selection.requestId, clipIndex, count)) {
+    preview.value = selection.requestId;
     chosenMedia.value = null;
     redo.value = null;
   }
@@ -2548,7 +2555,13 @@ function keepFileDropInWorkspace(event: DragEvent) {
                 :scope="timelineEndpoint ?? ''"
                 @review-join="reviewJoin"
                 @focusin="historyTrack = 'picture'"
-                @seek="(frame) => seek(frame / fps)"
+                @seek="
+                  (frame) => {
+                    chosenMedia = null;
+                    redo = null;
+                    seek(frame / fps);
+                  }
+                "
                 @visual-drop="
                   (event, frame) => dropVisual(event, 'REPLACEMENT', frame)
                 "
