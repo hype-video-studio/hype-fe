@@ -16,17 +16,23 @@ const props = defineProps<{
 const emit = defineEmits<{ approve: [revision: string] }>();
 const dialog = shallowRef<HTMLDialogElement | null>(null);
 const title = useId();
-const revision = shallowRef<string | null>(null);
+const quote = shallowRef<{
+  revision: string;
+  plan: typeof props.plan;
+  sound: string;
+} | null>(null);
+const quotedPlan = computed(() => quote.value?.plan);
 const usd = new Intl.NumberFormat('en-US', {
   style: 'currency',
-  currency: 'USD'
+  currency: 'USD',
+  maximumFractionDigits: 6
 });
 const requests = computed(() => {
-  const plan = props.plan;
-  if (!plan) return [];
-  if (!plan.segmentStatuses?.length) return plan.segments;
-  return plan.segments.filter((_, index) => {
-    const status = plan.segmentStatuses?.[index];
+  const current = quotedPlan.value;
+  if (!current) return [];
+  if (!current.segmentStatuses?.length) return current.segments;
+  return current.segments.filter((_, index) => {
+    const status = current.segmentStatuses?.[index];
     return status === 'WAITING' || status === 'FAILED';
   });
 });
@@ -37,12 +43,12 @@ const sound = computed(() => {
 });
 
 function open(current: string) {
-  revision.value = current;
+  quote.value = { revision: current, plan: props.plan, sound: sound.value };
   dialog.value?.showModal();
 }
 function approve() {
-  if (!props.canConfirm || !revision.value) return;
-  const accepted = revision.value;
+  if (!props.canConfirm || !quote.value) return;
+  const accepted = quote.value.revision;
   dialog.value?.close();
   emit('approve', accepted);
 }
@@ -57,12 +63,12 @@ defineExpose({ open });
   >
     <h2 :id="title" class="mb-3 font-semibold">영상 생성 계획</h2>
     <p class="text-white/75">
-      {{ videoProviderName(plan?.provider) }} · {{ sound }}
+      {{ videoProviderName(quotedPlan?.provider) }} · {{ quote?.sound }}
     </p>
     <p v-if="requests.length" class="mt-2">
       새 영상 요청 {{ requests.length }}건 ·
       {{
-        plan?.newWork?.seconds ??
+        quotedPlan?.newWork?.seconds ??
         requests.reduce((total, segment) => total + segment.renderSeconds, 0)
       }}초
     </p>
@@ -77,9 +83,26 @@ defineExpose({ open });
         }}
       </li>
     </ol>
-    <p v-if="plan?.newWork?.estimatedUsd != null" class="mt-2">
-      영상 예상 정가 {{ usd.format(plan.newWork.estimatedUsd) }}
+    <p v-if="quotedPlan?.estimatedTotalUsd != null" class="mt-2">
+      이번 요청 예상 정가 {{ usd.format(quotedPlan.estimatedTotalUsd) }}
+      <span v-if="quotedPlan.newAudio" class="text-xs text-white/70">
+        · 새 음원 1건 포함
+      </span>
     </p>
+    <div v-else class="mt-2 space-y-1">
+      <p v-if="quotedPlan?.newWork?.estimatedUsd != null">
+        영상 예상 정가 {{ usd.format(quotedPlan.newWork.estimatedUsd) }}
+      </p>
+      <p v-else-if="requests.length">영상 요금 확인 필요</p>
+      <p v-if="quotedPlan?.newAudio" class="text-xs text-white/70">
+        새 음원 1건 ·
+        {{
+          quotedPlan.newAudio.estimatedUsd == null
+            ? '음원 요금 확인 필요'
+            : usd.format(quotedPlan.newAudio.estimatedUsd)
+        }}
+      </p>
+    </div>
     <div class="mt-4 flex justify-end gap-2">
       <button
         type="button"

@@ -63,6 +63,8 @@ export type VideoPlan = {
   maximumReferences: number | null;
   continuityBreaks?: number[];
   newWork?: VideoWork | null;
+  newAudio?: { provider: string | null; estimatedUsd?: number } | null;
+  estimatedTotalUsd?: number;
   provider?: string | null;
 };
 
