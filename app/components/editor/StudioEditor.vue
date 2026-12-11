@@ -162,7 +162,7 @@ const desktopRows = [
   { defaultSize: '30%', minSize: 170 }
 ];
 const mobileRows = [
-  { defaultSize: 216, minSize: 100 },
+  { defaultSize: 248, minSize: 100 },
   { minSize: 260 },
   { defaultSize: '35%', minSize: 210 }
 ];
@@ -218,6 +218,7 @@ const props = defineProps<Props>();
 const editHintId = useId();
 const video = shallowRef<HTMLVideoElement | null>(null);
 const viewer = shallowRef<HTMLDivElement | null>(null);
+const mobileExports = shallowRef<HTMLDivElement | null>(null);
 const time = shallowRef(0);
 const draft = shallowRef<ScriptDraft | null>(null);
 const storyboardDirty = shallowRef(false);
@@ -1723,7 +1724,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
           </h2>
           <span
             v-if="pictureTimeline.reordered"
-            class="text-xs text-(--edit-secondary)"
+            class="text-xs break-keep text-(--edit-secondary)"
           >
             재생 순서는 타임라인 기준
           </span>
@@ -1784,7 +1785,12 @@ function keepFileDropInWorkspace(event: DragEvent) {
           ></template>
         </div>
         <div
-          class="shrink-0 space-y-2 border-t border-(--edit-separator) px-3 py-2"
+          class="shrink-0 space-y-2 px-3"
+          :class="
+            complete && !desktop
+              ? ''
+              : 'border-t border-(--edit-separator) py-2'
+          "
         >
           <div
             v-if="preparing || (review && missing > 0)"
@@ -1984,36 +1990,82 @@ function keepFileDropInWorkspace(event: DragEvent) {
               type="button"
               @click="onRetryScript"
             >
-              대본 다시 시도</button
-            ><button
-              v-if="complete && (timelineEndpoint || audioEditor.modifiedSound)"
-              :class="action"
-              type="button"
-              :disabled="
-                timelineBusy ||
-                !audioEditor.ready ||
-                pictureTimeline.loading ||
-                Boolean(timelineEndpoint && !pictureTimeline.view) ||
-                pictureTimeline.conflict ||
-                audioEditor.conflict
-              "
-              @click="downloadEdit"
-            >
-              <ArrowDownToLine :size="14" aria-hidden="true" />
-              {{ exporting ? '편집 영상 만드는 중…' : '영상 다운로드' }}
+              대본 다시 시도
             </button>
-            <a
-              v-else-if="complete"
-              :class="action"
-              :href="
-                url +
-                '/video' +
-                (versionQuery ? versionQuery + '&' : '?') +
-                'download=true'
-              "
-              ><ArrowDownToLine :size="14" aria-hidden="true" /> 영상
-              다운로드</a
-            ><button
+            <Teleport
+              :to="mobileExports ?? 'body'"
+              :disabled="desktop || !mobileExports"
+            >
+              <button
+                v-if="
+                  complete && (timelineEndpoint || audioEditor.modifiedSound)
+                "
+                :class="desktop ? action : tool"
+                type="button"
+                :aria-label="
+                  exporting ? '편집 영상 만드는 중' : '영상 다운로드'
+                "
+                title="영상 다운로드"
+                :disabled="
+                  timelineBusy ||
+                  !audioEditor.ready ||
+                  pictureTimeline.loading ||
+                  Boolean(timelineEndpoint && !pictureTimeline.view) ||
+                  pictureTimeline.conflict ||
+                  audioEditor.conflict
+                "
+                @click="downloadEdit"
+              >
+                <LoaderCircle
+                  v-if="!desktop && exporting"
+                  :size="14"
+                  class="animate-spin motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+                <ArrowDownToLine v-else :size="14" aria-hidden="true" />
+                <span v-if="desktop">
+                  {{ exporting ? '편집 영상 만드는 중…' : '영상 다운로드' }}
+                </span>
+              </button>
+              <a
+                v-else-if="complete"
+                :class="desktop ? action : tool"
+                aria-label="영상 다운로드"
+                title="영상 다운로드"
+                :href="
+                  url +
+                  '/video' +
+                  (versionQuery ? versionQuery + '&' : '?') +
+                  'download=true'
+                "
+              >
+                <ArrowDownToLine :size="14" aria-hidden="true" />
+                <span v-if="desktop">영상 다운로드</span>
+              </a>
+              <a
+                v-if="
+                  captionTrack.length &&
+                  !pictureTimeline.dirty &&
+                  audioEditor.lastExport &&
+                  audioEditor.lastExport.version ===
+                    (effectiveVersion ?? null) &&
+                  audioEditor.lastExport.timelineRevision ===
+                    pictureTimeline.draft?.revision
+                "
+                :href="audioEditor.lastExport.caption"
+                :class="
+                  desktop
+                    ? 'inline-flex min-h-9 items-center gap-1.5 rounded-md border border-(--edit-separator) px-2 text-xs focus-visible:outline-(--edit-accent)'
+                    : tool
+                "
+                aria-label="방금 내보낸 영상의 자막"
+                title="방금 내보낸 영상의 자막"
+              >
+                <FileText :size="13" aria-hidden="true" />
+                <span v-if="desktop">방금 내보낸 영상의 자막</span>
+              </a>
+            </Teleport>
+            <button
               v-if="
                 !preparing &&
                 script &&
@@ -2047,22 +2099,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
               @approve="approveGeneration"
               @inspect-cut="inspectGenerationCut"
             />
-            <a
-              v-if="
-                captionTrack.length &&
-                !pictureTimeline.dirty &&
-                audioEditor.lastExport &&
-                audioEditor.lastExport.version === (effectiveVersion ?? null) &&
-                audioEditor.lastExport.timelineRevision ===
-                  pictureTimeline.draft?.revision
-              "
-              :href="audioEditor.lastExport.caption"
-              class="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-(--edit-separator) px-2 text-xs focus-visible:outline-(--edit-accent)"
-            >
-              <FileText :size="13" aria-hidden="true" /> 방금 내보낸 영상의 자막
-            </a>
-          </div>
-        </div></Cell
+          </div></div></Cell
       ><Gridline
         v-if="desktop"
         key="viewer-column"
@@ -2083,14 +2120,25 @@ function keepFileDropInWorkspace(event: DragEvent) {
         :row="desktop ? 0 : 1"
         :columnSpan="desktop ? 1 : 2"
         :class="panel"
-        ><h2 :class="heading">
-          <Monitor :size="15" /> 뷰어
-          <span
-            v-if="!desktop && cuts[complete ? active : previewPhoto]?.place"
-            class="ml-auto max-w-[70%] truncate font-normal text-(--edit-secondary)"
-            >{{ cuts[complete ? active : previewPhoto].place }}</span
+        ><div class="flex h-11 shrink-0 items-center gap-2 px-4">
+          <h2
+            class="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold"
           >
-        </h2>
+            <Monitor :size="15" class="shrink-0" /> 뷰어
+            <span
+              v-if="!desktop && cuts[complete ? active : previewPhoto]?.place"
+              class="ml-auto truncate font-normal text-(--edit-secondary)"
+              >{{ cuts[complete ? active : previewPhoto].place }}</span
+            >
+          </h2>
+          <div
+            v-if="!desktop && complete"
+            ref="mobileExports"
+            role="group"
+            aria-label="영상 내보내기"
+            class="flex shrink-0 items-center"
+          />
+        </div>
         <div
           ref="viewer"
           class="relative grid min-h-40 flex-1 place-items-center overflow-hidden bg-black"
@@ -2358,7 +2406,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
                   ? `요청당 최대 ${videoPlan.maximumSeconds}초 · 사진 ${videoPlan.maximumReferences}장`
                   : undefined
               "
-              >영상 요청 {{ videoPlan.segments.length }}회</span
+              >생성 예정 {{ videoPlan.segments.length }}건</span
             ><span class="hidden sm:inline">{{
               frameTimecode(TOTAL_SECONDS)
             }}</span></span
