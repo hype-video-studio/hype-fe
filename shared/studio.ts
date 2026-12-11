@@ -63,7 +63,21 @@ export type VideoPlan = {
   maximumReferences: number | null;
   continuityBreaks?: number[];
   newWork?: VideoWork | null;
+  provider?: string | null;
 };
+
+export function videoProviderName(provider?: string | null) {
+  switch (provider) {
+    case 'agnes-video-2.5-flash':
+      return 'Agnes Video 2.5 Flash';
+    case 'byteplus-seedance-1.0-pro':
+      return 'Seedance 1.0 Pro';
+    case 'hf-ltx':
+      return 'Hugging Face LTX';
+    default:
+      return provider || '영상 모델';
+  }
+}
 
 export type StudioView = {
   prompt: string;

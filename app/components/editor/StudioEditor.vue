@@ -38,6 +38,7 @@ import Gridline from '~/components/grid/Gridline.vue';
 import {
   TOTAL_SECONDS,
   timecode,
+  videoProviderName,
   type ClipRedo,
   type Script,
   type Selection,
@@ -50,6 +51,7 @@ import StudioAudioMedia from '~/components/editor/StudioAudioMedia.vue';
 import StudioAudioPlayback from '~/components/editor/StudioAudioPlayback.vue';
 import StudioCaptionMedia from '~/components/editor/StudioCaptionMedia.vue';
 import StudioClipProgress from '~/components/editor/StudioClipProgress.vue';
+import StudioGenerationReview from '~/components/editor/StudioGenerationReview.vue';
 import { useAudioEditor } from '~/composables/useAudioEditor';
 import StudioPictureLane from '~/components/editor/StudioPictureLane.vue';
 import StudioPictureMedia from '~/components/editor/StudioPictureMedia.vue';
@@ -183,7 +185,7 @@ type Props = {
   selection: Selection;
   generating: boolean;
   error: string;
-  onGenerate: () => void;
+  onGenerate: (revision: string) => void;
   onRetryScript: () => void;
   saving: boolean;
   onSave: (script: Script, revision: string | null) => Promise<string | null>;
@@ -654,31 +656,27 @@ const busy = computed(
     !preparing.value &&
     (props.generating || props.view.status === 'VIDEO_PENDING')
 );
-const photoKeys = computed(() =>
-  cuts.value.map((cut) => cut.photo?.contentHash ?? cut.photo?.url)
-);
 const assignedPhotos = computed(
-  () => new Set(photoKeys.value.filter(Boolean)).size
+  () => cuts.value.filter((cut) => cut.photo).length
 );
 const unreadablePhotos = computed(
   () => cuts.value.filter((cut, index) => cut.photo && !hasPhoto(index)).length
 );
-const distinctPhotos = computed(
-  () =>
-    new Set(photoKeys.value.filter((key, index) => key && hasPhoto(index))).size
+const readyPhotos = computed(
+  () => cuts.value.filter((_, index) => hasPhoto(index)).length
 );
 const unassignedPhotos = computed(
   () => cuts.value.length - assignedPhotos.value
 );
-const missing = computed(() => cuts.value.length - distinctPhotos.value);
+const missing = computed(() => cuts.value.length - readyPhotos.value);
 const preparationPercent = computed(() =>
   props.script
-    ? Math.floor(((1 + distinctPhotos.value) * 100) / (1 + cuts.value.length))
+    ? Math.floor(((1 + readyPhotos.value) * 100) / (1 + cuts.value.length))
     : 0
 );
 const preparationLabel = computed(() =>
   props.script
-    ? `참조 이미지 ${distinctPhotos.value}/${cuts.value.length}`
+    ? `참조 이미지 ${readyPhotos.value}/${cuts.value.length}`
     : '대본 준비'
 );
 const unsupportedLocalPhotos = computed(
@@ -935,6 +933,39 @@ const missingLyrics = computed(
     lyrics.value &&
     cuts.value.every((cut) => !cut.lyric?.trim())
 );
+const generationReview = shallowRef<InstanceType<
+  typeof StudioGenerationReview
+> | null>(null);
+const generationRevision = computed(
+  () => props.view.videoRevision ?? props.view.scriptRevision
+);
+const canGenerate = computed(
+  () =>
+    Boolean(generationRevision.value) &&
+    editorReady.value &&
+    !draft.value &&
+    !storyboardDirty.value &&
+    review.value &&
+    (!props.view.scriptEditable || missing.value === 0) &&
+    !cannotGroup.value &&
+    !unsupportedLocalPhotos.value &&
+    (!missingLyrics.value || Boolean(props.view.videoRevision)) &&
+    !busy.value &&
+    !props.uploading &&
+    !props.saving &&
+    !props.recovering
+);
+function showGenerationReview() {
+  if (canGenerate.value && generationRevision.value)
+    generationReview.value?.open(generationRevision.value);
+}
+function approveGeneration(revision: string) {
+  if (revision !== generationRevision.value) {
+    notice.value = '영상 계획이 바뀌었어요. 새 계획을 확인해 주세요.';
+  } else if (canGenerate.value) {
+    props.onGenerate(revision);
+  }
+}
 function changeVolume(percent: number) {
   volume.value = percent;
   if (percent > 0) lastAudibleVolume.value = percent;
@@ -1591,13 +1622,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
                 영상 예상 정가 {{ usd.format(redoWork.estimatedUsd) }}
               </p>
               <p class="break-words text-(--edit-secondary)">
-                {{
-                  redoPlan.provider === 'agnes-video-2.5-flash'
-                    ? 'Agnes Video 2.5 Flash'
-                    : redoPlan.provider === 'byteplus-seedance-1.0-pro'
-                      ? 'Seedance 1.0 Pro'
-                      : redoPlan.provider
-                }}
+                {{ videoProviderName(redoPlan.provider) }}
               </p>
               <div class="flex flex-wrap items-center justify-end gap-2">
                 <button
@@ -1854,15 +1879,6 @@ function keepFileDropInWorkspace(event: DragEvent) {
             {{ videoPlan.continuityBreaks.map(timecode).join(' · ') }}에서 영상
             요청이 나뉘어요.
           </p>
-          <p
-            v-if="review && !busy && videoPlan?.newWork"
-            class="text-xs text-(--edit-secondary)"
-          >
-            새로 생성할 영상 {{ videoPlan.newWork.seconds }}초
-            <span v-if="videoPlan.newWork.estimatedUsd != null">
-              · 예상 정가 {{ usd.format(videoPlan.newWork.estimatedUsd) }}
-            </span>
-          </p>
           <output v-if="busy" class="block text-xs text-(--edit-secondary)"
             ><span
               v-if="renderingIndices.length > 0"
@@ -1984,22 +2000,9 @@ function keepFileDropInWorkspace(event: DragEvent) {
               "
               :class="action"
               type="button"
-              @click="onGenerate"
+              @click="showGenerationReview"
               :aria-describedby="draft ? editHintId : undefined"
-              :disabled="
-                !editorReady ||
-                Boolean(draft) ||
-                storyboardDirty ||
-                !review ||
-                (view.scriptEditable && missing > 0) ||
-                cannotGroup ||
-                unsupportedLocalPhotos ||
-                (missingLyrics && !view.videoRevision) ||
-                busy ||
-                uploading ||
-                saving ||
-                recovering
-              "
+              :disabled="!canGenerate"
             >
               <LoaderCircle
                 v-if="videoPlan?.segmentStatuses?.includes('SUBMITTED')"
@@ -2013,6 +2016,14 @@ function keepFileDropInWorkspace(event: DragEvent) {
                     : '영상 생성'
               }}
             </button>
+            <StudioGenerationReview
+              ref="generationReview"
+              :plan="videoPlan"
+              :audio-mode="selection.audioMode"
+              :uploaded-audio="view.uploadedAudio"
+              :can-confirm="canGenerate"
+              @approve="approveGeneration"
+            />
             <a
               v-if="
                 captionTrack.length &&

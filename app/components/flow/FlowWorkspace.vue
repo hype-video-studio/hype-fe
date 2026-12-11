@@ -213,7 +213,10 @@ async function request(
       view.value = await response.json();
     }
   } catch {
-    error.value = '요청을 완료하지 못했어요. 다시 시도해 주세요.';
+    error.value =
+      action === 'video'
+        ? '영상 요청의 접수 상태를 확인해 주세요. 편집 화면을 새로고침하면 최신 상태가 표시돼요.'
+        : '요청을 완료하지 못했어요. 다시 시도해 주세요.';
   } finally {
     pending.value = false;
   }
@@ -510,10 +513,10 @@ async function changeVideoVersion(
       :generating="pending"
       :error="error"
       :onGenerate="
-        () =>
+        (revision) =>
           request('video', {
             confirmed: true,
-            revision: view.videoRevision ?? view.scriptRevision
+            revision
           })
       "
       :onRetryScript="() => request('script', view.selection!)"
