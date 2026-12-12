@@ -21,7 +21,7 @@ const props = defineProps<{
   error: string;
 }>();
 const emit = defineEmits<{
-  upload: [file: File];
+  upload: [files: File[]];
   place: [id: string, layer: VisualLayer];
   patch: [clip: VisualClip];
   remove: [id: string];
@@ -56,13 +56,8 @@ watch(
 
 function selectFile(event: Event) {
   const field = event.currentTarget as HTMLInputElement;
-  if (field.files?.[0]) emit('upload', field.files[0]);
+  if (field.files?.length) emit('upload', Array.from(field.files));
   field.value = '';
-}
-function uploadDrop(event: DragEvent) {
-  if (props.uploading || props.busy || !event.dataTransfer?.files.length)
-    return;
-  emit('upload', event.dataTransfer.files[0]);
 }
 function start(event: DragEvent, id: string) {
   if (!event.dataTransfer || props.busy) return;
@@ -87,12 +82,12 @@ function patch() {
   <section
     class="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-3 text-xs"
     aria-label="내 미디어 보관함"
-    @drop="uploadDrop"
   >
     <input
       ref="input"
       aria-label="사진 또는 영상 파일"
       type="file"
+      multiple
       accept=".jpg,.jpeg,.png,.mp4"
       tabindex="-1"
       class="sr-only"

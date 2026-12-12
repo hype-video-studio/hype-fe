@@ -18,6 +18,7 @@ import {
   type AudioTrack,
   type AudioView
 } from '#shared/studio-audio';
+import { uploadFiles } from '~/utils/mediaUpload';
 
 const empty: Arrangement = { revision: 0, keepOriginal: true, clips: [] };
 const HISTORY_LIMIT = 50;
@@ -237,43 +238,23 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     syncDraftStorage();
   }
 
-  async function upload(file: File) {
-    if (operation.value || !saved.value) return;
-    if (
-      !/\.(mp3|wav)$/i.test(file.name) ||
-      file.size === 0 ||
-      file.size > 20_000_000
-    ) {
-      error.value = '20MB 이하의 MP3 또는 WAV 파일을 선택해 주세요.';
-      return;
-    }
+  async function upload(files: File[]) {
+    if (operation.value || !saved.value || project.aborted) return;
     const signal = project;
     operation.value = 'upload';
     error.value = '';
     try {
-      const response = await fetch(
-        endpoint.value + '/media?name=' + encodeURIComponent(file.name),
-        {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/octet-stream' },
-          body: file,
-          signal
+      const failure = await uploadFiles(
+        'audio',
+        endpoint.value + '/media',
+        files,
+        media.value.length,
+        signal,
+        (asset) => {
+          media.value = [...media.value, asset];
         }
       );
-      if (!response.ok) {
-        throw Error(
-          response.status === 409
-            ? '이 작업에는 음악을 12개까지 올릴 수 있어요.'
-            : '음악을 열지 못했어요. 5분 이하의 MP3 또는 WAV 파일을 확인해 주세요.'
-        );
-      }
-      const asset: AudioMedia = await response.json();
-      if (!signal.aborted) media.value = [...media.value, asset];
-    } catch (cause) {
-      if (!signal.aborted)
-        error.value =
-          cause instanceof Error ? cause.message : '음악을 올리지 못했어요.';
+      if (!signal.aborted) error.value = failure;
     } finally {
       if (!signal.aborted) operation.value = null;
     }

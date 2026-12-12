@@ -13,6 +13,7 @@ const props = defineProps<{
   editor: AudioEditor;
   frame: number;
   playing: boolean;
+  busy: boolean;
 }>();
 const emit = defineEmits<{
   audition: [];
@@ -44,18 +45,9 @@ function startDrag(event: DragEvent, id: string) {
   emit('dragging', true);
 }
 
-function allowUpload(event: DragEvent) {
-  if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
-}
-function dropFile(event: DragEvent) {
-  const file = event.dataTransfer?.files[0];
-  if (!file) return;
-  event.preventDefault();
-  void props.editor.upload(file);
-}
 function upload(event: Event) {
   const input = event.currentTarget as HTMLInputElement;
-  if (input.files?.[0]) void props.editor.upload(input.files[0]);
+  if (input.files?.length) void props.editor.upload(Array.from(input.files));
   input.value = '';
 }
 function place(id: string) {
@@ -65,11 +57,7 @@ function place(id: string) {
 </script>
 
 <template>
-  <div
-    class="min-h-0 flex-1 overflow-auto px-3 pb-3"
-    @dragover="allowUpload"
-    @drop="dropFile"
-  >
+  <div class="min-h-0 flex-1 overflow-auto px-3 pb-3">
     <label
       :class="
         smallButton +
@@ -81,9 +69,10 @@ function place(id: string) {
       <input
         aria-label="음악 파일 올리기"
         type="file"
+        multiple
         class="sr-only"
         accept=".mp3,.wav,audio/mpeg,audio/wav"
-        :disabled="!editor.ready || Boolean(editor.operation)"
+        :disabled="!editor.ready || busy"
         @change="upload"
       />
     </label>

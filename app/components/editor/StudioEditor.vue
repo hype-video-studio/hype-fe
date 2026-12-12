@@ -63,6 +63,7 @@ import { usePictureTimeline } from '~/composables/usePictureTimeline';
 import { usePicturePreview } from '~/composables/usePicturePreview';
 import { usePictureStills } from '~/composables/usePictureStills';
 import { useVisualMedia } from '~/composables/useVisualMedia';
+import { isAudioFile } from '~/utils/mediaUpload';
 import { useStoryboardDraft } from '~/composables/useStoryboardDraft';
 import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
 import {
@@ -471,6 +472,7 @@ const timelineBusy = computed(
     exporting.value ||
     savingTimeline.value ||
     pictureTimeline.saving ||
+    visualMedia.uploading ||
     Boolean(audioEditor.operation)
 );
 
@@ -1308,6 +1310,34 @@ const newRequestId = () => crypto.randomUUID();
 function keepFileDropInWorkspace(event: DragEvent) {
   if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
 }
+function uploadVisuals(files: File[]) {
+  visualError.value = '';
+  return visualMedia.upload(files);
+}
+async function dropMediaFiles(event: DragEvent) {
+  if (!event.dataTransfer?.files.length || timelineBusy.value) return;
+  event.preventDefault();
+  const endpoint = props.url;
+  const files = Array.from(event.dataTransfer.files);
+  const canImportVisual =
+    visualEndpoint.value && !visualMedia.loading && !pictureTimeline.conflict;
+  const audio = files.filter(isAudioFile);
+  const visual = files.filter((file) => !isAudioFile(file));
+  if (canImportVisual && visual.length) {
+    mediaTab.value = 'visual';
+    historyTrack.value = 'picture';
+    await uploadVisuals(visual);
+  }
+  if (endpoint !== props.url || !audioEditor.ready) return;
+  const tracks = canImportVisual ? audio : files;
+  if (tracks.length) {
+    if (!canImportVisual || !visual.length) {
+      mediaTab.value = 'audio';
+      historyTrack.value = 'audio';
+    }
+    await audioEditor.upload(tracks);
+  }
+}
 </script>
 <template>
   <section
@@ -1321,7 +1351,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
       class="absolute inset-0"
       :columns="desktop ? desktopColumns : mobileColumns"
       :rows="desktop ? desktopRows : mobileRows"
-      ><Cell :column="0" :row="0" :class="panel"
+      ><Cell :column="0" :row="0" :class="panel" @drop="dropMediaFiles"
         ><div
           class="flex shrink-0 flex-wrap items-center justify-between gap-x-1 px-4"
         >
@@ -1439,6 +1469,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
           :editor="audioEditor"
           :frame="audioFrame"
           :playing="playing"
+          :busy="timelineBusy"
           @audition="stopPlayback"
           @dragging="dragAudioFromMedia"
           @placed="
@@ -1473,7 +1504,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
           :uploading="visualMedia.uploading || visualMedia.loading"
           :busy="timelineBusy || pictureTimeline.conflict"
           :error="visualError || visualMedia.error"
-          @upload="visualMedia.upload"
+          @upload="uploadVisuals"
           @place="placeVisualAsset"
           @patch="updateVisual"
           @remove="removeVisual"
