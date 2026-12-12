@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   captionsFile,
   followsSource,
+  frameAtTime,
+  mediaSeekTime,
   movePicture,
   movePictureRange,
   moveSelection,
@@ -23,6 +25,19 @@ const clips = [
 ];
 
 describe('picture timeline', () => {
+  it('keeps every 24fps frame through microsecond precision and repeated seeking', () => {
+    let frame = 0;
+    for (let i = 0; i <= 720; i++) {
+      const exact = i / 24;
+      expect(frameAtTime(Math.floor(exact * 1e6) / 1e6)).toBe(i);
+      const target = mediaSeekTime(frame / 24);
+      expect(Math.trunc(target * 1e6) / 1e6).toBeGreaterThanOrEqual(exact);
+      expect(target - exact).toBeLessThan(0.000002);
+      frame = frameAtTime(Math.trunc(target * 1e6) / 1e6) + 1;
+    }
+    expect(mediaSeekTime(30)).toBe(30);
+  });
+
   it('moves a full generated range across editable cut boundaries without repeating or losing a frame', () => {
     let id = 0;
     const moved = movePictureRange(

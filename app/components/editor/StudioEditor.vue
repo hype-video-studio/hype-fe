@@ -68,6 +68,8 @@ import { useStoryboardDraft } from '~/composables/useStoryboardDraft';
 import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
 import {
   captionsFile,
+  frameAtTime,
+  mediaSeekTime,
   pictureAt,
   timelineCaptions,
   normalizeCaptionTrack,
@@ -177,7 +179,7 @@ const handle =
 const columnHandle = handle + ' w-2 before:h-full before:w-px';
 const rowHandle = handle + ' h-2 before:h-px before:w-full';
 function frameTimecode(seconds: number) {
-  const frames = Math.floor(seconds * fps + 0.000001);
+  const frames = frameAtTime(seconds);
   return (
     '00:' +
     timecode(Math.floor(frames / fps)) +
@@ -252,7 +254,7 @@ const draggingAudio = shallowRef(false);
 const showAudioMedia = computed(
   () => audioEditor.available && mediaTab.value === 'audio'
 );
-const audioFrame = computed(() => Math.floor(time.value * fps + 0.000001));
+const audioFrame = computed(() => frameAtTime(time.value));
 const getVideo = () => video.value;
 const getTime = () => time.value;
 let previewFrame = 0;
@@ -1021,9 +1023,11 @@ function seek(seconds: number) {
   const player = video.value;
   if (!player?.readyState) return;
   const mapped = needsPictureRender.value
-    ? pictureAt(pictureTimeline.positions, Math.floor(next * fps + 0.000001))
+    ? pictureAt(pictureTimeline.positions, frameAtTime(next))
     : null;
-  const target = mapped ? (mapped.sourceFrame + 0.5) / fps : next;
+  const target = mapped
+    ? (mapped.sourceFrame + 0.5) / fps
+    : mediaSeekTime(next);
   if (player.currentTime !== target) {
     seekingPicture.value = true;
     player.currentTime = target;
@@ -1104,31 +1108,74 @@ function seekRuler(event: Event) {
 }
 
 const pointerScrub = shallowRef(false);
+watch(
+  audioFrame,
+  (frame, previous) => {
+    const viewport = timelineViewport.value;
+    const track = viewport?.firstElementChild;
+    if (
+      !viewport ||
+      !track ||
+      viewport.scrollWidth <= viewport.clientWidth ||
+      pointerScrub.value ||
+      draggingAudio.value ||
+      draggingVisual.value
+    )
+      return;
+    const bounds = viewport.getBoundingClientRect();
+    const lane = track.getBoundingClientRect();
+    const x = lane.left + lane.width * (frame / TOTAL_FRAMES);
+    if (x >= bounds.left + 8 && x <= bounds.right - 8) return;
+    // Let users inspect another section by scrolling away during playback.
+    const from = lane.left + lane.width * (previous / TOTAL_FRAMES);
+    if (
+      playing.value &&
+      Math.abs(frame - previous) < fps / 2 &&
+      (from < bounds.left || from > bounds.right)
+    )
+      return;
+    viewport.scrollLeft += x - bounds.left - viewport.clientWidth * 0.3;
+  },
+  { flush: 'post' }
+);
+
 function refreshTime(event: Event) {
   const player = event.currentTarget as HTMLVideoElement;
-  if (needsPictureRender.value || player.currentSrc !== pictureUrl.value)
+  if (
+    needsPictureRender.value ||
+    player.currentSrc !== pictureUrl.value ||
+    player.seeking ||
+    (!player.paused && typeof player.requestVideoFrameCallback === 'function')
+  )
     return;
   time.value = player.currentTime;
 }
 watch(
   [playing, video, joinLoop],
   ([running, player, range], _previous, onCleanup) => {
-    if (!running || !player || !range) return;
+    if (!running || !player) return;
     const media = player;
-    const { start, end } = range;
     function repeat(at: number) {
-      if (at >= end - 0.5 / fps && !media.seeking) seek(start);
+      if (range && at >= range.end - 0.5 / fps && !media.seeking)
+        seek(range.start);
     }
     if (typeof media.requestVideoFrameCallback === 'function') {
       let pending = 0;
       function check(_now: number, metadata: VideoFrameCallbackMetadata) {
+        if (!playing.value || joinLoop.value !== range || media !== video.value)
+          return;
+        if (
+          !media.seeking &&
+          !needsPictureRender.value &&
+          media.currentSrc === pictureUrl.value
+        )
+          time.value = frameAtTime(metadata.mediaTime) / fps;
         repeat(metadata.mediaTime);
-        if (playing.value && joinLoop.value === range)
-          pending = media.requestVideoFrameCallback(check);
+        pending = media.requestVideoFrameCallback(check);
       }
       pending = media.requestVideoFrameCallback(check);
       onCleanup(() => media.cancelVideoFrameCallback(pending));
-    } else {
+    } else if (range) {
       const check = () => repeat(media.currentTime);
       media.addEventListener('timeupdate', check);
       onCleanup(() => media.removeEventListener('timeupdate', check));

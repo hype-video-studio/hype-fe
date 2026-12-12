@@ -8,6 +8,19 @@ export const PICTURE_MEDIA_DRAG = 'application/x-hype-picture-clip';
 export const STORYBOARD_MEDIA_DRAG = 'application/x-hype-storyboard-cut';
 export const CAPTION_MEDIA_DRAG = 'application/x-hype-caption-cue';
 
+// A 24 fps boundary is not always representable on the browser's microsecond clock.
+const MICROSECONDS = 1_000_000;
+export function frameAtTime(seconds: number) {
+  return Math.floor((seconds + 1 / MICROSECONDS) * EDITOR_FPS);
+}
+export function mediaSeekTime(seconds: number) {
+  const ticks = seconds * MICROSECONDS;
+  // Allow for truncation when a decimal timestamp is converted back to ticks.
+  return Number.isInteger(ticks)
+    ? seconds
+    : (Math.ceil(ticks) + 1) / MICROSECONDS;
+}
+
 export type PictureMediaDrag = { scope: string } & (
   { id: string } | { sourceRange: [number, number] }
 );
