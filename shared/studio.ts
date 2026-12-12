@@ -124,6 +124,10 @@ export type StudioView = {
   } | null;
 };
 
+export function studioPending(status: StudioView['status']) {
+  return status === 'SCRIPT_PENDING' || status === 'VIDEO_PENDING';
+}
+
 export function studioUrl(id: string, apiUrl: string) {
   return apiUrl + '/api/flows/' + encodeURIComponent(id) + '/studio';
 }

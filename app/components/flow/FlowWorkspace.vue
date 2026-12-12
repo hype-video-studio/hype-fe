@@ -11,9 +11,11 @@ import {
 import ChatComposer from '~/components/flow/ChatComposer.vue';
 import IdeaChooser from '~/components/flow/IdeaChooser.vue';
 import StudioEditor from '~/components/editor/StudioEditor.vue';
+import { useVisiblePolling } from '~/composables/useVisiblePolling';
 import type { Idea } from '#shared/types/idea';
 import {
   studioEditorHref,
+  studioPending,
   studioUrl,
   type AudioMode,
   type Script,
@@ -48,11 +50,7 @@ const error = shallowRef('');
 const uploading = shallowRef(false);
 const saving = shallowRef(false);
 const recovering = shallowRef(false);
-const waiting = computed(
-  () =>
-    view.value.status === 'SCRIPT_PENDING' ||
-    view.value.status === 'VIDEO_PENDING'
-);
+const waiting = computed(() => studioPending(view.value.status));
 const editorReady = computed(() => Boolean(view.value.selection));
 const url = computed(() => studioUrl(props.id, apiUrl));
 const attemptState = shallowRef(0);
@@ -121,58 +119,35 @@ onMounted(() =>
     { immediate: true, flush: 'post' }
   )
 );
-onMounted(() =>
-  watch(
-    [() => props.editing, url, waiting],
-    (_, __, cleanup) => {
-      const editing = props.editing;
-
-      if (!waiting.value || !editing) return;
-      const controller = new AbortController();
-      let timer: number;
-
-      async function refresh() {
-        try {
-          const response = await fetch(url.value, {
-            credentials: 'include',
-            cache: 'no-store',
-            signal: controller.signal
-          });
-          if (response.status === 401) {
-            error.value = '로그인한 뒤 이 페이지를 다시 열어 주세요.';
-            return;
-          }
-          if (response.status === 404) {
-            if (!controller.signal.aborted)
-              router.replace('/#recent-hype-title');
-            return;
-          }
-          if (!response.ok) throw new Error();
-          const current: StudioView = await response.json();
-          if (controller.signal.aborted) return;
-          error.value = '';
-          view.value = current;
-          if (
-            current.status !== 'SCRIPT_PENDING' &&
-            current.status !== 'VIDEO_PENDING'
-          )
-            return;
-        } catch {
-          if (controller.signal.aborted) return;
-          error.value = '진행 상태를 연결하는 중이에요.';
-        }
-        timer = window.setTimeout(refresh, 2500);
-      }
-
-      timer = window.setTimeout(refresh, 1100);
-      cleanup(() => {
-        controller.abort();
-        window.clearTimeout(timer);
-      });
-    },
-    { immediate: true, flush: 'post' }
-  )
-);
+useVisiblePolling(() => (props.editing && waiting.value ? url.value : null), {
+  initialDelay: 1100,
+  interval: 2500,
+  async poll(endpoint, signal) {
+    const response = await fetch(endpoint, {
+      credentials: 'include',
+      cache: 'no-store',
+      signal
+    });
+    signal.throwIfAborted();
+    if (response.status === 401) {
+      error.value = '로그인한 뒤 이 페이지를 다시 열어 주세요.';
+      return false;
+    }
+    if (response.status === 404) {
+      void router.replace('/#recent-hype-title');
+      return false;
+    }
+    if (!response.ok) throw new Error();
+    const current: StudioView = await response.json();
+    signal.throwIfAborted();
+    view.value = current;
+    error.value = '';
+    return studioPending(current.status);
+  },
+  onError() {
+    error.value = '진행 상태를 연결하는 중이에요.';
+  }
+});
 
 async function request(
   action: 'script' | 'video',

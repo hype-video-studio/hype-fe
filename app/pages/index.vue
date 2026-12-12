@@ -3,6 +3,9 @@ import InspirationCarousel from '~/components/home/InspirationCarousel.vue';
 import ChatComposer from '~/components/flow/ChatComposer.vue';
 import HeroMatrixLogo from '~/components/home/HeroMatrixLogo.vue';
 import RecentHype from '~/components/home/RecentHype.vue';
+import { useVisiblePolling } from '~/composables/useVisiblePolling';
+import { studioPending } from '#shared/studio';
+import type { RecentResult } from '#shared/types/recent';
 
 const route = useRoute();
 const page = computed(() => {
@@ -12,7 +15,39 @@ const page = computed(() => {
       : 1;
   return Number.isInteger(n) && n >= 1 && n <= 2147483647 ? n : 1;
 });
-const { data: recent } = await useFetch('/api/recent', { query: { page } });
+const { data: recent, status } = await useFetch('/api/recent', {
+  query: { page }
+});
+function needsRefresh(result: RecentResult | undefined) {
+  return (
+    result?.kind === 'error' ||
+    (result?.kind === 'ready' &&
+      result.items.some((item) => studioPending(item.status)))
+  );
+}
+useVisiblePolling(
+  () =>
+    status.value !== 'pending' && needsRefresh(recent.value)
+      ? page.value
+      : null,
+  {
+    initialDelay: 3500,
+    interval: 5000,
+    async poll(current, signal) {
+      const next = await $fetch<RecentResult>('/api/recent', {
+        query: { page: current },
+        signal,
+        retry: 0,
+        cache: 'no-store'
+      });
+      signal.throwIfAborted();
+      // Keep the last successful list in place during transient failures.
+      if (next.kind === 'error') throw Error();
+      recent.value = next;
+      return needsRefresh(next);
+    }
+  }
+);
 </script>
 <template>
   <section class="flex flex-col items-center">
