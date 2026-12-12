@@ -68,6 +68,7 @@ import { useStoryboardDraft } from '~/composables/useStoryboardDraft';
 import { useEditorShortcuts } from '~/composables/useEditorShortcuts';
 import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
 import {
+  captionFileName,
   captionsFile,
   frameAtTime,
   mediaSeekTime,
@@ -1249,7 +1250,7 @@ function downloadCaptions() {
   const url = URL.createObjectURL(new Blob([captions], { type: 'text/vtt' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'hype-captions.vtt';
+  link.download = captionFileName(props.script?.title ?? '', effectiveVersion.value);
   document.body.append(link);
   link.click();
   link.remove();

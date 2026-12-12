@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  captionFileName,
   captionsFile,
   followsSource,
   frameAtTime,
@@ -25,6 +26,16 @@ const clips = [
 ];
 
 describe('picture timeline', () => {
+  it('names standalone subtitles by project and sanitizes Windows file names', () => {
+    expect(captionFileName('..\\경주 / 여행:?\n', '01234567-1111')).toBe(
+      '경주 여행 - 자막 01234567.vtt'
+    );
+    expect(captionFileName('..::', null)).toBe('Hype - 자막.vtt');
+    expect(captionFileName('🌌'.repeat(100), null)).toBe(
+      '🌌'.repeat(40) + ' - 자막.vtt'
+    );
+  });
+
   it('keeps every 24fps frame through microsecond precision and repeated seeking', () => {
     let frame = 0;
     for (let i = 0; i <= 720; i++) {

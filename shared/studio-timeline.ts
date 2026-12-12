@@ -318,6 +318,16 @@ function cueTimestamp(frame: number) {
   return `00:00:${String(Math.floor(milliseconds / 1000)).padStart(2, '0')}.${String(milliseconds % 1000).padStart(3, '0')}`;
 }
 
+export function captionFileName(title: string, version: string | null) {
+  const safe = title
+    .normalize('NFC')
+    .replace(/[\p{C}\p{Z}\\/:*?"<>|]+/gu, ' ')
+    .replace(/^[. ]+|[. ]+$/g, '');
+  const project = Array.from(safe).slice(0, 40).join('').trimEnd() || 'Hype';
+  const suffix = version?.match(/^[a-f0-9]{8}/i)?.[0];
+  return project + ' - 자막' + (suffix ? ' ' + suffix : '') + '.vtt';
+}
+
 export function captionsFile(captions: CaptionCue[]) {
   const cues = captions.map(({ startFrame, endFrame, text }) => {
     const safe = text
