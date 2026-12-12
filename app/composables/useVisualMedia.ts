@@ -1,6 +1,7 @@
 import { onMounted, proxyRefs, shallowRef, watch } from 'vue';
 import type { VisualAsset } from '#shared/studio-visual';
 import { uploadFiles } from '~/utils/mediaUpload';
+import { editorRead } from '~/utils/editorRead';
 
 export function useVisualMedia(endpoint: () => string | null) {
   const assets = shallowRef<VisualAsset[]>([]);
@@ -21,7 +22,7 @@ export function useVisualMedia(endpoint: () => string | null) {
         loading.value = Boolean(url);
         uploading.value = false;
         if (!url) return;
-        void fetch(url, { credentials: 'include', signal })
+        void editorRead(url, signal)
           .then(async (response) => {
             if (!response.ok) throw Error();
             const list: VisualAsset[] = await response.json();

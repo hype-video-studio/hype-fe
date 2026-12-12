@@ -19,6 +19,7 @@ import {
   type AudioView
 } from '#shared/studio-audio';
 import { uploadFiles } from '~/utils/mediaUpload';
+import { editorRead } from '~/utils/editorRead';
 
 const empty: Arrangement = { revision: 0, keepOriginal: true, clips: [] };
 const HISTORY_LIMIT = 50;
@@ -61,11 +62,7 @@ async function getAudioView(
   endpoint: string,
   signal: AbortSignal
 ): Promise<AudioView | null> {
-  const response = await fetch(endpoint, {
-    credentials: 'include',
-    cache: 'no-store',
-    signal
-  });
+  const response = await editorRead(endpoint, signal);
   if (response.status === 404) return null;
   if (!response.ok) throw Error('음악 보관함을 불러오지 못했어요.');
   return response.json();

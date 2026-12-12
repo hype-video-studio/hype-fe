@@ -1,4 +1,5 @@
 import { computed, onMounted, proxyRefs, shallowRef, watch } from 'vue';
+import { editorRead } from '~/utils/editorRead';
 import {
   followsSource,
   picturePositions,
@@ -87,11 +88,7 @@ export function usePictureTimeline(endpoint: () => string | null) {
           draft.value = null;
         }
         if (!url) return;
-        void fetch(url, {
-          credentials: 'include',
-          cache: 'no-store',
-          signal: request.signal
-        })
+        void editorRead(url, request.signal)
           .then(async (response) => {
             if (response.status === 404) return null;
             if (!response.ok) throw Error();
