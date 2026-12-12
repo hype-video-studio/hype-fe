@@ -3,6 +3,11 @@ import { renderToString } from 'vue/server-renderer';
 import { describe, expect, it } from 'vitest';
 import StudioScript from '~/components/editor/StudioScript.vue';
 import type { Script } from '#shared/studio';
+import {
+  restoreStoryboard,
+  serializeStoryboard,
+  storyboardPositions
+} from '#shared/storyboard';
 
 const script: Script = {
   title: '경주 여행',
@@ -43,6 +48,90 @@ const props = {
   onSave: async () => undefined,
   onChoosePhoto: async () => true
 };
+
+describe('storyboard session recovery', () => {
+  const revision = 'current';
+  it('keeps edits but always takes photo and duration from the latest script', () => {
+    const raw = serializeStoryboard(script, revision, {
+      kind: 'cut',
+      revision,
+      values: { ...script.cuts[1], scene: '경주의 밤' }
+    })!;
+    expect(raw).not.toContain('example.test');
+    const altered = JSON.parse(raw);
+    altered.values.endSecond = 19;
+    altered.values.photo = null;
+    expect(
+      restoreStoryboard(script, revision, JSON.stringify(altered))
+    ).toEqual({
+      kind: 'cut',
+      revision,
+      values: { ...script.cuts[1], scene: '경주의 밤' }
+    });
+    expect(restoreStoryboard(script, 'another', raw)).toBeNull();
+    altered.values.startSecond = 1;
+    expect(
+      restoreStoryboard(script, revision, JSON.stringify(altered))
+    ).toBeNull();
+  });
+
+  it('only persists actual changes including temporarily empty fields', () => {
+    expect(
+      serializeStoryboard(script, revision, {
+        kind: 'cut',
+        revision,
+        values: { ...script.cuts[0] }
+      })
+    ).toBeNull();
+    const details = {
+      kind: 'details' as const,
+      revision,
+      values: { title: '', musicStyle: null }
+    };
+    const raw = serializeStoryboard(script, revision, details)!;
+    expect(restoreStoryboard(script, revision, raw)).toEqual(details);
+    expect(serializeStoryboard(script, revision, null)).toBeNull();
+  });
+
+  it('restores a permutation of this script only', () => {
+    const order = { kind: 'order' as const, order: [1, 0] };
+    expect(
+      restoreStoryboard(
+        script,
+        revision,
+        serializeStoryboard(script, revision, order)!
+      )
+    ).toEqual(order);
+    for (const order of [
+      [0],
+      [1, 1],
+      [-1, 1],
+      [0, 2],
+      [0, 0.5],
+      ['1', 0],
+      null
+    ]) {
+      expect(
+        restoreStoryboard(
+          script,
+          revision,
+          JSON.stringify({ kind: 'order', revision, order })
+        )
+      ).toBeNull();
+    }
+  });
+
+  it('maps each cut to the reordered playback clock even with uneven durations', () => {
+    const cuts = [
+      { ...script.cuts[0], endSecond: 6 },
+      { ...script.cuts[1], startSecond: 6 }
+    ];
+    expect(storyboardPositions(cuts, [1, 0])).toEqual([
+      { index: 1, start: 0, offset: 6 },
+      { index: 0, start: 24, offset: -24 }
+    ]);
+  });
+});
 
 describe('studio script photos', async () => {
   it('exposes a different thumbnail and photo selector for each cut', async () => {

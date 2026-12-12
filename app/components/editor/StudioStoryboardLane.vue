@@ -19,10 +19,9 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   seek: [seconds: number];
-  dirty: [value: boolean];
 }>();
 const selected = shallowRef<number | null>(null);
-const order = shallowRef(props.cuts.map((_, index) => index));
+const order = defineModel<number[]>('order', { required: true });
 const dropSlot = shallowRef<number | null>(null);
 const error = shallowRef('');
 const ready = shallowRef(false);
@@ -36,13 +35,17 @@ const current = computed(() =>
 const button =
   'inline-flex min-h-7 items-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-(--edit-accent) disabled:opacity-40';
 
-function reset() {
+function clearSelection() {
   selected.value = null;
-  order.value = props.cuts.map((_, index) => index);
   error.value = '';
 }
-watch(() => props.revision, reset);
-watch(dirty, (value) => emit('dirty', value), { flush: 'sync' });
+function reset() {
+  const index = selected.value;
+  clearSelection();
+  order.value = props.cuts.map((_, index) => index);
+  emit('seek', props.cuts[index ?? props.active].startSecond);
+}
+watch(() => props.revision, clearSelection);
 
 function move(index: number, slot: number) {
   moveCuts([index], slot);
@@ -54,6 +57,7 @@ function moveCuts(indices: number[], slot: number) {
   if (next === order.value) return;
   order.value = next;
   selected.value = indices[0];
+  emit('seek', props.cuts[indices[0]].startSecond);
   error.value = '';
 }
 async function saveOrder() {

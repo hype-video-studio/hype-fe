@@ -63,6 +63,7 @@ import { usePictureTimeline } from '~/composables/usePictureTimeline';
 import { usePicturePreview } from '~/composables/usePicturePreview';
 import { usePictureStills } from '~/composables/usePictureStills';
 import { useVisualMedia } from '~/composables/useVisualMedia';
+import { useStoryboardDraft } from '~/composables/useStoryboardDraft';
 import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
 import {
   captionsFile,
@@ -224,11 +225,8 @@ const video = shallowRef<HTMLVideoElement | null>(null);
 const viewer = shallowRef<HTMLDivElement | null>(null);
 const mobileExports = shallowRef<HTMLDivElement | null>(null);
 const time = shallowRef(0);
-const draft = shallowRef<ScriptDraft | null>(null);
-const storyboardDirty = shallowRef(false);
-watch([() => props.url, () => props.view.scriptRevision], () => {
-  storyboardDirty.value = false;
-});
+const { draft, storyboardDirty, storyboardOrder, sourceTime, previewTime } =
+  useStoryboardDraft(props);
 const editorReady = shallowRef(false);
 onMounted(() => {
   editorReady.value = true;
@@ -285,12 +283,13 @@ onMounted(() => {
   onBeforeUnmount(() => query.removeEventListener('change', update));
 });
 const cuts = computed(() => props.script?.cuts ?? []);
+const storyboardTime = computed(() => sourceTime(time.value));
 const active = computed(() => {
   return (
     sourceCutIndex.value ??
     Math.max(
       0,
-      cuts.value.findLastIndex((cut) => cut.startSecond <= time.value)
+      cuts.value.findLastIndex((cut) => cut.startSecond <= storyboardTime.value)
     )
   );
 });
@@ -805,7 +804,7 @@ const mediaCards = computed(() => {
 });
 const activeMedia = computed(() => {
   const source = currentPicture.value;
-  const seconds = source ? source.sourceFrame / fps : time.value;
+  const seconds = source ? source.sourceFrame / fps : storyboardTime.value;
   return Math.max(
     0,
     mediaCards.value.findLastIndex((card) => card.start <= seconds)
@@ -927,6 +926,14 @@ function editDraft(next: ScriptDraft | null) {
   saveError.value = '';
   draft.value = next;
 }
+watch(
+  () => draft.value?.kind === 'cut' ? draft.value.values.startSecond : null,
+  (start) => {
+    if (start === null) return;
+    stopPlayback();
+    selectScriptCut(start);
+  }
+);
 const generationPercent = computed(() => {
   const indices = renderingIndices.value;
   if (!indices.length) return 0;
@@ -1026,6 +1033,10 @@ function pictureSeekReady(event: Event) {
   seekingPicture.value = false;
   if (event.type === 'seeked') refreshTime(event);
 }
+function selectScriptCut(seconds: number) {
+  chosenMedia.value = null;
+  seekSource(seconds);
+}
 function seekSource(seconds: number) {
   const frame = Math.min(TOTAL_FRAMES - 1, Math.round(seconds * fps));
   const entry = pictureTimeline.positions.find(
@@ -1034,7 +1045,7 @@ function seekSource(seconds: number) {
   seek(
     entry
       ? (entry.startFrame + frame - entry.clip.sourceInFrame) / fps
-      : seconds
+      : previewTime(seconds)
   );
 }
 async function revealAudioTrack(clipId?: string, preferDropTarget = false) {
@@ -1803,7 +1814,7 @@ function keepFileDropInWorkspace(event: DragEvent) {
                     return message;
                   }
             "
-            :onSelect="seekSource"
+            :onSelect="selectScriptCut"
             :onEdit="editDraft"
             :onSave="saveCurrentScript"
           /><template v-else
@@ -2678,8 +2689,8 @@ function keepFileDropInWorkspace(event: DragEvent) {
                 :thumbnail="timelineThumbnail"
                 :busy="busy || saving || uploading || Boolean(draft)"
                 :save="onSaveOrder"
-                @seek="seekSource"
-                @dirty="storyboardDirty = $event"
+                @seek="selectScriptCut"
+                v-model:order="storyboardOrder"
               />
               <ol
                 v-else-if="!pictureTimeline.view"

@@ -5,6 +5,7 @@ import { ArrowUpRight, LoaderCircle, Upload } from '@lucide/vue';
 import { timecode, type Script, type ScriptCut } from '#shared/studio';
 import StudioPhotoChoices from '~/components/editor/StudioPhotoChoices.vue';
 import type { ScriptDraft } from '#shared/studio';
+import { scriptChanged } from '#shared/storyboard';
 const field =
   'mt-1 block w-full rounded-md border border-(--edit-separator) bg-black/20 px-2 py-1.5 text-sm text-[CanvasText] outline-offset-2 focus-visible:outline-(--edit-accent)';
 const label = 'block text-xs text-(--edit-secondary)';
@@ -109,13 +110,7 @@ function closeOnEscape(event: KeyboardEvent) {
 function finishEdit() {
   const draft = props.draft;
   if (!draft || !valid.value || !props.editable || props.saving) return;
-  const unchanged =
-    draft.kind === 'details'
-      ? draft.values.title === props.script.title &&
-        draft.values.musicStyle === props.script.musicStyle
-      : draft.values ===
-        props.script.cuts.find((cut) => cut.startSecond === target.value);
-  if (unchanged) {
+  if (!scriptChanged(props.script, draft)) {
     props.onEdit(null);
     return;
   }
