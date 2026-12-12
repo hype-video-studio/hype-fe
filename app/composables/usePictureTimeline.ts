@@ -1,5 +1,6 @@
 import { computed, onMounted, proxyRefs, shallowRef, watch } from 'vue';
 import { editorRead } from '~/utils/editorRead';
+import { parsePictureDraft } from '~/utils/pictureDraft';
 import {
   followsSource,
   picturePositions,
@@ -15,17 +16,10 @@ function storageKey(endpoint: string) {
   return 'hype-picture-draft:' + endpoint;
 }
 
-function readDraft(endpoint: string) {
+function readDraft(endpoint: string, cutCount: number) {
   try {
     const raw = sessionStorage.getItem(storageKey(endpoint));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as PictureArrangement;
-    return Number.isSafeInteger(parsed.revision) &&
-      Array.isArray(parsed.clips) &&
-      parsed.clips.length > 0 &&
-      Array.isArray(parsed.markers)
-      ? parsed
-      : null;
+    return raw ? parsePictureDraft(raw, cutCount) : null;
   } catch {
     return null;
   }
@@ -98,7 +92,7 @@ export function usePictureTimeline(endpoint: () => string | null) {
             if (request.signal.aborted) return;
             view.value = data;
             saved.value = data?.arrangement ?? null;
-            const local = saved.value ? readDraft(url) : null;
+            const local = data ? readDraft(url, data.sourceCuts.length) : null;
             const recovered =
               local && !samePictureEdit(local, saved.value) ? local : null;
             draft.value = recovered ?? saved.value;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { parsePictureDraft } from '~/utils/pictureDraft';
 import {
   captionFileName,
   captionsFile,
@@ -26,6 +27,29 @@ const clips = [
 ];
 
 describe('picture timeline', () => {
+  it('recovers reordered and split clips without trusting broken browser data', () => {
+    const reordered = [clips[2], clips[1], clips[0], clips[3]];
+    const draft = {
+      revision: 2,
+      clips: splitPicture(reordered, 60, 'split'),
+      markers: [{ frame: 85, label: '전경' }],
+      captions: [{ startFrame: 12, endFrame: 83, text: '첨성대' }],
+      captionsEnabled: false
+    };
+    const parse = (patch: Record<string, unknown>) =>
+      parsePictureDraft(JSON.stringify({ ...draft, ...patch }), 4);
+    expect(parse({})).toEqual(draft);
+    expect(parsePictureDraft('{', 4)).toBeNull();
+    expect(parse({ clips: [null] })).toBeNull();
+    expect(parse({ clips: clips.slice(1) })).toBeNull();
+    expect(parse({ clips: [...clips, clips[1]] })).toBeNull();
+    expect(parse({ markers: [null] })).toBeNull();
+    expect(
+      parse({ captions: [{ startFrame: 0, endFrame: 721, text: '범위' }] })
+    ).toBeNull();
+    expect(parse({ visuals: [{}] })).toBeNull();
+  });
+
   it('names standalone subtitles by project and sanitizes Windows file names', () => {
     expect(captionFileName('..\\경주 / 여행:?\n', '01234567-1111')).toBe(
       '경주 여행 - 자막 01234567.vtt'
