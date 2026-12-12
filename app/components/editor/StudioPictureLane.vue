@@ -340,6 +340,9 @@ function dipToBlack() {
 }
 function shortcuts(event: KeyboardEvent) {
   if (
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.keyCode === 229 ||
     disabled.value ||
     event.altKey ||
     (event.target instanceof Element &&
@@ -731,6 +734,7 @@ function removeMarker() {
       </div>
     </div>
     <form
+      data-timeline-edit
       v-if="markerText !== null"
       class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs"
       @submit.prevent="saveMarker"

@@ -64,6 +64,7 @@ async function saveOrder() {
   if (!dirty.value || props.busy) return;
   error.value = (await props.save(order.value, props.revision)) ?? '';
 }
+defineExpose({ saveOrder });
 function startDrag(event: DragEvent, index: number) {
   if (props.busy || !event.dataTransfer) return;
   const payload: StoryboardMediaDrag = { scope: props.scope, indices: [index] };

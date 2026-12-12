@@ -18,6 +18,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   select: [clip: VisualClip];
+  remove: [id: string];
   place: [event: DragEvent, frame: number];
   dragging: [active: boolean];
 }>();
@@ -73,6 +74,13 @@ function start(event: DragEvent, id: string) {
         :draggable="!busy"
         class="size-full cursor-grab truncate rounded border border-white/20 bg-[#3a3650] px-1 text-left text-[10px] text-white aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
         @click.stop="emit('select', clip)"
+        @keydown.delete.exact.prevent="
+          !busy &&
+          selected === clip.id &&
+          !$event.repeat &&
+          !$event.isComposing &&
+          emit('remove', clip.id)
+        "
         @dragstart.stop="start($event, clip.id)"
         @dragend="emit('dragging', false)"
       >

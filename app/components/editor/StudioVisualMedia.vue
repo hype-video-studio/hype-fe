@@ -153,6 +153,7 @@ function patch() {
       </li>
     </ul>
     <form
+      data-timeline-edit
       v-if="selected && asset && details"
       class="space-y-2 rounded border border-(--edit-separator) p-2"
       aria-label="배치 편집"

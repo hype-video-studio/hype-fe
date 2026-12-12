@@ -198,6 +198,7 @@ async function importFile(event: Event) {
       </button>
     </div>
     <form
+      data-timeline-edit
       v-if="draft"
       class="space-y-2 rounded border border-(--edit-separator) p-2"
       @submit.prevent="apply"

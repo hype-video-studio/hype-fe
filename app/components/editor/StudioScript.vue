@@ -42,6 +42,7 @@ type Props = {
 const props = defineProps<Props>();
 const id = useId();
 defineExpose({
+  finishEdit,
   focusCut: (index: number) => {
     const button = document.getElementById(`${id}-cut-${index}`);
     button?.closest('li')?.scrollIntoView({ block: 'nearest' });

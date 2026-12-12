@@ -65,6 +65,7 @@ import { usePictureStills } from '~/composables/usePictureStills';
 import { useVisualMedia } from '~/composables/useVisualMedia';
 import { isAudioFile } from '~/utils/mediaUpload';
 import { useStoryboardDraft } from '~/composables/useStoryboardDraft';
+import { useEditorShortcuts } from '~/composables/useEditorShortcuts';
 import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
 import {
   captionsFile,
@@ -567,6 +568,7 @@ function dropVisual(event: DragEvent, layer: VisualLayer, frame: number) {
 }
 
 function removeVisual(id: string) {
+  historyTrack.value = 'picture';
   pictureTimeline.edit({
     visuals: visualClips.value.filter((clip) => clip.id !== id)
   });
@@ -938,7 +940,7 @@ function editDraft(next: ScriptDraft | null) {
   draft.value = next;
 }
 watch(
-  () => draft.value?.kind === 'cut' ? draft.value.values.startSecond : null,
+  () => (draft.value?.kind === 'cut' ? draft.value.values.startSecond : null),
   (start) => {
     if (start === null) return;
     stopPlayback();
@@ -974,6 +976,9 @@ const generationReview = shallowRef<InstanceType<
   typeof StudioGenerationReview
 > | null>(null);
 const scriptPanel = shallowRef<InstanceType<typeof StudioScript> | null>(null);
+const storyboardLane = shallowRef<InstanceType<
+  typeof StudioStoryboardLane
+> | null>(null);
 const generationRevision = computed(
   () => props.view.videoRevision ?? props.view.scriptRevision
 );
@@ -1040,6 +1045,43 @@ function seek(seconds: number) {
     player.currentTime = target;
   }
 }
+function stepFrames(frames: number) {
+  stopPlayback();
+  seek((audioFrame.value + frames) / fps);
+}
+useEditorShortcuts(fps, {
+  save(form) {
+    if (props.saving || busy.value || timelineBusy.value) return;
+    if (form) {
+      if (
+        form.querySelector('button[type="submit"]:disabled') ||
+        !form.reportValidity()
+      )
+        return;
+      form.requestSubmit();
+    } else if (draft.value) {
+      scriptPanel.value?.finishEdit();
+      return;
+    } else if (storyboardDirty.value) {
+      void storyboardLane.value?.saveOrder();
+      return;
+    }
+    if (canSavePicture.value || canSaveAudio.value) void saveTimeline();
+  },
+  play() {
+    if (canPreview.value && !preparingPicture.value) togglePlayback();
+  },
+  move: stepFrames,
+  jump(end) {
+    stopPlayback();
+    seek(end ? TOTAL_SECONDS : 0);
+  },
+  history(redo) {
+    if (timelineBusy.value) return;
+    if (redo) timelineHistory.value.redo();
+    else timelineHistory.value.undo();
+  }
+});
 function pictureSeekReady(event: Event) {
   const player = event.currentTarget as HTMLVideoElement;
   if (player.seeking || player.readyState < 2) return;
@@ -2388,7 +2430,7 @@ async function dropMediaFiles(event: DragEvent) {
             type="button"
             :class="tool"
             aria-label="이전 프레임"
-            @click="() => seek((audioFrame - 1) / fps)"
+            @click="stepFrames(-1)"
           >
             <SkipBack :size="14" /></button
           ><button
@@ -2406,7 +2448,7 @@ async function dropMediaFiles(event: DragEvent) {
             type="button"
             :class="tool"
             aria-label="다음 프레임"
-            @click="() => seek((audioFrame + 1) / fps)"
+            @click="stepFrames(1)"
           >
             <SkipForward :size="14" />
           </button>
@@ -2646,6 +2688,7 @@ async function dropMediaFiles(event: DragEvent) {
                 :selected="visualSelection"
                 :busy="timelineBusy || pictureTimeline.conflict"
                 @select="selectVisual"
+                @remove="removeVisual"
                 @place="(event, frame) => dropVisual(event, 'OVERLAY', frame)"
                 @dragging="draggingVisual = $event"
               />
@@ -2686,6 +2729,7 @@ async function dropMediaFiles(event: DragEvent) {
                     :selected="visualSelection"
                     :busy="timelineBusy || pictureTimeline.conflict"
                     @select="selectVisual"
+                    @remove="removeVisual"
                     @dragging="draggingVisual = $event"
                   />
                 </template>
@@ -2759,6 +2803,7 @@ async function dropMediaFiles(event: DragEvent) {
                 </ol>
               </section>
               <StudioStoryboardLane
+                ref="storyboardLane"
                 v-if="
                   !busy &&
                   !complete &&

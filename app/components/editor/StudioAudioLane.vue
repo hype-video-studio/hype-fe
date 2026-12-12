@@ -409,6 +409,14 @@ function remove(clip: AudioClip) {
         @dragstart="startDrag($event, clip)"
         @dragend="emit('dragging', false)"
         @click="emit('select', clip.id)"
+        @keydown.delete.exact.prevent="
+          !disabled &&
+          !editor.conflict &&
+          selected === clip.id &&
+          !$event.repeat &&
+          !$event.isComposing &&
+          remove(clip)
+        "
         @keydown.left.prevent="nudge($event, clip, -1)"
         @keydown.right.prevent="nudge($event, clip, 1)"
         class="absolute inset-y-0.5 flex min-w-px cursor-grab items-center gap-1 overflow-hidden rounded border border-(--edit-accent)/50 bg-(--edit-accent)/20 px-1 text-left text-[10px] aria-pressed:border-(--edit-accent) aria-pressed:bg-(--edit-accent)/35 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
