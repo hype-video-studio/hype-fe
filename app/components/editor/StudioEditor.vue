@@ -460,6 +460,13 @@ const snapTargets = computed(() => [
 const exporting = shallowRef(false);
 const savingTimeline = shallowRef(false);
 const historyTrack = shallowRef<'picture' | 'audio'>('picture');
+watch(
+  () => audioEditor.ready && !pictureTimeline.loading,
+  (ready) => {
+    if (ready && audioEditor.dirty && !pictureTimeline.dirty)
+      historyTrack.value = 'audio';
+  }
+);
 const timelineHistory = computed(() =>
   historyTrack.value === 'audio' && audioEditor.ready
     ? audioEditor

@@ -110,7 +110,8 @@ export function usePictureTimeline(endpoint: () => string | null) {
               conflict.value = true;
               error.value = '다른 창에서 영상 타임라인이 변경됐어요.';
             }
-            past.value = [];
+            past.value =
+              recovered && saved.value && !conflict.value ? [saved.value] : [];
             future.value = [];
           })
           .catch(() => {
@@ -157,7 +158,10 @@ export function usePictureTimeline(endpoint: () => string | null) {
       return;
     destination.value = [...destination.value, draft.value];
     source.value = source.value.slice(0, -1);
-    draft.value = previous;
+    draft.value = {
+      ...previous,
+      revision: saved.value?.revision ?? previous.revision
+    };
     syncDraftStorage();
   }
 
@@ -223,8 +227,8 @@ export function usePictureTimeline(endpoint: () => string | null) {
     loading,
     saving,
     dirty,
-    canUndo: computed(() => past.value.length > 0),
-    canRedo: computed(() => future.value.length > 0),
+    canUndo: computed(() => !conflict.value && past.value.length > 0),
+    canRedo: computed(() => !conflict.value && future.value.length > 0),
     edit,
     persist,
     undo: () => stepHistory('undo'),
