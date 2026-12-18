@@ -91,7 +91,7 @@ function place(id: string) {
         <button
           type="button"
           :draggable="!editor.operation"
-          :aria-label="`${asset.name} ${(asset.durationFrames / EDITOR_FPS).toFixed(1)}초 미리 듣기`"
+          title="미리 듣기"
           :aria-pressed="listen === asset.id"
           class="flex w-full cursor-grab items-center gap-1.5 text-xs focus-visible:outline-(--edit-accent)"
           @click="listen = listen === asset.id ? null : asset.id"
@@ -109,6 +109,7 @@ function place(id: string) {
           <span class="shrink-0 tabular-nums text-(--edit-secondary)"
             >{{ (asset.durationFrames / EDITOR_FPS).toFixed(1) }}초</span
           >
+          <span class="sr-only"> 미리 듣기</span>
         </button>
         <button
           type="button"
