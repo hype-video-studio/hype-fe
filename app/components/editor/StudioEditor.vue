@@ -852,6 +852,20 @@ const unreadablePhotos = computed(
 const readyPhotos = computed(
   () => cuts.value.filter((_, index) => hasPhoto(index)).length
 );
+const readyCards = computed(
+  () =>
+    cuts.value.filter(
+      (cut, index) =>
+        cut.photo?.url.startsWith('urn:hype:card:') && hasPhoto(index)
+    ).length
+);
+const materials = computed(() => {
+  const photos = readyPhotos.value - readyCards.value;
+  const labels = [];
+  if (photos > 0) labels.push(`사진 ${photos}장`);
+  if (readyCards.value > 0) labels.push(`장소 카드 ${readyCards.value}장`);
+  return labels.join(' · ') || '사진 준비 전';
+});
 const unassignedPhotos = computed(
   () => cuts.value.length - assignedPhotos.value
 );
@@ -2511,15 +2525,19 @@ async function dropMediaFiles(event: DragEvent) {
               이전 생성이 중단됐어요. 저장된 사진을 사용해 이 PC에서 이어서 만들
               수 있어요.
             </span>
-            {{ unassignedPhotos ? '준비된 사진' : '사진' }} {{ readyPhotos }}장
-            · 30초 ·
+            {{ materials }} · 30초 ·
             {{
               view.uploadedAudio
                 ? '내 MP3'
                 : selection.audioMode === 'SILENT'
                   ? '무음'
                   : '여행 필름 연주곡'
-            }}<br />영상으로 합친 뒤에는 타임라인에서 컷과 자막을 편집해요.
+            }}<br /><template v-if="readyCards && editable"
+              >장소 카드는 해당 컷에서 내 사진으로 바꿀 수 있어요.</template
+            >
+            <template v-else
+              >영상으로 합친 뒤에는 타임라인에서 컷과 자막을 편집해요.</template
+            >
           </p>
           <div class="flex flex-wrap justify-end gap-2">
             <button

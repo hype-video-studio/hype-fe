@@ -499,7 +499,15 @@ function checkPhoto(image: unknown, index: number) {
         }}<ArrowUpRight :size="12" aria-hidden="true"
       /></a>
       <p
-        v-if="saved.photo?.origin && !replaceReference"
+        v-if="
+          saved.photo?.url.startsWith('urn:hype:card:') && !replaceReference
+        "
+        class="mt-2 text-xs text-sky-200"
+      >
+        장소 카드<span v-if="editable"> · 사진 대신 장소명이 표시돼요.</span>
+      </p>
+      <p
+        v-else-if="saved.photo?.origin && !replaceReference"
         class="mt-2 text-xs text-(--edit-secondary)"
       >
         {{
