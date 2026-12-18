@@ -1,0 +1,397 @@
+<script setup lang="ts">
+import {
+  computed,
+  onMounted,
+  onBeforeUnmount,
+  ref,
+  shallowRef,
+  watch
+} from 'vue';
+import {
+  LoaderCircle,
+  ExternalLink,
+  RotateCw,
+  TriangleAlert
+} from '@lucide/vue';
+import { studioEditorHref } from '#shared/studio';
+import { useDeviceAI } from '~/composables/useDeviceAI';
+import {
+  chooseWan,
+  duration,
+  errors,
+  motions,
+  profiles,
+  stage,
+  type NativeMenu,
+  type NativeTask,
+  type WanProfile
+} from '~/utils/device/wan';
+
+const props = defineProps<{
+  endpoint: string;
+  revision: string;
+  photoSource: (index: number) => string;
+}>();
+const emit = defineEmits<{ busy: [boolean]; top: [] }>();
+const endpoint = props.endpoint + '/wan';
+const ai = useDeviceAI();
+const controller = new AbortController();
+const { signal } = controller;
+const menu = shallowRef<NativeMenu>();
+const profile = ref<WanProfile>();
+const job = shallowRef<NativeTask | null>();
+const picked = ref<number[]>([]);
+const motion = ref(0);
+const prompt = ref('');
+const error = ref('');
+const reading = ref(false);
+const posting = ref(false);
+const seconds = ref(0);
+const visible = ref(false);
+const machine = computed(() => menu.value?.machine);
+const disabled = computed(
+  () => ai.settings.value.cpuOnly || ai.settings.value.mode === 'off'
+);
+const complete = computed(() =>
+  ['PARTIAL', 'COMPLETE'].includes(job.value?.phase ?? '')
+);
+const suggestion = computed(() =>
+  chooseWan(machine.value?.profiles ?? [], ai.settings.value.mode === 'quality')
+);
+const valid = computed(
+  () =>
+    !!profile.value &&
+    picked.value.length > 0 &&
+    !!instruction.value &&
+    !disabled.value &&
+    !reading.value &&
+    !posting.value &&
+    !job.value?.active &&
+    menu.value?.revision === props.revision &&
+    !ai.busy.value
+);
+const instruction = computed(
+  () => motions[motion.value].prompt || prompt.value.trim()
+);
+const blue =
+  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#1972cf] px-2 font-semibold text-white hover:bg-[#155faa] disabled:cursor-default disabled:bg-white/10 disabled:text-zinc-400';
+const field =
+  'min-h-10 min-w-0 rounded-lg border border-white/15 bg-[#282830] px-2 text-sm text-white';
+const note = 'text-[13px] leading-relaxed break-keep text-zinc-300';
+let poll: ReturnType<typeof setTimeout> | undefined;
+let tick: ReturnType<typeof setInterval> | undefined;
+function clock() {
+  seconds.value = job.value
+    ? Math.max(0, Math.round((Date.now() - job.value.started) / 1000))
+    : 0;
+}
+function track(next: NativeTask | null) {
+  clearTimeout(poll);
+  job.value = next;
+  clock();
+  if (next?.active && !signal.aborted) poll = setTimeout(check, 2000);
+}
+async function send<T>(path: string, body?: object): Promise<T> {
+  const response = await fetch(endpoint + path, {
+    method: body ? 'POST' : 'GET',
+    mode: 'same-origin',
+    credentials: 'same-origin',
+    redirect: 'error',
+    cache: 'no-store',
+    signal,
+    headers: body
+      ? {
+          'Content-Type': 'application/json',
+          'X-CSRF-TOKEN': menu.value?.csrf ?? ''
+        }
+      : undefined,
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (!response.ok) throw response.status;
+  return await response.json();
+}
+async function check() {
+  if (signal.aborted || posting.value) return;
+  try {
+    const data = await send<{ latest: NativeTask | null }>('/status');
+    if (posting.value || signal.aborted) return;
+    if (!data.latest)
+      error.value = '이전 실행이 끝났어요. 내 작업에서 결과를 확인해 주세요.';
+    track(data.latest);
+  } catch {
+    if (!signal.aborted)
+      error.value = '실행 상태를 확인하지 못했어요. 새로 확인해 주세요.';
+  }
+}
+async function load(fresh = false) {
+  if (reading.value || posting.value) return;
+  error.value = '';
+  clearTimeout(poll);
+  reading.value = true;
+  try {
+    await ai.init();
+    if (disabled.value) return;
+    const data = await send<NativeMenu>('');
+    menu.value = data;
+    profile.value = suggestion.value;
+    picked.value = data.cuts
+      .filter((c) => c.available)
+      .slice(0, 1)
+      .map((c) => c.index);
+    visible.value = !!data.latest?.active || (!fresh && !!data.latest);
+    track(data.latest);
+    if (data.revision !== props.revision)
+      error.value = '대본이 바뀌었어요. 편집기를 다시 열어 주세요.';
+  } catch {
+    error.value =
+      '이 PC의 실행 상태를 확인할 수 없어요. 저장한 대본과 사진을 확인해 주세요.';
+  } finally {
+    reading.value = false;
+    emit('top');
+  }
+}
+async function act(cancel = false) {
+  if (
+    !menu.value ||
+    posting.value ||
+    (cancel ? !job.value?.active : !valid.value)
+  )
+    return;
+  clearTimeout(poll);
+  error.value = '';
+  posting.value = true;
+  try {
+    const result = cancel
+      ? await send<NativeTask>('/' + job.value?.id + '/cancel', {})
+      : await send<NativeTask>('', {
+          requestId: crypto.randomUUID(),
+          revision: props.revision,
+          profile: profile.value,
+          cuts: [...picked.value].sort((a, b) => a - b),
+          motion: instruction.value
+        });
+    visible.value = true;
+    track(result);
+  } catch (status) {
+    error.value =
+      status === 429
+        ? '이 PC가 다른 영상을 만들고 있어요. 작업을 마치면 다시 시도해 주세요.'
+        : status === 412
+          ? errors.BUSY
+          : status === 409
+            ? '대본이나 실행 상태가 변경됐어요. 새로 확인해 주세요.'
+            : '응답을 받지 못했어요. 새로 확인하면 진행 중인 작업을 찾을 수 있어요.';
+  } finally {
+    posting.value = false;
+    emit('top');
+  }
+}
+watch(posting, (isBusy) => emit('busy', isBusy));
+onMounted(() => {
+  void load();
+  tick = setInterval(() => {
+    if (job.value?.active) clock();
+  }, 1000);
+});
+onBeforeUnmount(() => {
+  clearTimeout(poll);
+  clearInterval(tick);
+  controller.abort();
+});
+</script>
+<template>
+  <div class="grid min-w-0 gap-3">
+    <p v-if="disabled" :class="note">
+      이 기능은 NVIDIA GPU를 사용해요. 내 PC AI에서 CPU 전용을 끄고 모델 선택
+      방식을 확인해 주세요.
+    </p>
+    <p
+      v-else-if="reading"
+      role="status"
+      class="flex items-center gap-2 py-4 text-zinc-300"
+    >
+      <LoaderCircle
+        :size="18"
+        aria-hidden="true"
+        class="motion-safe:animate-spin"
+      />이 PC의 그래픽카드와 여유 메모리 확인 중
+    </p>
+    <template v-else-if="error">
+      <p class="text-[13px] text-amber-200" role="alert">{{ error }}</p>
+      <button type="button" class="min-h-10 text-[#9acfff]" @click="load()">
+        실행 상태 새로 확인
+      </button>
+    </template>
+    <template v-else-if="visible && job">
+      <div class="grid gap-2 rounded-xl bg-white/5 p-4">
+        <h3 role="status" class="flex items-center gap-2 font-semibold">
+          <LoaderCircle
+            v-if="job.active"
+            class="motion-safe:animate-spin"
+            aria-hidden="true"
+            :size="17"
+          />{{ stage[job.phase] || '준비 중' }}
+        </h3>
+        <p :class="note">
+          {{ profiles[job.profile].name }} · {{ job.finished }} /
+          {{ job.cuts.length }}컷 완료
+        </p>
+        <p v-if="job.active" class="text-xs text-blue-200 tabular-nums">
+          <template
+            v-if="job.finished < job.cuts.length && job.phase !== 'ASSEMBLE'"
+            >{{ job.cuts[job.finished] + 1 }}번 컷 · </template
+          >{{ duration(seconds) }} 경과
+        </p>
+      </div>
+      <template v-if="job.active">
+        <p :class="note">
+          창을 닫아도 이 PC에서 계속 만들어요. 중지하면 완성된 컷만 적용하고
+          나머지는 사진으로 합쳐요.
+        </p>
+        <button
+          v-if="!['ASSEMBLE', 'STOPPING'].includes(job.phase)"
+          type="button"
+          :disabled="posting"
+          class="min-h-10 rounded-xl border border-white/20 font-medium text-rose-200"
+          @click="act(true)"
+        >
+          로컬 생성 중지
+        </button>
+      </template>
+      <template v-else>
+        <a
+          v-if="complete"
+          :href="studioEditorHref(job.id)"
+          target="_blank"
+          rel="noopener noreferrer"
+          :class="blue"
+          >새 영상 열기 <ExternalLink :size="16" aria-hidden="true"
+        /></a>
+        <p v-else :class="note">
+          원본은 그대로예요.
+          <span v-if="job.phase !== 'CANCELLED'"
+            >메모리와 실행기 설치를 확인하거나 빠른 입체 효과를 사용해
+            보세요.</span
+          >
+        </p>
+        <button
+          type="button"
+          class="min-h-10 text-[#9acfff]"
+          @click="load(true)"
+        >
+          다른 동작 만들기
+        </button>
+      </template>
+    </template>
+    <template v-else-if="machine && menu">
+      <div
+        class="flex items-start justify-between gap-2 rounded-xl bg-white/5 p-3"
+      >
+        <div class="grid min-w-0 gap-1">
+          <h3 class="font-semibold wrap-anywhere">
+            {{ machine.gpu || '호환 GPU 확인 필요' }}
+          </h3>
+          <p v-if="machine.memory" class="text-xs leading-5 text-zinc-300">
+            VRAM {{ (machine.free / 1024).toFixed(1) }} /
+            {{ (machine.memory / 1024).toFixed(1) }}GB 여유 · RAM
+            {{ (machine.available / 1024).toFixed(1) }}GB 여유
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="GPU 다시 확인"
+          class="grid size-9 shrink-0 place-items-center text-[#9acfff]"
+          @click="load(true)"
+        >
+          <RotateCw :size="16" aria-hidden="true" />
+        </button>
+      </div>
+      <p v-if="machine.problem" :class="note">
+        {{ errors[machine.problem] || errors.UNAVAILABLE }}
+      </p>
+      <template v-else-if="profile">
+        <div class="grid gap-1">
+          <label class="grid gap-1.5 text-[13px]"
+            >영상 모델
+            <select v-model="profile" :class="field">
+              <option v-for="p in machine.profiles" :key="p" :value="p">
+                {{ profiles[p].name }}{{ p === suggestion ? ' · 추천' : '' }}
+              </option>
+            </select>
+          </label>
+          <p class="text-xs text-zinc-300">
+            {{ profiles[profile].detail }} · 컷 길이에 맞춰 보간
+          </p>
+        </div>
+        <fieldset class="min-w-0">
+          <legend class="mb-2 text-[13px] font-semibold">
+            동작을 생성할 컷 · {{ picked.length }}개
+          </legend>
+          <div class="grid grid-cols-4 gap-2">
+            <label
+              v-for="cut in menu.cuts"
+              :key="cut.index"
+              class="relative flex min-w-0 cursor-pointer flex-col gap-1"
+            >
+              <img
+                :src="photoSource(cut.index)"
+                alt=""
+                class="h-20 w-full rounded-lg border-2 object-cover sm:h-24"
+                :class="
+                  picked.includes(cut.index)
+                    ? 'border-[#76bcff]'
+                    : 'border-transparent opacity-55'
+                "
+              />
+              <input
+                v-model="picked"
+                type="checkbox"
+                :value="cut.index"
+                :disabled="!cut.available"
+                class="absolute top-1.5 left-1.5 size-4 accent-[#1e75c7]"
+                :aria-label="cut.index + 1 + '번 컷 ' + cut.title"
+              />
+              <span class="truncate text-center text-xs text-zinc-300">{{
+                cut.available ? cut.title : '사진 필요'
+              }}</span>
+            </label>
+          </div>
+        </fieldset>
+        <label class="grid gap-1.5 text-[13px]"
+          >원하는 동작
+          <select v-model="motion" :class="field">
+            <option v-for="(m, i) in motions" :key="m.name" :value="i">
+              {{ m.name }}
+            </option>
+          </select>
+        </label>
+        <label v-if="!motions[motion].prompt" class="grid gap-1.5 text-[13px]"
+          >동작 지시문 · 영어 권장
+          <textarea
+            v-model="prompt"
+            maxlength="400"
+            :class="field"
+            class="min-h-20 py-2"
+            placeholder="A light breeze moves the leaves."
+          />
+        </label>
+        <p v-else class="text-xs leading-relaxed text-zinc-300">
+          {{ instruction }}
+        </p>
+        <p
+          class="flex items-start gap-2 text-xs leading-relaxed break-keep text-amber-100"
+        >
+          <TriangleAlert
+            class="mt-0.5 shrink-0"
+            :size="15"
+            aria-hidden="true"
+          />컷마다 수 분이 걸리고 GPU 사용량이 높아져요. 얼굴과 글자가 달라질 수
+          있어요. 선택한 컷만 움직이는 새 작업으로 저장해요.
+        </p>
+        <button type="button" :class="blue" :disabled="!valid" @click="act()">
+          {{ posting ? '실행 준비 중' : picked.length + '컷 동작 생성 · 무료' }}
+        </button>
+      </template>
+    </template>
+  </div>
+</template>

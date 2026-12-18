@@ -2,6 +2,7 @@
 import { nextTick, ref } from 'vue';
 import { Clapperboard, Cpu, Cloud } from '@lucide/vue';
 import DeviceDialog from '~/components/device/DeviceDialog.vue';
+import DeviceWan from '~/components/device/DeviceWan.vue';
 import DeviceDepth from '~/components/device/DeviceDepth.vue';
 import ExternalVideo from './ExternalVideo.vue';
 
@@ -15,6 +16,9 @@ const emit = defineEmits<{ pause: [] }>();
 const modal = ref<InstanceType<typeof DeviceDialog>>();
 const visible = ref(false);
 const external = ref(false);
+const wan = ref(false);
+const localTab =
+  'min-h-9 cursor-pointer border-b-2 border-transparent text-[13px] font-medium text-zinc-300 aria-pressed:border-[#8bc7ff] aria-pressed:text-[#9dd1ff] disabled:cursor-default';
 const tab =
   'inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold text-zinc-300 aria-pressed:bg-[#3a3b41] aria-pressed:text-white aria-pressed:shadow-sm disabled:cursor-default';
 const busy = ref(false);
@@ -38,6 +42,7 @@ function closed() {
     type="button"
     class="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-(--edit-separator) px-2.5 text-xs font-semibold text-zinc-100 hover:bg-white/5 disabled:cursor-default disabled:opacity-45"
     aria-haspopup="dialog"
+    title="내 PC 무료 모델과 외부 영상 API 선택"
     :disabled="disabled"
     @click="open"
   >
@@ -69,8 +74,33 @@ function closed() {
           <Cloud :size="15" aria-hidden="true" />외부 API · 유료
         </button>
       </div>
+      <div
+        v-if="!external"
+        role="group"
+        aria-label="로컬 영상 방식"
+        class="-mt-2 flex items-center gap-5 border-b border-white/10"
+      >
+        <button
+          type="button"
+          :aria-pressed="!wan"
+          :disabled="busy"
+          :class="localTab"
+          @click="wan = false"
+        >
+          빠른 입체 효과
+        </button>
+        <button
+          type="button"
+          :aria-pressed="wan"
+          :disabled="busy"
+          :class="localTab"
+          @click="wan = true"
+        >
+          AI 동작 생성
+        </button>
+      </div>
       <component
-        :is="external ? ExternalVideo : DeviceDepth"
+        :is="external ? ExternalVideo : wan ? DeviceWan : DeviceDepth"
         :endpoint="endpoint"
         :revision="revision"
         :photo-source="photoSource"

@@ -1,0 +1,85 @@
+export type WanProfile = 'COMPACT' | 'DETAIL' | 'CINEMA';
+export type NativeMachine = {
+  gpu: string;
+  memory: number;
+  free: number;
+  ram: number;
+  available: number;
+  profiles: WanProfile[];
+  problem: string | null;
+};
+export type NativeTask = {
+  id: string;
+  requestId: string;
+  profile: WanProfile;
+  phase: string;
+  finished: number;
+  cuts: number[];
+  started: number;
+  active: boolean;
+};
+export type NativeMenu = {
+  revision: string;
+  cuts: { index: number; title: string; seconds: number; available: boolean }[];
+  machine: NativeMachine;
+  latest: NativeTask | null;
+  csrf: string;
+};
+export const profiles = {
+  COMPACT: { name: 'Wan 2.1 Fun 1.3B', detail: '288×512 · 49프레임' },
+  DETAIL: { name: 'Wan 2.1 Fun 1.3B 정밀', detail: '384×672 · 65프레임' },
+  CINEMA: { name: 'Wan 2.2 I2V 14B', detail: '480×848 · 81프레임' }
+};
+export const motions = [
+  {
+    name: '자연스러운 움직임',
+    prompt:
+      'Subtle, physically plausible motion in the existing scene. Keep all subjects and architecture consistent. Smooth, slow camera movement.'
+  },
+  {
+    name: '바다와 강',
+    prompt:
+      'Gentle natural ripples on the water in the breeze. Reflections shimmer softly. A steady camera. Buildings and shore remain still.'
+  },
+  {
+    name: '숲과 바람',
+    prompt:
+      'Foliage sways gently in a light breeze. Leaves move softly in the sunlight. A slow camera push. Stable trees and background.'
+  },
+  {
+    name: '거리와 야경',
+    prompt:
+      'Vehicles already in the scene move slowly along the road, city lights shimmer. Keep the camera and all buildings stable.'
+  },
+  { name: '직접 입력', prompt: '' }
+];
+export const errors: Record<string, string> = {
+  NOT_INSTALLED:
+    '이 PC에 Wan 실행기 또는 모델 파일이 없어요. 빠른 입체 효과를 사용할 수 있어요.',
+  HARDWARE:
+    '지금 설치된 영상 모델과 맞는 GPU 또는 메모리를 찾지 못했어요. 빠른 입체 효과를 사용해 보세요.',
+  BUSY: '지금은 GPU 사용량이 높거나 여유 메모리가 부족해요. 다른 작업이 끝난 뒤 다시 확인해 주세요.',
+  UNAVAILABLE:
+    '로컬 실행기에 연결하지 못했어요. 실행기와 드라이버를 확인해 주세요.'
+};
+export const stage: Record<string, string> = {
+  START: '모델 준비 중',
+  TEXT: '지시문 분석 중',
+  IMAGE: '참조 사진 분석 중',
+  DENOISE: '움직임 생성 중',
+  DECODE: '프레임 처리 중',
+  TIMING: '대본 길이에 맞추는 중',
+  ASSEMBLE: '30초 영상 합치는 중',
+  STOPPING: '생성 중지 중',
+  COMPLETE: '새 영상이 완성됐어요',
+  PARTIAL: '받은 컷으로 영상을 완성했어요',
+  CANCELLED: '생성을 중지했어요',
+  FAILED: '로컬 생성을 마치지 못했어요',
+  BUSY: '메모리가 부족해 생성을 멈췄어요'
+};
+export function chooseWan(options: WanProfile[], quality: boolean) {
+  return quality ? options.at(-1) : options[0];
+}
+export function duration(seconds: number) {
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+}
