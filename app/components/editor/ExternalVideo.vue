@@ -30,6 +30,8 @@ const {
   run,
   selected,
   selectedCuts,
+  prompts,
+  invalidCut,
   tier,
   rate,
   price,
@@ -56,7 +58,7 @@ const unavailable = computed(() => {
   if (q.unavailable === 'MISSING_PHOTO')
     return '사진이 없는 컷이 있어요. 대본에서 사진을 모두 선택해 주세요.';
   if (q.unavailable === 'CHECK_LENGTH')
-    return '컷마다 1~15초로 나눠 총 30초를 맞춰 주세요.';
+    return '컷 사이에 빈 구간이 없는 30초 대본을 사용해 주세요.';
   if (q.unavailable)
     return '사진으로 구성한 대본에서 외부 모델을 사용할 수 있어요.';
   if (q.scriptRevision !== props.revision)
@@ -138,7 +140,7 @@ async function restart() {
   await load();
 }
 function advance() {
-  if (price.value === 0) return;
+  if (price.value === 0 || invalidCut.value) return;
   confirm.value = true;
   emit('top');
 }
@@ -149,7 +151,7 @@ function back() {
   emit('top');
 }
 watch(
-  [tier, selected],
+  [tier, selected, prompts],
   () => {
     agreed.value = false;
   },
@@ -367,6 +369,7 @@ onMounted(load);
           </fieldset>
           <VideoCutList
             v-model="selected"
+            v-model:prompts="prompts"
             :cuts="quote.cuts"
             :unit="rate.usdMillisPerSecond"
             :source="photoSource"
@@ -376,15 +379,20 @@ onMounted(load);
               class="flex items-center justify-between gap-2 text-[13px]"
               aria-live="polite"
             >
-              <span>{{ selectedCuts.length }}컷 · 무음 생성</span
+              <span v-if="!selectedCuts.length">만들 컷을 골라 주세요</span>
+              <span v-else>{{ selectedCuts.length }}컷 · 무음 생성</span
               ><strong class="text-base tabular-nums"
                 >예상 {{ usd(price) }}</strong
               >
             </p>
+            <p v-if="invalidCut" class="text-xs text-amber-200" role="alert">
+              {{ invalidCut.index + 1 }}번 컷의 지시문을 1~1,500자로 입력해
+              주세요.
+            </p>
             <button
               type="button"
               :class="primary"
-              :disabled="!price"
+              :disabled="!price || !!invalidCut"
               @click="advance"
             >
               전송 내용과 요금 확인

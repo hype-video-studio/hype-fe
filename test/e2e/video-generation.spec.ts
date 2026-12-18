@@ -1,0 +1,189 @@
+import { expect, test } from '@playwright/test';
+import type { StudioView } from '../../shared/studio';
+
+test('free video is default and only reviewed, explicitly selected shots can reach a model', async ({
+  page
+}) => {
+  const id = '00000000-0000-4000-8000-000000000042';
+  const jobId = '00000000-0000-4000-8000-000000000043';
+  const cuts = ['불국사', '첨성대'].map((place, index) => ({
+    title: place,
+    place,
+    scene: place + '의 아침',
+    motion: '다가가기',
+    photo: {
+      url: 'urn:hype:card:' + index,
+      sourceUrl: null,
+      credit: 'Hype',
+      license: '장소 카드'
+    },
+    lyric: null,
+    continuePrevious: false,
+    startSecond: index * 15,
+    endSecond: (index + 1) * 15
+  }));
+  const view: StudioView = {
+    prompt: '경주 여행',
+    status: 'REVIEW',
+    localMode: true,
+    canGenerateShots: true,
+    selection: {
+      kind: 'kind1',
+      title: '경주',
+      hook: '경주 여행',
+      audioMode: 'SILENT'
+    },
+    scriptRevision: 'saved',
+    scriptEditable: true,
+    videoPlan: null,
+    readyAssets: 0,
+    totalAssets: 0,
+    uploadedAudio: false,
+    errorCode: null,
+    script: { title: '경주', musicStyle: null, cuts }
+  };
+  const offered = cuts.map((cut, index) => ({
+    index,
+    title: cut.title,
+    seconds: 15,
+    billableSeconds: 15,
+    prompt: 'Keep the lighting stable.',
+    upload: false
+  }));
+  const quote = {
+    scriptRevision: 'saved',
+    revision: 'immutable',
+    unavailable: null,
+    cuts: offered,
+    models: [
+      {
+        id: 'STANDARD',
+        name: 'Kling 3.0 Standard',
+        usdMillisPerSecond: 84,
+        pricingPage: ''
+      },
+      {
+        id: 'PRO',
+        name: 'Kling 3.0 Pro',
+        usdMillisPerSecond: 112,
+        pricingPage: ''
+      }
+    ]
+  };
+  const prompt = 'A gentle breeze moves the leaves.';
+  const key = 'offline-test-only';
+  const requests: { name: string; key?: string; text: string }[] = [];
+  await page.route('**/api/start', (route) => route.fulfill({ json: { id } }));
+  await page.route('**/api/workspace?*', (route) =>
+    route.fulfill({ json: { view } })
+  );
+  // Intercept every studio request. A test must never contact a paid API.
+  await page.route('**/api/flows/**/studio/**', async (route) => {
+    const req = route.request(),
+      name = new URL(req.url()).pathname.split('/studio/')[1];
+    const data = (json: unknown) => route.fulfill({ json });
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204 });
+    if (name === 'wan/status') return data({ latest: null });
+    if (name === 'motion')
+      return data({ revision: 'saved', cuts: offered, csrf: 'test' });
+    if (name === 'audio-edit')
+      return data({
+        media: [],
+        arrangement: { revision: 0, clips: [], keepOriginal: true }
+      });
+    if (
+      name.startsWith('photos/') ||
+      name === 'external/jobs/' + jobId + '/photos/1'
+    ) {
+      expect(req.method()).toBe('GET');
+      expect(req.headers()['x-hype-video-key']).toBeUndefined();
+      return route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="40"/>'
+      });
+    }
+    if (!name.startsWith('external')) return route.abort();
+    requests.push({
+      name,
+      key: req.headers()['x-hype-video-key'],
+      text: req.postData() ?? ''
+    });
+    if (name === 'external') return data({ quote, latest: null, csrf: 'test' });
+    const job = {
+      id: jobId,
+      phase: 'READY',
+      version: 0,
+      finished: 0,
+      ticket: null,
+      error: null,
+      model: 'PRO',
+      cuts: [{ ...offered[1], prompt }],
+      usdMillis: 1680,
+      approval: 'immutable'
+    };
+    if (name === 'external/jobs') return data(job);
+    if (name === 'external/jobs/' + jobId + '/step')
+      return data({
+        ...job,
+        phase: 'UNKNOWN',
+        version: 2,
+        error: 'CONFIRM_RECEIPT'
+      });
+    return route.abort();
+  });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
+  await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
+  const button = (name: string | RegExp) =>
+    page.getByRole('button', { name, exact: true });
+  await button('AI 영상 만들기').click();
+  await expect(button('내 PC · 무료')).toHaveAttribute('aria-pressed', 'true');
+  await expect(button('AI 동작 생성')).toBeVisible();
+  expect(requests).toHaveLength(0);
+  await button('외부 API · 유료').click();
+  const next = button('전송 내용과 요금 확인');
+  await expect(next).toBeDisabled();
+  await page.getByRole('radio', { name: 'Kling 3.0 Pro' }).check();
+  await page.getByRole('checkbox', { name: '2번 컷 선택' }).check();
+  await page.getByText('사진 확인 · 지시문 편집').nth(1).click();
+  const edit = page.getByRole('textbox', { name: '2번 컷 지시문' });
+  await edit.fill('  ');
+  await expect(next).toBeDisabled();
+  await edit.fill(prompt);
+  await next.click();
+  const pay = button(/외부 영상 생성 · 약 \$1\.68/);
+  const password = page.getByLabel('fal API 키');
+  const consent = page.getByRole('checkbox', { name: /요금이 발생/ });
+  await expect(pay).toBeDisabled();
+  await password.fill(key);
+  await expect(pay).toBeDisabled();
+  await consent.check();
+  await expect(pay).toBeEnabled();
+  await button('모델·컷 변경').click();
+  await next.click();
+  await expect(password).toHaveValue('');
+  await expect(consent).not.toBeChecked();
+  expect(requests.map((r) => r.name)).toEqual(['external']);
+  await password.fill(key);
+  await consent.check();
+  await pay.click();
+  await expect(page.getByText('접수 내역 확인이 필요해요')).toBeVisible();
+  expect(requests.map((r) => r.name)).toEqual([
+    'external',
+    'external/jobs',
+    'external/jobs/' + jobId + '/step'
+  ]);
+  expect(JSON.parse(requests[1].text)).toMatchObject({
+    cuts: [1],
+    prompts: [prompt],
+    model: 'PRO',
+    usdMillis: 1680,
+    confirmed: true
+  });
+  expect(requests.map((r) => r.key)).toEqual([undefined, undefined, key]);
+  for (const request of requests) expect(request.text).not.toContain(key);
+  await page.keyboard.press('Escape');
+  expect(
+    await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))
+  ).not.toContain(key);
+});

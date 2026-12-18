@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { usd, type VideoCut } from '~/utils/external-video';
+import { usd, validPrompt, type VideoCut } from '~/utils/external-video';
 
 const props = defineProps<{
   cuts: VideoCut[];
@@ -10,6 +10,11 @@ const props = defineProps<{
   finished?: number;
 }>();
 const picked = defineModel<number[]>({ required: true });
+const prompts = defineModel<string[]>('prompts');
+function revise(index: number, text: string) {
+  if (!prompts.value) return;
+  prompts.value = prompts.value.with(index, text);
+}
 const all = computed(() => picked.value.length === props.cuts.length);
 </script>
 <template>
@@ -80,7 +85,7 @@ const all = computed(() => picked.value.length === props.cuts.length);
       </component>
       <details class="min-w-0 text-xs" v-if="cut.prompt">
         <summary class="cursor-pointer py-1 text-[#a9d4ff]">
-          {{ unit ? '전송할 사진과 지시문' : '참조 사진과 지시문' }}
+          {{ prompts ? '사진 확인 · 지시문 편집' : '전송할 사진과 지시문' }}
         </summary>
         <div class="grid justify-items-center gap-2 py-2">
           <img
@@ -88,7 +93,40 @@ const all = computed(() => picked.value.length === props.cuts.length);
             :src="source(cut.index)"
             :alt="cut.index + 1 + '번 컷 참조 사진'"
           />
+          <div v-if="prompts" class="grid w-full min-w-0 gap-2">
+            <label class="grid gap-1.5">
+              <span class="font-medium">{{ cut.index + 1 }}번 컷 지시문</span>
+              <textarea
+                :value="prompts[cut.index]"
+                maxlength="1500"
+                rows="5"
+                :aria-invalid="!validPrompt(prompts[cut.index])"
+                spellcheck="false"
+                class="w-full min-w-0 resize-y rounded-lg border border-white/20 bg-black/20 p-2.5 text-[13px] leading-relaxed text-white aria-invalid:border-amber-300"
+                @input="
+                  revise(
+                    cut.index,
+                    ($event.target as HTMLTextAreaElement).value
+                  )
+                "
+              />
+            </label>
+            <div class="flex items-center justify-between gap-2 text-zinc-300">
+              <span class="tabular-nums"
+                >{{ prompts[cut.index].length }} / 1,500</span
+              >
+              <button
+                type="button"
+                class="min-h-8 cursor-pointer text-[#9acfff] disabled:cursor-default disabled:text-zinc-400"
+                :disabled="prompts[cut.index] === cut.prompt"
+                @click="revise(cut.index, cut.prompt)"
+              >
+                기본 지시문 복원
+              </button>
+            </div>
+          </div>
           <p
+            v-else
             class="w-full leading-relaxed whitespace-pre-line text-zinc-300 [overflow-wrap:anywhere]"
           >
             {{ cut.prompt }}

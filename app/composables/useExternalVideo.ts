@@ -5,7 +5,9 @@ import {
   nextVideoOperation,
   ongoing,
   RequestError,
+  sameCuts,
   usableKey,
+  validPrompt,
   videoRequest,
   type Tier,
   type VideoJob,
@@ -35,10 +37,17 @@ export function useExternalVideo(endpoint: string, revision: string) {
   const rate = computed(() =>
     quote.value?.models.find((item) => item.id === tier.value)
   );
-  const selectedCuts = computed(
-    () =>
-      quote.value?.cuts.filter((item) => selected.value.includes(item.index)) ??
-      []
+  const prompts = ref<string[]>([]);
+  const selectedCuts = computed(() =>
+    (quote.value?.cuts ?? [])
+      .filter((item) => selected.value.includes(item.index))
+      .map((cut) => ({
+        ...cut,
+        prompt: prompts.value[cut.index] ?? cut.prompt
+      }))
+  );
+  const invalidCut = computed(() =>
+    selectedCuts.value.find((cut) => !validPrompt(cut.prompt))
   );
   const price = computed(() => estimate(selectedCuts.value, rate.value));
   const key = ref('');
@@ -57,6 +66,7 @@ export function useExternalVideo(endpoint: string, revision: string) {
       !!quote.value?.revision &&
       quote.value.scriptRevision === revision &&
       !!rate.value &&
+      !invalidCut.value &&
       price.value > 0 &&
       usableKey(key.value) &&
       agreed.value
@@ -92,7 +102,8 @@ export function useExternalVideo(endpoint: string, revision: string) {
       csrf = menu.csrf;
       quote.value = menu.quote;
       latest.value = menu.latest;
-      selected.value = menu.quote.cuts.map((cut) => cut.index);
+      selected.value = [];
+      prompts.value = menu.quote.cuts.map((cut) => cut.prompt);
       tier.value = 'STANDARD';
     } catch (err) {
       if (!signal.aborted) message.value = interruption(err);
@@ -163,6 +174,7 @@ export function useExternalVideo(endpoint: string, revision: string) {
             revision: quote.value?.revision,
             model: tier.value,
             cuts: selectedCuts.value.map((cut) => cut.index),
+            prompts: selectedCuts.value.map((cut) => cut.prompt),
             usdMillis: price.value,
             confirmed: true
           }
@@ -174,9 +186,10 @@ export function useExternalVideo(endpoint: string, revision: string) {
           job.version !== 0 ||
           job.approval !== quote.value?.revision ||
           job.usdMillis !== price.value ||
-          job.model !== tier.value
+          job.model !== tier.value ||
+          !sameCuts(selectedCuts.value, job.cuts)
         )
-          return;
+          throw new RequestError(409);
       } else if (mode !== 'step') {
         activity.value = '저장된 작업 정리 중';
         job = await post(job, mode, false);
@@ -206,6 +219,8 @@ export function useExternalVideo(endpoint: string, revision: string) {
           updated.id !== job.id ||
           updated.version <= job.version ||
           updated.approval !== job.approval ||
+          updated.model !== job.model ||
+          !sameCuts(job.cuts, updated.cuts) ||
           updated.usdMillis !== job.usdMillis
         )
           throw new RequestError(409);
@@ -228,6 +243,8 @@ export function useExternalVideo(endpoint: string, revision: string) {
     run,
     selected,
     selectedCuts,
+    prompts,
+    invalidCut,
     tier,
     rate,
     price,

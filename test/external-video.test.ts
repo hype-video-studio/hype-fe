@@ -4,6 +4,8 @@ import {
   locked,
   nextVideoOperation,
   ongoing,
+  sameCuts,
+  validPrompt,
   usd,
   videoRequest,
   type VideoJob
@@ -63,6 +65,21 @@ describe('explicit paid generation', () => {
     expect(ongoing(job('UNKNOWN'))).toBe(true);
     expect(locked(job('SUBMITTING'))).toBe(true);
     expect(ongoing(job('CLOSED'))).toBe(false);
+  });
+  it('compares all text, cut order and both durations before submitting', () => {
+    const second = { ...cut, index: 1 };
+    expect(sameCuts([cut], [{ ...cut }])).toBe(true);
+    expect(sameCuts([cut, second], [second, cut])).toBe(false);
+    expect(sameCuts([cut], [])).toBe(false);
+    for (const change of [
+      { prompt: 'new' },
+      { seconds: 3 },
+      { billableSeconds: 2 }
+    ])
+      expect(sameCuts([cut], [{ ...cut, ...change }])).toBe(false);
+    expect(validPrompt('안개가 걷히는 바다\nSoft light.')).toBe(true);
+    for (const prompt of ['', ' \t ', 'a\rheader', 'a'.repeat(1501)])
+      expect(validPrompt(prompt)).toBe(false);
   });
   it('will only put the key in the step header at a trusted address', async () => {
     vi.stubGlobal('location', { origin: base });

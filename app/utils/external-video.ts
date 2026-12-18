@@ -57,6 +57,34 @@ export function estimate(cuts: VideoCut[], rate?: ModelRate) {
     (rate?.usdMillisPerSecond ?? 0)
   );
 }
+// Compare the server snapshot with exactly what was on the approval screen
+// before allowing a single paid request.
+export function sameCuts(approved: VideoCut[], frozen: VideoCut[]) {
+  return (
+    approved.length === frozen.length &&
+    approved.every((cut, i) => {
+      const saved = frozen[i];
+      return (
+        cut.index === saved.index &&
+        cut.seconds === saved.seconds &&
+        cut.billableSeconds === saved.billableSeconds &&
+        cut.prompt === saved.prompt
+      );
+    })
+  );
+}
+export function validPrompt(text: string) {
+  return (
+    text.trim().length > 0 &&
+    text.length <= 1500 &&
+    Array.from(text).every((letter) => {
+      const code = letter.charCodeAt(0);
+      return (
+        code === 9 || code === 10 || (code >= 32 && (code < 127 || code > 159))
+      );
+    })
+  );
+}
 export function usableKey(value: string) {
   return /^[a-zA-Z0-9._:-]{12,350}$/.test(value.trim());
 }
