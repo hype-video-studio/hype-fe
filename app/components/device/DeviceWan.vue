@@ -16,6 +16,7 @@ import {
 import { studioEditorHref } from '#shared/studio';
 import { useDeviceAI } from '~/composables/useDeviceAI';
 import {
+  capacityHint,
   chooseWan,
   duration,
   errors,
@@ -318,7 +319,13 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <p v-if="machine.problem" :class="note">
+        <strong v-if="capacityHint(machine)" class="block text-zinc-100">{{
+          capacityHint(machine)
+        }}</strong>
         {{ errors[machine.problem] || errors.UNAVAILABLE }}
+        <template v-if="machine.problem === 'BUSY'"
+          >바로 만들려면 ‘빠른 입체 효과’를 선택해 주세요.</template
+        >
       </p>
       <template v-else-if="profile">
         <div class="grid gap-1">

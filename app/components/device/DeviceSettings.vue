@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import {
+  computed,
+  onMounted,
+  onBeforeUnmount,
+  ref,
+  shallowRef,
+  watch
+} from 'vue';
 import {
   Cpu,
   RotateCw,
@@ -7,6 +14,7 @@ import {
   AudioLines,
   Music2,
   Aperture,
+  Clapperboard,
   Check
 } from '@lucide/vue';
 import DeviceDialog from './DeviceDialog.vue';
@@ -18,7 +26,13 @@ import {
   type Mode,
   type Task
 } from '~/utils/device/models';
-defineProps<{ offline: boolean }>();
+import {
+  capacityHint,
+  chooseWan,
+  profiles,
+  type NativeMachine
+} from '~/utils/device/wan';
+const props = defineProps<{ offline: boolean }>();
 const ai = useDeviceAI();
 const {
   settings,
@@ -54,7 +68,7 @@ const modes: { id: Mode; name: string; note: string }[] = [
   {
     id: 'off',
     name: '끄기',
-    note: '이 브라우저에서 AI 도구를 숨겨요. 기존 기획과 편집은 그대로 쓸 수 있어요.'
+    note: '기기에서 AI 모델을 실행하지 않아요. 기존 기획과 편집은 그대로 쓸 수 있어요.'
   }
 ];
 const tools = [
@@ -89,9 +103,79 @@ const gpuNote = computed(() => {
       return 'GPU 검사 실패 · CPU 사용';
   }
 });
+const opened = ref(false);
+const device = shallowRef<NativeMachine>();
+const probing = ref(false);
+const motionAvailable = computed(
+  () =>
+    opened.value &&
+    props.offline &&
+    settings.value.mode !== 'off' &&
+    !settings.value.cpuOnly
+);
+const motion = computed(() => {
+  if (settings.value.cpuOnly) return 'CPU 전용 · 입체 효과 사용';
+  if (probing.value) return 'GPU 확인 중';
+  const pick = chooseWan(
+    device.value?.profiles ?? [],
+    settings.value.mode === 'quality'
+  );
+  if (pick) return profiles[pick].name;
+  switch (device.value?.problem) {
+    case 'BUSY':
+      return capacityHint(device.value);
+    case 'NOT_INSTALLED':
+      return '실행기 설치 필요';
+    case 'HARDWARE':
+      return '호환 GPU와 메모리 필요';
+    default:
+      return '확인할 수 없음';
+  }
+});
+let request: AbortController | undefined;
+function cancelProbe() {
+  request?.abort();
+  probing.value = false;
+  device.value = undefined;
+}
+async function probe() {
+  cancelProbe();
+  if (
+    !motionAvailable.value ||
+    !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+  )
+    return;
+  request = new AbortController();
+  const signal = request.signal;
+  probing.value = true;
+  try {
+    const response = await fetch('/api/studio/device/wan', {
+      mode: 'same-origin',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      redirect: 'error',
+      signal
+    });
+    if (response.ok) {
+      const data = (await response.json()) as NativeMachine;
+      if (!signal.aborted) device.value = data;
+    }
+  } catch {
+    /* Browser models are independent of the optional local video runner. */
+  } finally {
+    if (!signal.aborted) probing.value = false;
+  }
+}
+watch(motionAvailable, () => void probe());
+onBeforeUnmount(cancelProbe);
 function open() {
+  opened.value = true;
   modal.value?.open();
   void ai.check();
+}
+function checkAgain() {
+  void probe();
+  void ai.check(true);
 }
 onMounted(() => void ai.init());
 </script>
@@ -109,10 +193,10 @@ onMounted(() => void ai.init());
       ><span class="hidden sm:inline">내 PC </span>AI</span
     >
   </button>
-  <DeviceDialog ref="modal" title="내 PC AI">
+  <DeviceDialog ref="modal" title="내 PC AI" @closed="opened = false">
     <p class="leading-relaxed text-zinc-300">
-      무료 모델을 이 기기에서 실행해요. 성능 검사 결과와 AI에 입력한 내용은
-      외부로 보내지 않아요.
+      무료 모델은 이 기기에서 실행해요. 외부 영상 API는 편집기에서 직접 선택하고
+      비용에 동의할 때만 사용해요.
     </p>
     <div class="grid gap-2">
       <div
@@ -234,6 +318,36 @@ onMounted(() => void ai.init());
           </details>
         </div>
       </template>
+      <div v-if="offline" class="grid gap-1.5 rounded-xl bg-white/5 p-3">
+        <div
+          class="flex flex-wrap items-center justify-between gap-1.5 text-[13px]"
+        >
+          <h3 class="flex items-center gap-2">
+            <Clapperboard
+              aria-hidden="true"
+              :size="16"
+              class="text-zinc-300"
+            />영상 동작 생성
+          </h3>
+          <span role="status" class="font-medium">{{ motion }}</span>
+        </div>
+        <template v-if="device?.memory">
+          <p class="text-xs leading-relaxed text-zinc-200">
+            {{ device.gpu
+            }}<template v-if="device.load != null && device.load >= 0">
+              · 사용률 {{ device.load }}%</template
+            >
+          </p>
+          <p class="text-xs leading-relaxed text-zinc-300">
+            여유 VRAM {{ (device.free / 1024).toFixed(1) }} /
+            {{ (device.memory / 1024).toFixed(1) }}GB · 여유 RAM
+            {{ (device.available / 1024).toFixed(1) }}GB
+          </p>
+        </template>
+        <p class="text-xs leading-relaxed break-keep text-zinc-300">
+          편집기의 대본에서 ‘AI 영상 만들기’를 열면 영상 방식을 고를 수 있어요.
+        </p>
+      </div>
       <div
         class="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2"
       >
@@ -258,7 +372,7 @@ onMounted(() => void ai.init());
           type="button"
           class="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-sm text-[#8bc7ff] hover:bg-white/5 disabled:opacity-50"
           :disabled="busy || checking || loading"
-          @click="ai.check(true)"
+          @click="checkAgain"
         >
           <RotateCw :size="14" aria-hidden="true" />다시 검사
         </button>

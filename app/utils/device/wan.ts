@@ -5,6 +5,7 @@ export type NativeMachine = {
   free: number;
   ram: number;
   available: number;
+  load?: number;
   profiles: WanProfile[];
   problem: string | null;
 };
@@ -77,6 +78,13 @@ export const stage: Record<string, string> = {
   FAILED: '로컬 생성을 마치지 못했어요',
   BUSY: '메모리가 부족해 생성을 멈췄어요'
 };
+export function capacityHint(machine: NativeMachine) {
+  if (machine.problem !== 'BUSY') return '';
+  if ((machine.load ?? -1) >= 50) return 'GPU 사용률 50% 미만 필요';
+  if (machine.free < 5500) return '여유 VRAM 5.4GB 필요';
+  if (machine.available < 4650) return '여유 RAM 4.6GB 필요';
+  return '시스템 메모리 여유 필요';
+}
 export function chooseWan(options: WanProfile[], quality: boolean) {
   return quality ? options.at(-1) : options[0];
 }
