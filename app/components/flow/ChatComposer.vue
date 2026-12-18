@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useWorkspaceAccess } from '~/composables/useWorkspaceAccess';
-import { computed, ref, onMounted, watch, useId } from 'vue';
-import { ArrowRight, LoaderCircle } from '@lucide/vue';
+import { computed, ref, onMounted, onBeforeUnmount, watch, useId } from 'vue';
+import { ArrowUp, LoaderCircle } from '@lucide/vue';
 import { durationConflict, asThirtySeconds } from '#shared/prompt';
 import { useStartFlow } from '~/composables/useStartFlow';
 const props = defineProps<{
@@ -17,6 +17,14 @@ const field = useId(),
 const key = 'hype-prompt:v2';
 const value = ref(props.seed ?? '');
 const restored = ref(false);
+const compact = ref(false);
+let smallScreen: MediaQueryList | undefined;
+function resizePlaceholder() {
+  compact.value = !!smallScreen?.matches;
+}
+onBeforeUnmount(() =>
+  smallScreen?.removeEventListener('change', resizePlaceholder)
+);
 const conflict = computed(() => durationConflict(value.value));
 const loginPrompt = ref(false);
 const storageFailed = ref(false);
@@ -31,6 +39,9 @@ function remember() {
   }
 }
 onMounted(() => {
+  smallScreen = matchMedia('(max-width: 450px)');
+  resizePlaceholder();
+  smallScreen.addEventListener('change', resizePlaceholder);
   try {
     const raw = sessionStorage.getItem(key);
     if (!value.value && raw) {
@@ -73,42 +84,51 @@ function setTopic(text: string) {
   value.value = text;
   box.value?.focus();
 }
-defineExpose({ setTopic });
+const previousTopic = ref<string>();
+function useExample(text: string) {
+  if (pending.value || props.busy) return;
+  if (value.value && text !== value.value) previousTopic.value = value.value;
+  setTopic(text);
+  restored.value = false;
+  box.value?.scrollIntoView({ block: 'center' });
+}
+defineExpose({ setTopic, useExample });
 </script>
 <template>
   <form method="post" @submit.prevent="send">
     <label :for="field" class="sr-only">영상 주제</label>
     <div
-      class="flex flex-col gap-3 rounded-2xl border border-[#43506d] bg-[#202636] p-3.5 transition-colors focus-within:border-[#8db5ff] sm:p-4"
+      class="flex items-end gap-2 rounded-[28px] bg-[#1e2127] p-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-1 ring-white/[0.06] focus-within:ring-white/40"
     >
       <textarea
         ref="box"
         :id="field"
-        name="prompt"
         v-model="value"
-        rows="2"
+        name="prompt"
+        rows="1"
         required
         maxlength="2000"
-        placeholder="예) 친구와 걷는 부산의 바닷길"
         @keydown="enter"
-        class="block max-h-36 min-h-14 w-full resize-none bg-transparent text-[17px] leading-relaxed text-white field-sizing-content outline-none placeholder:text-[#a6b3ce]"
+        :placeholder="
+          compact
+            ? '영상 주제를 입력하세요'
+            : '만들고 싶은 영상의 주제를 입력하세요'
+        "
+        class="max-h-52 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-3 py-1.5 text-base leading-6 text-slate-100 field-sizing-content placeholder:text-[#9ba7b9] focus-visible:outline-none"
       />
-      <div class="flex items-center justify-between gap-2">
-        <span class="text-sm text-[#c4cde0]">세로 9:16 · 30초</span>
-        <button
-          type="submit"
-          :disabled="!value.trim() || busy || pending || !!conflict"
-          class="hype-primary"
-        >
-          <LoaderCircle
-            v-if="pending"
-            class="motion-safe:animate-spin"
-            :size="16"
-          />
-          {{ pending ? '저장 중' : (label ?? '아이디어 발굴하기') }}
-          <ArrowRight v-if="!pending" :size="16" />
-        </button>
-      </div>
+      <button
+        type="submit"
+        :aria-label="pending ? '저장 중' : (label ?? '아이디어 발굴하기')"
+        :title="label ?? '아이디어 발굴하기'"
+        :disabled="!value.trim() || busy || pending || !!conflict"
+        class="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-black transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#1e2127] disabled:opacity-25"
+      >
+        <LoaderCircle
+          v-if="pending || busy"
+          class="size-4.5 animate-spin motion-reduce:animate-none"
+        />
+        <ArrowUp v-else class="size-4.5" :strokeWidth="2.5" />
+      </button>
     </div>
     <p v-if="conflict" role="alert" class="mt-2 text-sm text-amber-200">
       {{ conflict }}를 요청하셨어요. 지금은 30초 영상을 만들 수 있어요.
@@ -164,6 +184,19 @@ defineExpose({ setTopic });
         "
       >
         지우기
+      </button>
+    </p>
+    <p v-if="previousTopic" class="mt-2 text-center text-sm text-zinc-300">
+      예시를 입력했어요.
+      <button
+        type="button"
+        class="min-h-9 text-sky-200 underline underline-offset-4"
+        @click="
+          setTopic(previousTopic);
+          previousTopic = undefined;
+        "
+      >
+        이전 주제로 되돌리기
       </button>
     </p>
     <p v-if="error" role="alert" class="mt-2 text-sm text-red-300">

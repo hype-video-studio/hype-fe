@@ -4,7 +4,6 @@ import {
   Search,
   Trash2,
   Ellipsis,
-  Clapperboard,
   FilePenLine,
   Copy,
   Undo2,
@@ -20,6 +19,7 @@ import {
   studioPending,
   type StudioView
 } from '#shared/studio';
+import HypeCardLogo from './HypeCardLogo.vue';
 import { useVisiblePolling } from '~/composables/useVisiblePolling';
 const emit = defineEmits<{ changed: [] }>();
 const props = defineProps<{ initial: RecentResult; initialTrash: boolean }>();
@@ -222,24 +222,24 @@ onMounted(() => {
 </script>
 <template>
   <section
-    aria-labelledby="recent-hype-title"
-    class="mt-10 min-w-0 scroll-mt-4 pb-6 sm:mt-12"
+    :aria-label="trash ? '휴지통' : '최근 작업'"
+    class="mt-12 min-w-0 scroll-mt-4 pb-6 sm:pl-7"
   >
-    <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
         <h2
           id="recent-hype-title"
-          class="scroll-mt-4 text-[22px] font-bold tracking-tight text-slate-50 sm:text-[25px]"
+          class="scroll-mt-4 text-[21px] font-normal sm:text-2xl"
         >
-          {{ trash ? '휴지통' : '최근 작업' }}
+          {{ trash ? '휴지통' : '최근 제작한 Hype' }}
         </h2>
-        <span class="text-[13px] text-[#a4b3cd]">{{
+        <span class="text-[13px] text-zinc-400">{{
           trash ? '삭제한 순서' : '수정한 순서'
         }}</span>
       </div>
       <div class="flex min-w-0 items-center gap-3 max-sm:w-full">
         <label
-          class="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-lg bg-[#1d2537] px-3 text-slate-300 focus-within:ring-2 focus-within:ring-sky-300"
+          class="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-[#1e2127] px-3 text-zinc-300 focus-within:ring-2 focus-within:ring-sky-300"
         >
           <Search :size="16" aria-hidden="true" /><input
             v-model="search"
@@ -247,12 +247,12 @@ onMounted(() => {
             aria-label="작업 검색"
             placeholder="이름이나 주제 검색"
             maxlength="100"
-            class="min-w-0 flex-1 bg-transparent text-sm text-slate-100 outline-none placeholder:text-slate-400 focus-visible:outline-none"
+            class="min-w-0 flex-1 bg-transparent text-sm text-zinc-100 outline-none placeholder:text-zinc-400 focus-visible:outline-none"
           />
         </label>
         <button
           type="button"
-          class="flex min-h-10 items-center gap-2 text-sm font-medium text-slate-300 hover:text-white"
+          class="flex min-h-10 items-center gap-2 text-sm font-medium text-zinc-300 hover:text-white"
           @click="changeList"
         >
           <History v-if="trash" :size="16" /><Trash2 v-else :size="16" />{{
@@ -261,16 +261,16 @@ onMounted(() => {
         </button>
       </div>
     </div>
-    <p v-if="message" class="mb-4 text-sm text-sky-200" role="status">
+    <p v-if="message" class="mb-4 text-sm text-[#8bc7ff]" role="status">
       {{ message }}
     </p>
-    <p v-if="data.kind === 'error'" class="py-8 text-slate-300">
+    <p v-if="data.kind === 'error'" class="py-8 text-zinc-300">
       작업을 불러오지 못했어요.
       <button class="hype-secondary" @click="refresh()">다시 시도</button>
     </p>
     <p
       v-else-if="!items.length"
-      class="rounded-xl border border-dashed border-slate-600 py-9 text-center text-[15px] text-slate-300"
+      class="rounded-xl border border-dashed border-slate-600 py-9 text-center text-[15px] text-zinc-300"
       role="status"
     >
       {{
@@ -286,88 +286,65 @@ onMounted(() => {
     <ul
       v-else
       :aria-busy="loading"
-      class="grid min-w-0 grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-5 md:grid-cols-3 xl:grid-cols-4"
+      class="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4"
     >
-      <li
-        v-for="(item, i) in items"
-        :key="item.id"
-        class="group relative min-w-0"
-      >
+      <li v-for="item in items" :key="item.id" class="relative min-w-0">
         <component
           :is="trash ? 'button' : 'a'"
           :href="trash ? undefined : target(item)"
-          class="block w-full min-w-0 rounded-xl text-left"
+          :title="item.title + ' · ' + modified(item)"
+          class="group relative isolate flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl bg-black p-4 text-left focus-visible:outline-offset-2 sm:p-6"
+          :class="trash ? 'grayscale' : ''"
           @click="trash && manage(item, 'restore')"
         >
+          <HypeCardLogo />
+          <img
+            v-if="!trash && cover(item)"
+            alt=""
+            :src="cover(item)!"
+            loading="lazy"
+            class="absolute inset-0 size-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
+            @error="($event.currentTarget as HTMLImageElement).hidden = true"
+          />
           <div
-            class="relative isolate flex aspect-[16/9] items-center justify-center overflow-hidden rounded-xl bg-[#26324a]"
-            :class="trash ? 'grayscale' : ''"
+            class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/95 via-black/80 to-transparent px-2 pt-7 pb-2 text-white sm:px-4 sm:pb-3"
           >
-            <Clapperboard class="text-[#94a9ce]" :size="36" />
-            <img
-              v-if="!trash && cover(item)"
-              alt=""
-              :src="cover(item)!"
-              loading="lazy"
-              class="absolute inset-0 size-full object-cover motion-safe:transition-transform motion-safe:duration-300 group-hover:scale-105"
-              @error="($event.currentTarget as HTMLImageElement).hidden = true"
-            />
-            <div
-              v-if="!trash && !cover(item)"
-              aria-hidden="true"
-              class="absolute inset-0 flex items-center justify-center bg-[#253652] px-6 text-center text-base font-bold text-sky-100"
-              :class="i % 2 ? 'bg-[#39335a]' : ''"
-            >
-              <span class="line-clamp-3">{{ item.title }}</span>
-            </div>
-            <span
-              class="absolute bottom-2 left-2 inline-flex items-center gap-1.5 rounded-md bg-[#0b1123e8] px-2 py-1 text-xs font-medium text-white"
-            >
-              <span
-                v-if="!trash"
-                class="size-1.5 rounded-full"
-                :class="
-                  item.status === 'COMPLETE'
-                    ? 'bg-teal-300'
-                    : item.status?.includes('FAILED')
-                      ? 'bg-amber-300'
-                      : 'bg-blue-300'
-                "
-              />
-              {{
+            <span class="flex items-center gap-x-2 text-xs text-white/90">
+              <span class="shrink-0">{{
                 trash
                   ? '복원하기'
                   : item.status
                     ? statusLabels[item.status]
                     : '기획 중'
-              }}</span
-            >
-          </div>
-          <div
-            class="mt-3 min-w-0 pr-8 text-[15px] font-semibold leading-snug text-slate-100 group-hover:text-sky-200 sm:text-[17px]"
-          >
-            <span class="line-clamp-2">{{ item.title }}</span>
-          </div>
-          <div
-            class="mt-1 flex flex-wrap items-center gap-x-2 text-[12px] text-slate-400 sm:text-[13px]"
-          >
-            <time :datetime="item.modifiedAt ?? undefined">{{
-              modified(item)
-            }}</time>
-            <span v-if="names.has(item.title)" class="text-sky-200"
-              >#{{ item.id.slice(0, 4) }}</span
+              }}</span>
+              <span v-if="names.has(item.title)" class="shrink-0 text-white"
+                >#{{ item.id.slice(0, 4) }}</span
+              >
+              <time
+                :datetime="item.modifiedAt ?? undefined"
+                class="ml-auto hidden truncate text-right tabular-nums xl:inline"
+                >{{ modified(item) }}</time
+              >
+            </span>
+            <span
+              class="mt-1 line-clamp-1 text-sm font-semibold break-keep wrap-anywhere sm:line-clamp-2"
+              >{{ item.title }}</span
             >
           </div>
         </component>
         <button
           v-if="!trash"
           type="button"
-          class="absolute top-[auto] right-[-5px] bottom-3 grid size-9 place-items-center rounded-lg text-slate-300 hover:bg-white/10"
-          :aria-label="item.title + ' 작업 관리'"
+          class="absolute top-1 right-1 grid size-9 place-items-center rounded-lg bg-black/70 text-white shadow-sm hover:bg-black/90 sm:top-2 sm:right-2 sm:size-10"
+          :aria-label="
+            item.title +
+            (names.has(item.title) ? ' #' + item.id.slice(0, 4) : '') +
+            ' 작업 관리'
+          "
           @click="manage(item, 'menu')"
           aria-haspopup="dialog"
         >
-          <Ellipsis :size="20" />
+          <Ellipsis :size="19" />
         </button>
       </li>
     </ul>
@@ -425,7 +402,7 @@ onMounted(() => {
           />
           <div>
             <p class="font-semibold">{{ current.title }}</p>
-            <p class="mt-1 text-xs text-slate-300">
+            <p class="mt-1 text-xs text-zinc-300">
               {{ modified(current) }} · #{{ current.id.slice(0, 6) }}
             </p>
           </div>
@@ -456,10 +433,10 @@ onMounted(() => {
               maxlength="100"
               required
           /></label>
-          <p v-else-if="action === 'delete'" class="text-sm text-slate-300">
+          <p v-else-if="action === 'delete'" class="text-sm text-zinc-300">
             작업 목록에서 사라집니다. 휴지통에서 복원할 수 있어요.
           </p>
-          <p v-else class="text-sm text-slate-300">
+          <p v-else class="text-sm text-zinc-300">
             이 작업을 최근 작업으로 되돌릴까요?
           </p>
           <p v-if="error" role="alert" class="mt-2 text-red-300">{{ error }}</p>

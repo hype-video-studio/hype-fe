@@ -23,7 +23,7 @@ const resume = computed(() =>
 );
 </script>
 <template>
-  <div class="mx-auto w-full max-w-[1210px]">
+  <div class="min-w-0">
     <NewProject :guest="!data || data.kind === 'login'" :resume="resume" />
     <ProjectLibrary
       v-if="data && data.kind !== 'login'"

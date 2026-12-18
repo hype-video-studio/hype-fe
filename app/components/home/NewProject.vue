@@ -13,7 +13,8 @@ import {
   Plus
 } from '@lucide/vue';
 import { studioEditorHref } from '#shared/studio';
-import ReelPlayer from './ReelPlayer.vue';
+import InspirationCarousel from './InspirationCarousel.vue';
+import HeroMatrixLogo from './HeroMatrixLogo.vue';
 import ChatComposer from '../flow/ChatComposer.vue';
 const props = defineProps<{
   guest: boolean;
@@ -22,6 +23,7 @@ const props = defineProps<{
 const {
   public: { apiBaseUrl }
 } = useRuntimeConfig();
+const composer = ref<InstanceType<typeof ChatComposer>>();
 const { offline, entry } = useWorkspaceAccess();
 const dialog = ref<HTMLDialogElement>(),
   input = ref<HTMLInputElement>();
@@ -133,66 +135,62 @@ async function create() {
 }
 </script>
 <template>
-  <div
-    class="grid min-w-0 items-center gap-6 lg:grid-cols-[1.04fr_1fr] lg:gap-[6%]"
-  >
-    <section class="min-w-0">
-      <h1
-        class="text-[clamp(30px,3.1vw,45px)] leading-[1.25] font-bold tracking-[-.052em] text-slate-50"
+  <section class="flex flex-col items-center">
+    <HeroMatrixLogo />
+    <h1
+      class="mb-8 text-center text-[clamp(21px,7.15vw,28px)] font-medium tracking-tight break-keep text-slate-100"
+    >
+      어떤 영상을 만들고 싶나요?
+    </h1>
+    <div class="w-full max-w-3xl">
+      <ChatComposer ref="composer" :guest="guest" :busy="working" />
+      <div
+        class="mt-2 flex flex-wrap items-center justify-center gap-x-4 px-1 text-[13px] text-zinc-300 sm:gap-x-6 sm:text-sm"
       >
-        어떤 여행을 담을까요?
-      </h1>
-      <p
-        class="mt-3 mb-6 text-[15px] leading-relaxed tracking-tight text-[#b8c5dc] sm:text-base"
-      >
-        장소와 분위기를 적으면 기획안 세 가지를 보여 드려요.<br
-          class="hidden xl:inline"
-        />
-        마음에 드는 안을 골라 사진과 영상으로 완성해 보세요.
-      </p>
-      <ChatComposer :guest="guest" :busy="working" />
-      <div class="mt-4 flex flex-wrap items-center gap-2">
         <button
           type="button"
-          class="hype-secondary"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-md hover:text-white hover:underline underline-offset-4"
           :disabled="working"
           @click="setup('files')"
         >
-          <FileImage :size="17" />내 사진·영상으로 시작
+          <FileImage :size="16" />내 사진·영상으로 시작
         </button>
         <button
           type="button"
-          class="hype-secondary"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-md hover:text-white hover:underline underline-offset-4"
           :disabled="working"
           @click="setup('sample')"
         >
           <Play :size="15" />샘플 편집
         </button>
-      </div>
-      <div
-        v-if="resume"
-        class="relative mt-5 flex min-h-11 w-fit max-w-full items-center gap-2 text-sm sm:text-[15px]"
-      >
         <a
+          v-if="resume"
           :href="resume.href"
+          class="inline-flex min-h-10 items-center gap-1.5 rounded-md hover:text-white hover:underline underline-offset-4"
           aria-label="최근 작업 이어서 편집"
+          :title="resume.title"
           aria-describedby="resume-title"
-          class="flex shrink-0 items-center gap-2 rounded-md text-pink-200 after:absolute after:inset-0 after:rounded-md hover:underline focus-visible:after:outline-2"
         >
-          <Film class="shrink-0 text-pink-300" :size="17" /><strong
-            >이어서 편집</strong
+          <Film :size="15" />이어서 편집<span
+            id="resume-title"
+            class="sr-only"
+            >{{ resume.title }}</span
           >
         </a>
-        <span id="resume-title" class="truncate text-slate-200">{{
-          resume.title
-        }}</span>
+        <span class="whitespace-nowrap text-xs tabular-nums text-zinc-400"
+          >세로 9:16 · 30초</span
+        >
       </div>
-    </section>
-    <ReelPlayer :working="working" @sample="setup('sample')" />
-  </div>
+    </div>
+  </section>
+  <InspirationCarousel
+    :working="working"
+    @sample="setup('sample')"
+    @inspire="composer?.useExample($event)"
+  />
   <dialog
     ref="dialog"
-    class="fixed inset-0 m-auto max-h-[90dvh] w-[min(540px,94vw)] overflow-y-auto rounded-2xl border border-slate-600 p-5 sm:p-6"
+    class="fixed inset-0 m-auto max-h-[90dvh] w-[min(540px,94vw)] overflow-y-auto rounded-2xl border border-white/15 p-5 sm:p-6"
     aria-labelledby="new-title"
     @cancel="working && $event.preventDefault()"
   >
@@ -211,7 +209,7 @@ async function create() {
       </button>
     </div>
     <template v-if="guest">
-      <p class="mb-5 text-[15px] text-slate-300">
+      <p class="mb-5 text-[15px] text-zinc-300">
         {{
           offline
             ? '지금은 둘러보기 모드예요. 작업실을 열면 이 PC에 새 작업을 저장할 수 있어요.'
@@ -221,14 +219,14 @@ async function create() {
       <a :href="entry" class="hype-primary">{{
         offline ? '작업실 열기' : '로그인'
       }}</a>
-      <a class="ml-3 text-sky-200 underline" href="/edit">편집기 둘러보기</a>
+      <a class="ml-3 text-[#8bc7ff] underline" href="/edit">편집기 둘러보기</a>
     </template>
     <form v-else @submit.prevent="create">
       <fieldset v-if="mode === 'files'" :disabled="working" class="min-w-0">
         <label class="grid gap-2 text-sm"
           >작업 이름<input
             placeholder="나의 여행 기록"
-            class="rounded-lg border border-slate-500 bg-black/15 px-3 py-2 text-base"
+            class="rounded-lg border border-white/30 bg-black/15 px-3 py-2 text-base"
             v-model="project"
             required
             maxlength="100"
@@ -243,7 +241,7 @@ async function create() {
           <span class="flex gap-2 font-bold"
             ><Plus :size="18" /> 파일 선택 또는 여기에 놓기</span
           >
-          <span class="text-xs text-slate-300"
+          <span class="text-xs text-zinc-300"
             >JPG·PNG 12MB / MP4 60MB · 최대 8개, 합계 120MB</span
           >
         </button>
@@ -325,7 +323,7 @@ async function create() {
             class="size-4 accent-sky-400"
           />파일명을 자막으로 사용</label
         >
-        <p class="mt-2 text-sm leading-relaxed text-slate-300">
+        <p class="mt-2 text-sm leading-relaxed text-zinc-300">
           선택한 순서대로 30초를 나눠 배치해요. 영상은 길면 앞부분을 쓰고 짧으면
           반복해요.
           {{
@@ -335,7 +333,7 @@ async function create() {
           }}
         </p>
       </fieldset>
-      <p v-else class="mb-3 text-sm text-slate-300">
+      <p v-else class="mb-3 text-sm text-zinc-300">
         원본을 보존하고 편집용 사본을 만들어요.
       </p>
       <p v-if="error" role="alert" class="my-3 text-sm text-rose-200">

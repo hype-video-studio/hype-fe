@@ -71,3 +71,46 @@ test('a mobile draft survives reload and unsupported lengths require an explicit
   ).toBeLessThanOrEqual(375);
   expect(starts).toEqual([]);
 });
+
+test('the classic carousel keeps a draft, navigates with a keyboard, and closes the player without creating work', async ({
+  page
+}) => {
+  const starts: string[] = [];
+  await page.route('**/api/start', (route) => {
+    starts.push(route.request().method());
+    return route.abort();
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  const input = page.getByRole('textbox', { name: '영상 주제' });
+  await expect(
+    page.getByRole('heading', { name: '어떤 영상을 만들고 싶나요?' })
+  ).toBeVisible();
+  await input.fill('원래 쓰던 여행');
+  await page.getByRole('button', { name: '다음 예시' }).press('Enter');
+  await expect(page.getByRole('button', { name: '이전 예시' })).toBeEnabled();
+  await page.getByRole('button', { name: /강릉.*따라하기/ }).press('Enter');
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue(/강릉 안목해변/);
+  await page.getByRole('button', { name: '이전 주제로 되돌리기' }).click();
+  await expect(input).toHaveValue('원래 쓰던 여행');
+  const play = page.getByRole('button', {
+    name: '경주 샘플 재생',
+    exact: true
+  });
+  await play.press('Enter');
+  await expect(
+    page.getByRole('button', { name: '경주 샘플 일시 정지' })
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(play).toBeFocused();
+  await expect
+    .poll(() =>
+      page
+        .locator('main video')
+        .first()
+        .evaluate((v) => (v as HTMLVideoElement).paused)
+    )
+    .toBe(true);
+  expect(starts).toEqual([]);
+});
