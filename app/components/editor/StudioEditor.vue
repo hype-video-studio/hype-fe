@@ -50,6 +50,7 @@ import StudioScript from '~/components/editor/StudioScript.vue';
 import type { ScriptDraft } from '#shared/studio';
 import StudioAudioLane from '~/components/editor/StudioAudioLane.vue';
 import StudioAudioMedia from '~/components/editor/StudioAudioMedia.vue';
+import CopyStoryboard from '~/components/editor/CopyStoryboard.vue';
 import StoryboardPreview from '~/components/editor/StoryboardPreview.vue';
 import StudioAudioPlayback from '~/components/editor/StudioAudioPlayback.vue';
 import StudioCaptionMedia from '~/components/editor/StudioCaptionMedia.vue';
@@ -2196,17 +2197,27 @@ async function dropMediaFiles(event: DragEvent) {
             <Sparkle :size="15" class="shrink-0" aria-hidden="true" />
             영상 대본
           </h2>
-          <span
-            v-if="scriptSegments"
-            class="text-xs break-keep text-(--edit-secondary)"
-          >
-            타임라인 순서 · {{ scriptSegments.length }}구간
-          </span>
+          <CopyStoryboard
+            v-if="view.canCopyStoryboard && view.scriptRevision && script"
+            :endpoint="url"
+            :revision="view.scriptRevision"
+            :title="script.title"
+            :dirty="
+              pictureTimeline.dirty || audioEditor.dirty || captionChanged
+            "
+            :uploaded-audio="view.uploadedAudio"
+          />
         </header>
         <div
           class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3"
           data-script-scroll
         >
+          <p
+            v-if="scriptSegments"
+            class="mb-2 text-xs break-keep text-(--edit-secondary)"
+          >
+            타임라인 순서 · {{ scriptSegments.length }}구간
+          </p>
           <div
             v-if="conflicts.length"
             role="alert"

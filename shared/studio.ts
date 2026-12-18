@@ -107,6 +107,7 @@ export type StudioView = {
   audioRecoverable?: boolean;
   localPhotoVideo?: boolean;
   localMode?: boolean;
+  canCopyStoryboard?: boolean;
   errorCode: string | null;
   renders?: {
     published: string | null;
