@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DeviceSpeech from '~/components/device/DeviceSpeech.vue';
+import type { SoundSource } from '~/utils/device/audio';
 import DeviceWriter from '~/components/device/DeviceWriter.vue';
 import { computed, ref, nextTick, watchPostEffect } from 'vue';
 import { insertionAt, sameCue, type CaptionForm } from '~/utils/captionForm';
@@ -13,6 +15,8 @@ import {
 const props = defineProps<{
   cues: CaptionCue[];
   custom: boolean;
+  sources: SoundSource[];
+  places: string[];
   frame: number;
   busy: boolean;
   scope: string;
@@ -22,6 +26,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   change: [cues: CaptionCue[] | null];
   seek: [frame: number];
+  pause: [];
 }>();
 const input = ref<HTMLInputElement | null>(null);
 const draft = defineModel<CaptionForm | null>('draft', { required: true });
@@ -150,6 +155,22 @@ async function importFile(event: Event) {
         <span class="hidden sm:inline">SRT·VTT 불러오기</span>
         <span class="sm:hidden">자막 가져오기</span>
       </button>
+      <DeviceSpeech
+        :cues="cues"
+        :sources="sources"
+        :places="places"
+        :disabled="busy || !!draft"
+        @pause="emit('pause')"
+        @accept="
+          (next) => {
+            showImport = false;
+            showReset = false;
+            error = '';
+            emit('change', next);
+            emit('seek', next[0].startFrame);
+          }
+        "
+      />
       <button
         v-if="custom"
         type="button"

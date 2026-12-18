@@ -75,7 +75,12 @@ import { useVisualMedia } from '~/composables/useVisualMedia';
 import { isAudioFile } from '~/utils/mediaUpload';
 import { useStoryboardDraft } from '~/composables/useStoryboardDraft';
 import { useEditorShortcuts } from '~/composables/useEditorShortcuts';
-import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
+import type { SoundSource } from '~/utils/device/audio';
+import {
+  EDITOR_FPS as fps,
+  TOTAL_FRAMES,
+  audioMediaUrl
+} from '#shared/studio-audio';
 import {
   captionFileName,
   captionsFile,
@@ -518,6 +523,46 @@ const activeSegment = computed(() => {
     (segment) => segment.startFrame <= frame && frame < segment.endFrame
   );
 });
+const speechSources = computed<SoundSource[]>(() => {
+  const sources: SoundSource[] = [];
+  if (recordedSound.value || props.view.uploadedAudio) {
+    sources.push({
+      label: recordedSound.value
+        ? '영상의 현장음 · 편집 순서'
+        : '원본 오디오 · 편집 순서',
+      url: props.url + '/video' + versionQuery.value,
+      spans: pictureTimeline.positions.map(
+        ({ clip, startFrame, endFrame }) => ({
+          startFrame,
+          sourceInFrame: clip.sourceInFrame,
+          durationFrames: endFrame - startFrame
+        })
+      )
+    });
+  }
+  for (const media of audioEditor.media) {
+    const spans = audioEditor.draft.clips
+      .filter(
+        (clip) => clip.mediaId === media.id && !clip.muted && clip.volume > 0
+      )
+      .map(({ sourceInFrame, startFrame, durationFrames }) => ({
+        sourceInFrame,
+        startFrame,
+        durationFrames
+      }));
+    sources.push({
+      label: media.name + (spans.length ? ' · 배치한 구간' : ' · 처음부터'),
+      url: audioMediaUrl(props.url, media.id),
+      spans
+    });
+  }
+  return sources;
+});
+const projectPlaces = computed(() =>
+  Array.from(
+    new Set(props.script?.cuts.map((c) => c.place).filter(Boolean) ?? [])
+  )
+);
 const captionCues = computed(
   () =>
     pictureTimeline.draft?.captions ??
@@ -1884,6 +1929,9 @@ async function dropMediaFiles(event: DragEvent) {
           v-model:draft="captionForm"
           :apply="applyCaption"
           :cues="captionCues"
+          :sources="speechSources"
+          :places="projectPlaces"
+          @pause="stopPlayback"
           :custom="pictureTimeline.draft?.captions != null"
           :frame="audioFrame"
           :busy="timelineBusy || pictureTimeline.conflict"
