@@ -63,6 +63,7 @@ import StudioVisualMedia from '~/components/editor/StudioVisualMedia.vue';
 import { useMobileFields } from '~/composables/useMobileFields';
 import { useMappedPlayback } from '~/composables/useMappedPlayback';
 import LiveVisual from './LiveVisual.vue';
+import StudioExportReview from './StudioExportReview.vue';
 import StudioVisualLane from '~/components/editor/StudioVisualLane.vue';
 import { useCaptionForm } from '~/composables/useCaptionForm';
 import { usePictureTimeline } from '~/composables/usePictureTimeline';
@@ -529,6 +530,18 @@ const snapTargets = computed(() => [
   TOTAL_FRAMES
 ]);
 const exporting = shallowRef(false);
+const exportReview = shallowRef<InstanceType<typeof StudioExportReview>>();
+function reviewExport() {
+  if (
+    timelineBusy.value ||
+    !audioEditor.ready ||
+    pictureTimeline.loading ||
+    !applyCaption()
+  )
+    return;
+  stopPlayback();
+  exportReview.value?.show();
+}
 const savingTimeline = shallowRef(false);
 const historyTrack = shallowRef<'picture' | 'audio'>('picture');
 watch(
@@ -1370,7 +1383,7 @@ function downloadCaptions() {
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-async function downloadEdit() {
+async function downloadEdit(burnCaptions: boolean) {
   if (timelineBusy.value || !audioEditor.ready || pictureTimeline.loading)
     return;
   if (!applyCaption()) return;
@@ -1386,10 +1399,12 @@ async function downloadEdit() {
       (pictureTimeline.draft && !picture)
     )
       return;
-    await audioEditor.commit({
+    const saved = await audioEditor.commit({
       version,
+      burnCaptions,
       timelineRevision: picture?.revision
     });
+    if (saved) exportReview.value?.close();
   } finally {
     exporting.value = false;
   }
@@ -2486,7 +2501,7 @@ async function dropMediaFiles(event: DragEvent) {
                   pictureTimeline.conflict ||
                   audioEditor.conflict
                 "
-                @click="downloadEdit"
+                @click="reviewExport"
               >
                 <LoaderCircle
                   v-if="!desktop && exporting"
@@ -2521,6 +2536,8 @@ async function dropMediaFiles(event: DragEvent) {
                   !audioEditor.dirty &&
                   !pictureTimeline.dirty &&
                   audioEditor.lastExport &&
+                  audioEditor.lastExport.audioRevision ===
+                    audioEditor.draft.revision &&
                   audioEditor.lastExport.version ===
                     (effectiveVersion ?? null) &&
                   audioEditor.lastExport.timelineRevision ===
@@ -3439,6 +3456,31 @@ async function dropMediaFiles(event: DragEvent) {
         </div></Cell
       ></Grid
     >
+    <StudioExportReview
+      v-if="complete"
+      ref="exportReview"
+      :script="script"
+      :audio="audioEditor.draft"
+      :media="audioEditor.media"
+      :original="
+        view.uploadedAudio
+          ? '업로드한 MP3'
+          : generatedMusic
+            ? '원본 배경음악'
+            : null
+      "
+      :shots="pictureTimeline.draft?.clips.length ?? cuts.length"
+      :overlays="overlays.length"
+      :replacements="replacements.length"
+      :captions="captionTrack.length"
+      :preview-hidden="!captionVisible"
+      :dirty="pictureTimeline.dirty || audioEditor.dirty"
+      :busy="exporting"
+      :mixing="audioEditor.operation === 'export'"
+      :conflict="pictureTimeline.conflict || audioEditor.conflict"
+      :error="pictureTimeline.error || audioEditor.error"
+      @save="downloadEdit"
+    />
     <MobileStudioNav
       v-if="!desktop"
       :current="mobileTool"

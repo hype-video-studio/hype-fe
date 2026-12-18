@@ -81,6 +81,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
   const error = shallowRef('');
   const lastExport = shallowRef<{
     caption: string;
+    audioRevision: number;
     version: string | null;
     timelineRevision?: number;
   } | null>(null);
@@ -283,6 +284,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
   }
 
   async function commit(picture?: {
+    burnCaptions: boolean;
     version: string | null;
     timelineRevision?: number;
   }) {
@@ -301,11 +303,23 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
         body: JSON.stringify({
           revision: snapshot.revision,
           pictureVersion: picture.version,
+          burnCaptions: picture.burnCaptions,
           timelineRevision: picture.timelineRevision
         }),
         signal
       });
-      if (response.status === 409 && !signal.aborted) throw saveConflict();
+      if (response.status === 409 && !signal.aborted)
+        throw Error(
+          '다른 창에서 작업이 변경됐어요. 새로고침해 최신 편집을 확인해 주세요.'
+        );
+      if (response.status === 429)
+        throw Error(
+          '다른 영상을 처리하고 있어요. 잠시 후 MP4 저장을 다시 눌러 주세요.'
+        );
+      if (response.status === 422)
+        throw Error(
+          '영상이나 음악을 합치지 못했어요. 사용한 파일과 길이를 확인해 주세요.'
+        );
       if (!response.ok)
         throw Error('편집 영상을 내보내지 못했어요. 다시 시도해 주세요.');
       const { id, captions }: { id: string; captions?: boolean } =
@@ -315,6 +329,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
       link.href = current + '/exports/' + encodeURIComponent(id);
       lastExport.value = captions
         ? {
+            audioRevision: snapshot.revision,
             caption: link.href + '/captions',
             version: picture.version,
             timelineRevision: picture.timelineRevision
@@ -324,6 +339,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
       document.body.append(link);
       link.click();
       link.remove();
+      return true;
     } catch (cause) {
       if (!signal.aborted)
         error.value =

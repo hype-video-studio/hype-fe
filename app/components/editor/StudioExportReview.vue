@@ -1,0 +1,270 @@
+<script setup lang="ts">
+import {
+  ArrowDownToLine,
+  Clapperboard,
+  Captions,
+  AudioLines,
+  LoaderCircle,
+  X
+} from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
+import type { Script } from '#shared/studio';
+import type { Arrangement, AudioMedia } from '#shared/studio-audio';
+import { describeMix, projectCredits, timeSpan } from '~/utils/exportDetails';
+
+const props = defineProps<{
+  script: Script | null;
+  audio: Arrangement;
+  media: AudioMedia[];
+  original: string | null;
+  shots: number;
+  overlays: number;
+  replacements: number;
+  captions: number;
+  previewHidden: boolean;
+  dirty: boolean;
+  busy: boolean;
+  mixing: boolean;
+  conflict: boolean;
+  error: string;
+}>();
+const emit = defineEmits<{ save: [burn: boolean] }>();
+const dialog = ref<HTMLDialogElement>();
+const mix = computed(() =>
+  describeMix(props.audio, props.media, Boolean(props.original))
+);
+const credits = computed(() => projectCredits(props.script));
+const burn = ref(true);
+const seconds = ref(0);
+const tried = ref(false);
+watch(
+  () => props.busy,
+  (busy, _, cleanup) => {
+    if (!busy) return;
+    seconds.value = 0;
+    const start = Date.now();
+    const timer = window.setInterval(() => {
+      seconds.value = Math.floor((Date.now() - start) / 1000);
+    }, 1000);
+    cleanup(() => window.clearInterval(timer));
+  }
+);
+defineExpose({
+  show() {
+    tried.value = false;
+    dialog.value?.showModal();
+  },
+  close() {
+    dialog.value?.close();
+  }
+});
+function saveCredits() {
+  const lines = [
+    props.script?.title,
+    '프로젝트에 사용한 사진 출처',
+    ...credits.value.items
+  ];
+  const url = URL.createObjectURL(
+    new Blob(['\uFEFF' + lines.join('\n\n') + '\n'], {
+      type: 'text/plain;charset=utf-8'
+    })
+  );
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'Hype 사진 출처.txt';
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+</script>
+<template>
+  <dialog
+    ref="dialog"
+    aria-labelledby="export-title"
+    class="fixed inset-0 m-auto w-[min(520px,94vw)] overflow-hidden rounded-2xl border border-slate-600 shadow-xl"
+  >
+    <div class="flex max-h-[92dvh] flex-col">
+      <header
+        class="flex shrink-0 items-center gap-3 border-b border-slate-700 py-3 pr-2 pl-5"
+      >
+        <h2 id="export-title" class="flex-1 text-lg font-bold">
+          내보내기 확인
+        </h2>
+        <button
+          type="button"
+          class="grid size-10 place-items-center rounded-lg hover:bg-slate-700"
+          aria-label="닫기"
+          @click="dialog?.close()"
+        >
+          <X :size="19" />
+        </button>
+      </header>
+      <div
+        class="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-5 text-sm leading-relaxed text-slate-300"
+      >
+        <div>
+          <h3 class="mb-1 text-base font-semibold break-words text-white">
+            {{ script?.title || '편집 영상' }}
+          </h3>
+          <p
+            class="flex flex-wrap items-center gap-x-2 text-[15px] font-medium text-sky-200 tabular-nums"
+          >
+            <span>MP4 · 30초</span><span>720 × 1280 · 24 fps</span>
+          </p>
+          <p class="mt-1 flex items-center gap-2">
+            <Clapperboard :size="16" />장면 {{ shots }}개<span
+              v-if="replacements"
+              >교체 {{ replacements }}개</span
+            ><span v-if="overlays">겹치기 {{ overlays }}개</span>
+          </p>
+        </div>
+        <div class="border-t border-slate-700 pt-4">
+          <h3 class="mb-2 flex items-center gap-2 font-semibold text-white">
+            <AudioLines :size="17" />최종 소리
+          </h3>
+          <p>
+            {{
+              !original
+                ? '원본 무음'
+                : mix.original
+                  ? original + ' 포함'
+                  : '원본 소리 끔'
+            }}
+            · 추가 음악 {{ mix.active }}개 재생
+          </p>
+          <ul
+            v-if="mix.tracks.length"
+            class="my-2 divide-y divide-slate-700 rounded-lg bg-[#121725] px-3"
+          >
+            <li
+              v-for="track in mix.tracks"
+              :key="track.id"
+              class="flex flex-wrap items-center justify-between gap-x-2 py-1.5"
+            >
+              <span class="min-w-0 truncate text-white" :title="track.name">{{
+                track.name
+              }}</span>
+              <span class="shrink-0 tabular-nums"
+                >{{ timeSpan(track.start, track.end) }} ·
+                {{ track.volume ? track.volume + '%' : '음소거' }}</span
+              >
+            </li>
+          </ul>
+          <p v-if="mix.silent" class="mt-1.5 text-amber-200">
+            영상 전체가 무음으로 저장돼요.
+          </p>
+          <p v-else-if="mix.gaps.length" class="mt-1.5 text-amber-200">
+            무음 구간 {{ mix.gaps.join(', ') }}
+          </p>
+          <p v-if="mix.overlaps.length" class="mt-1.5 text-sky-200">
+            소리가 겹치는 구간 {{ mix.overlaps.join(', ') }}
+          </p>
+        </div>
+        <div class="border-t border-slate-700 pt-4">
+          <h3 class="flex items-center gap-2 font-semibold text-white">
+            <Captions :size="17" />{{
+              captions ? '자막 ' + captions + '개' : '추가 자막 없음'
+            }}
+          </h3>
+          <fieldset v-if="captions" :disabled="busy" class="mt-2">
+            <legend class="sr-only">자막 저장 방식</legend>
+            <label
+              class="flex min-h-10 cursor-pointer items-center gap-2 text-white"
+              ><input
+                v-model="burn"
+                name="embed"
+                type="radio"
+                :value="true"
+                class="size-4 accent-sky-400"
+              />영상에 자막 입히기</label
+            >
+            <label
+              class="flex min-h-10 cursor-pointer items-center gap-2 text-white"
+              ><input
+                v-model="burn"
+                name="embed"
+                type="radio"
+                :value="false"
+                class="size-4 accent-sky-400"
+              />자막 파일만 따로 받기
+              <span class="text-xs text-sky-200">빠른 저장</span></label
+            >
+            <p v-if="previewHidden && burn" class="mb-1 text-amber-200">
+              미리보기에서 숨긴 자막도 영상에 들어가요.
+            </p>
+            <p>
+              {{
+                burn
+                  ? '자막이 보이는 MP4를 저장해요.'
+                  : '추가 자막을 입히지 않은 MP4를 저장해요.'
+              }}
+              완료 후 VTT도 받을 수 있어요.
+            </p>
+          </fieldset>
+          <p v-if="!captions || !burn" class="mt-1">
+            원본에 이미 들어 있는 글자는 그대로 남아요.
+          </p>
+        </div>
+        <div
+          v-if="credits.items.length || credits.sample"
+          class="flex flex-wrap items-center gap-x-4 border-t border-slate-700 pt-2 text-sky-200"
+        >
+          <a
+            v-if="credits.sample"
+            download
+            href="/edit/gyeongju-credits.txt"
+            class="py-2 underline underline-offset-4"
+            >경주 촬영·음악 출처 받기</a
+          >
+          <button
+            v-if="credits.items.length"
+            type="button"
+            class="py-2 underline underline-offset-4"
+            @click="saveCredits"
+          >
+            사진 출처 {{ credits.items.length }}건 받기
+          </button>
+        </div>
+      </div>
+      <div class="shrink-0 border-t border-slate-700 bg-[#171c2a] p-4">
+        <p
+          v-if="busy"
+          role="status"
+          class="mb-3 flex items-center gap-2 text-sm text-sky-200"
+        >
+          <LoaderCircle class="motion-safe:animate-spin" :size="15" />{{
+            mixing ? 'MP4 만드는 중' : '변경 사항 저장 중'
+          }}
+          · {{ seconds }}초
+        </p>
+        <p
+          v-else-if="tried && error"
+          role="alert"
+          class="mb-3 text-sm text-rose-200"
+        >
+          {{ error }}
+        </p>
+        <p v-else-if="dirty" class="mb-3 text-sm text-slate-300">
+          저장하지 않은 편집 내용도 함께 저장해요.
+        </p>
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" class="hype-secondary" @click="dialog?.close()">
+            {{ busy ? '창만 닫기' : '편집으로' }}
+          </button>
+          <button
+            type="button"
+            class="hype-primary"
+            :disabled="busy || conflict"
+            @click="
+              tried = true;
+              emit('save', burn);
+            "
+          >
+            <ArrowDownToLine :size="16" />{{ busy ? '처리 중' : 'MP4 저장' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+</template>
