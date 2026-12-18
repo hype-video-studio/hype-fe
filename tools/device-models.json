@@ -1,0 +1,309 @@
+{
+  "version": 1,
+  "runtime": {
+    "url": "https://registry.npmjs.org/@huggingface/transformers/-/transformers-3.8.1.tgz",
+    "archive": [
+      10482401,
+      "207714c36765b87accfd9b7b0672c3505805af97140990e0d9f8ac6e3cd5471e"
+    ],
+    "members": {
+      "engine/LICENSE.txt": "package/LICENSE",
+      "engine/ort-wasm-simd-threaded.jsep.mjs": "package/dist/ort-wasm-simd-threaded.jsep.mjs",
+      "engine/ort-wasm-simd-threaded.jsep.wasm": "package/dist/ort-wasm-simd-threaded.jsep.wasm",
+      "engine/transformers.min.js": "package/dist/transformers.min.js"
+    }
+  },
+  "sources": {
+    "multilingual-e5-small": [
+      "Xenova/multilingual-e5-small",
+      "761b726dd34fb83930e26aab4e9ac3899aa1fa78"
+    ],
+    "Qwen3-0.6B-ONNX": [
+      "onnx-community/Qwen3-0.6B-ONNX",
+      "79346d370dfae34801d26993fda9ae2372900fd0"
+    ],
+    "Qwen3-1.7B-Split": [
+      "onnx-community/Qwen3-1.7B-ONNX",
+      "3231b522c6e703b2f9b3cd8ea27426a1289a02f2"
+    ],
+    "whisper-tiny": [
+      "onnx-community/whisper-tiny",
+      "ff4177021cc41f7db950912b73ea4fdf7d01d8e7"
+    ],
+    "whisper-base": [
+      "onnx-community/whisper-base",
+      "27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c"
+    ],
+    "whisper-small": [
+      "onnx-community/whisper-small",
+      "36050c46d777d46dc4b5f43f6d90574fc38f8732"
+    ]
+  },
+  "files": {
+    "engine/LICENSE.txt": [
+      11358,
+      "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    ],
+    "engine/ort-wasm-simd-threaded.jsep.mjs": [
+      44484,
+      "08fb86ec433c78bfb032c5d84a68b8e8e5a8d81268fa39e24314179a5767a5b9"
+    ],
+    "engine/ort-wasm-simd-threaded.jsep.wasm": [
+      21596019,
+      "c46655e8a94afc45338d4cb2b840475f88e5012d524509916e505079c00bfa39"
+    ],
+    "engine/transformers.min.js": [
+      888173,
+      "aa5002b70e789798da263f5f99c62bd3e8fcd0c119258a493c40c180648365fa"
+    ],
+    "models/multilingual-e5-small/config.json": [
+      658,
+      "cb99455288675345e1a4f411438d5d0adbba5fbd3a67ea4fb03c015433b996c1"
+    ],
+    "models/multilingual-e5-small/tokenizer.json": [
+      17082730,
+      "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39"
+    ],
+    "models/multilingual-e5-small/tokenizer_config.json": [
+      443,
+      "a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b"
+    ],
+    "models/multilingual-e5-small/onnx/model_quantized.onnx": [
+      118308185,
+      "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193"
+    ],
+    "models/Qwen3-0.6B-ONNX/config.json": [
+      912,
+      "8a04114ba59cc42b47d804d35d1d5c61d746ae4634f41f796768c6e302d39b9e"
+    ],
+    "models/Qwen3-0.6B-ONNX/generation_config.json": [
+      219,
+      "9e9e031ae8bca36eefcdcdd0b35d83c61baa01e31d68d5f5a961c9ca1a4b95bf"
+    ],
+    "models/Qwen3-0.6B-ONNX/tokenizer.json": [
+      9117040,
+      "e7a95fce95bf5b0946d0ddb3f9d7caa030b7e850bbe92b0edb26bcf563e9f3d5"
+    ],
+    "models/Qwen3-0.6B-ONNX/tokenizer_config.json": [
+      10369,
+      "7c5194eecfd95a4dcbd6b4b502af785d2541fd65a388d1cae7ad43693c67b802"
+    ],
+    "models/Qwen3-0.6B-ONNX/onnx/model_quantized.onnx": [
+      617687575,
+      "ccf8734e59fdf7475b2dc0c117005e267a3a08342c1d951e0a79f0bce57bf62a"
+    ],
+    "models/Qwen3-0.6B-ONNX/onnx/model_q4f16.onnx": [
+      569789750,
+      "9e33a5911974174761d0dfdcc0bec975d9c45af0eae5e9eb647b8ba9442a8f91"
+    ],
+    "models/Qwen3-1.7B-Split/config.json": [
+      857,
+      "ecb686a959d1c5c7ade7dd5920ff347145c8917b00b6c570f0645a80372a5334"
+    ],
+    "models/Qwen3-1.7B-Split/generation_config.json": [
+      219,
+      "9e9e031ae8bca36eefcdcdd0b35d83c61baa01e31d68d5f5a961c9ca1a4b95bf"
+    ],
+    "models/Qwen3-1.7B-Split/tokenizer.json": [
+      9117040,
+      "e7a95fce95bf5b0946d0ddb3f9d7caa030b7e850bbe92b0edb26bcf563e9f3d5"
+    ],
+    "models/Qwen3-1.7B-Split/tokenizer_config.json": [
+      10369,
+      "7c5194eecfd95a4dcbd6b4b502af785d2541fd65a388d1cae7ad43693c67b802"
+    ],
+    "models/Qwen3-1.7B-Split/onnx/model_q4f16.onnx": [
+      557950,
+      "09eaac3960285633d58d5ee99651e1bead114f198ecf9c4c5514a73a6118e57d"
+    ],
+    "models/Qwen3-1.7B-Split/onnx/model_q4f16.onnx_data": [
+      1425539072,
+      "4bfc51b34dc78e55358b9c23c1610549bf277415d51098ced68c7cb68bea6acf"
+    ],
+    "models/whisper-tiny/config.json": [
+      2243,
+      "46aeea0a406afbeb563fc8e59ca10609203df4299af6a83f73752fef369efd2d"
+    ],
+    "models/whisper-tiny/generation_config.json": [
+      3772,
+      "f5c67e5a4f7102f8cb4d058bc95da276bbc19eeec997267c3bb0f25ef68facd1"
+    ],
+    "models/whisper-tiny/preprocessor_config.json": [
+      339,
+      "a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d"
+    ],
+    "models/whisper-tiny/tokenizer.json": [
+      2480466,
+      "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566"
+    ],
+    "models/whisper-tiny/tokenizer_config.json": [
+      282683,
+      "2a4c4281cf9f51ac6ccc406fdc711a087afe6530f671fa7b80953edc498275ce"
+    ],
+    "models/whisper-tiny/onnx/encoder_model_quantized.onnx": [
+      10124990,
+      "2af4a414ca47aa30f61246017e5fe82b0a8d229281d1255ba666a2a7f6b84d19"
+    ],
+    "models/whisper-tiny/onnx/decoder_model_merged_quantized.onnx": [
+      30719241,
+      "25e807a962b6349356d0ea5d0dfe530b7e5bf0e2a484aeca0359d03143faddd3"
+    ],
+    "models/whisper-base/config.json": [
+      2243,
+      "f4d0608f7d918166da7edb3e188de5ef1bfe70d9802e785d271fd88111e9cf4b"
+    ],
+    "models/whisper-base/generation_config.json": [
+      3832,
+      "61070cf8de25b1e9256e8e102ded49d8d24a8369ed36ef84fdf21549e68125a0"
+    ],
+    "models/whisper-base/preprocessor_config.json": [
+      339,
+      "a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d"
+    ],
+    "models/whisper-base/tokenizer.json": [
+      2480466,
+      "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566"
+    ],
+    "models/whisper-base/tokenizer_config.json": [
+      282682,
+      "2e036e4dbacfdeb7242c7d4ec4149f4a16e86026048f94d1637e3a8ee9c6a573"
+    ],
+    "models/whisper-base/onnx/encoder_model_quantized.onnx": [
+      23201314,
+      "5862993336bf33acd23736071aae2b32261d3b1b2f37780194460d4ef974dd46"
+    ],
+    "models/whisper-base/onnx/decoder_model_merged_quantized.onnx": [
+      53693315,
+      "fa3ef9902734ce5ae6f9ef2bdb2ba9a6c4b5785b09f4f420ce036573dc9d090b"
+    ],
+    "models/whisper-small/config.json": [
+      2227,
+      "457854d452f17661e197d74aee12b8e74fb75ba30ebfaa7426d0d61ea1e08a18"
+    ],
+    "models/whisper-small/generation_config.json": [
+      3893,
+      "f538b28220c6a6d6f1af1458d4141cacb4ef4963df3de98a19490440c412ddf0"
+    ],
+    "models/whisper-small/preprocessor_config.json": [
+      339,
+      "a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d"
+    ],
+    "models/whisper-small/tokenizer.json": [
+      2480466,
+      "27fc476bfe7f17299480be2273fc0608e4d5a99aba2ab5dec5374b4482d1a566"
+    ],
+    "models/whisper-small/tokenizer_config.json": [
+      282683,
+      "2a4c4281cf9f51ac6ccc406fdc711a087afe6530f671fa7b80953edc498275ce"
+    ],
+    "models/whisper-small/onnx/encoder_model_quantized.onnx": [
+      92326160,
+      "a43a83f3c5361cd591cfa7c36f14b43cf7cb22f47a415cc14a8d557be800fa92"
+    ],
+    "models/whisper-small/onnx/decoder_model_merged_quantized.onnx": [
+      156750845,
+      "ec07c3cbb64172c39791e26ee870a65ac22b458c36722bfe2776b3dbf741e0c9"
+    ],
+    "models/whisper-base/onnx/encoder_model.onnx": [
+      82468078,
+      "a9f3b752833b49e880dec91ee5b6d936112be7c3ea07c221024ba493439f46fe"
+    ],
+    "models/whisper-base/onnx/decoder_model_merged_q4.onnx": [
+      123602419,
+      "09f83b71ceedc97dab1d90b914715dc532a646a147abda11d83c64867b7c319c"
+    ],
+    "models/whisper-small/onnx/encoder_model.onnx": [
+      352825870,
+      "b37cd6625dc36f9178ec7539a1876b9680ea26a910097e092be39dc766320c7b"
+    ],
+    "models/whisper-small/onnx/decoder_model_merged_q4.onnx": [
+      233149327,
+      "795c61b344576719c2b249cc9911c78b4cc552c8c6a5407be21a3380a0791b13"
+    ]
+  },
+  "variants": {
+    "ideas": [
+      "models/multilingual-e5-small/config.json",
+      "models/multilingual-e5-small/tokenizer.json",
+      "models/multilingual-e5-small/tokenizer_config.json",
+      "models/multilingual-e5-small/onnx/model_quantized.onnx"
+    ],
+    "writer-cpu": [
+      "models/Qwen3-0.6B-ONNX/config.json",
+      "models/Qwen3-0.6B-ONNX/generation_config.json",
+      "models/Qwen3-0.6B-ONNX/tokenizer.json",
+      "models/Qwen3-0.6B-ONNX/tokenizer_config.json",
+      "models/Qwen3-0.6B-ONNX/onnx/model_quantized.onnx"
+    ],
+    "writer-gpu": [
+      "models/Qwen3-0.6B-ONNX/config.json",
+      "models/Qwen3-0.6B-ONNX/generation_config.json",
+      "models/Qwen3-0.6B-ONNX/tokenizer.json",
+      "models/Qwen3-0.6B-ONNX/tokenizer_config.json",
+      "models/Qwen3-0.6B-ONNX/onnx/model_q4f16.onnx"
+    ],
+    "writer-plus": [
+      "models/Qwen3-1.7B-Split/config.json",
+      "models/Qwen3-1.7B-Split/generation_config.json",
+      "models/Qwen3-1.7B-Split/tokenizer.json",
+      "models/Qwen3-1.7B-Split/tokenizer_config.json",
+      "models/Qwen3-1.7B-Split/onnx/model_q4f16.onnx",
+      "models/Qwen3-1.7B-Split/onnx/model_q4f16.onnx_data"
+    ],
+    "speech-tiny": [
+      "models/whisper-tiny/config.json",
+      "models/whisper-tiny/generation_config.json",
+      "models/whisper-tiny/preprocessor_config.json",
+      "models/whisper-tiny/tokenizer.json",
+      "models/whisper-tiny/tokenizer_config.json",
+      "models/whisper-tiny/onnx/encoder_model_quantized.onnx",
+      "models/whisper-tiny/onnx/decoder_model_merged_quantized.onnx"
+    ],
+    "speech-base": [
+      "models/whisper-base/config.json",
+      "models/whisper-base/generation_config.json",
+      "models/whisper-base/preprocessor_config.json",
+      "models/whisper-base/tokenizer.json",
+      "models/whisper-base/tokenizer_config.json",
+      "models/whisper-base/onnx/encoder_model_quantized.onnx",
+      "models/whisper-base/onnx/decoder_model_merged_quantized.onnx"
+    ],
+    "speech-accurate": [
+      "models/whisper-small/config.json",
+      "models/whisper-small/generation_config.json",
+      "models/whisper-small/preprocessor_config.json",
+      "models/whisper-small/tokenizer.json",
+      "models/whisper-small/tokenizer_config.json",
+      "models/whisper-small/onnx/encoder_model_quantized.onnx",
+      "models/whisper-small/onnx/decoder_model_merged_quantized.onnx"
+    ],
+    "speech-gpu": [
+      "models/whisper-base/config.json",
+      "models/whisper-base/generation_config.json",
+      "models/whisper-base/preprocessor_config.json",
+      "models/whisper-base/tokenizer.json",
+      "models/whisper-base/tokenizer_config.json",
+      "models/whisper-base/onnx/encoder_model.onnx",
+      "models/whisper-base/onnx/decoder_model_merged_q4.onnx"
+    ],
+    "speech-plus": [
+      "models/whisper-small/config.json",
+      "models/whisper-small/generation_config.json",
+      "models/whisper-small/preprocessor_config.json",
+      "models/whisper-small/tokenizer.json",
+      "models/whisper-small/tokenizer_config.json",
+      "models/whisper-small/onnx/encoder_model.onnx",
+      "models/whisper-small/onnx/decoder_model_merged_q4.onnx"
+    ]
+  },
+  "embedded": {
+    "config.json": [
+      943,
+      "d443f9cfc878a105bd075083230394623e477574e47061784744534361214d00"
+    ],
+    "onnx/model_q4f16.onnx": [
+      1426069098,
+      "fb85b44defdf43ace50c7a4937127e889b9f8a0483eb87a6c4151a815c5da3b5"
+    ]
+  }
+}

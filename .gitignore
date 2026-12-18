@@ -37,3 +37,7 @@ yarn-error.log*
 
 .nuxt/
 .output/
+
+# Per-device AI weights and runtime, installed separately
+.hype-models/
+tools/__pycache__/
