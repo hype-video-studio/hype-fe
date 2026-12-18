@@ -72,7 +72,7 @@ function toggle(i: number) {
     v-if="plan.route.length"
     class="min-w-0"
   >
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-x-5">
+    <div class="mb-1 flex flex-wrap items-center justify-between gap-x-5">
       <h2 id="stops-title" class="text-lg font-bold">장면 순서</h2>
       <div class="flex items-center gap-3 text-sm">
         <button
@@ -80,7 +80,7 @@ function toggle(i: number) {
           v-if="before"
           @click="undo"
           :disabled="busy"
-          class="inline-flex min-h-10 items-center gap-1.5 text-blue-200"
+          class="inline-flex min-h-10 items-center gap-1.5 text-[#8bc7ff]"
         >
           <Undo2 :size="15" />되돌리기
         </button>
@@ -89,7 +89,7 @@ function toggle(i: number) {
           v-if="available.length"
           @click="shuffle"
           :disabled="busy || plan.locked.every(Boolean)"
-          class="inline-flex min-h-10 items-center gap-1.5 text-blue-200 disabled:opacity-50"
+          class="inline-flex min-h-10 items-center gap-1.5 text-[#8bc7ff] disabled:opacity-50"
         >
           <Shuffle :size="15" />고정 외 교체
         </button>
@@ -99,10 +99,10 @@ function toggle(i: number) {
       <li
         v-for="(stop, i) in plan.route"
         :key="i"
-        class="flex items-center gap-2.5 rounded-xl border border-white/10 bg-[#1b2232] p-2 sm:gap-4"
+        class="flex items-center gap-2.5 rounded-xl border border-white/10 bg-[#1c1c1e] px-2 py-1.5 sm:gap-4"
       >
         <div
-          class="relative grid h-16 w-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-slate-700 sm:w-28"
+          class="relative grid h-14 w-20 shrink-0 place-items-center overflow-hidden rounded-lg bg-zinc-800 sm:w-28"
         >
           <img
             v-if="photo(stop)"
@@ -119,14 +119,14 @@ function toggle(i: number) {
         <div class="min-w-0 flex-1">
           <p
             v-if="plan.route.length === 4"
-            class="text-xs text-slate-300 tabular-nums"
+            class="text-xs text-zinc-300 tabular-nums"
           >
             {{ ['0–6초', '6–14초', '14–22초', '22–30초'][i] }}
           </p>
           <p class="mt-1 text-sm font-semibold sm:text-base">{{ stop }}</p>
           <p
             v-if="before && before[i] !== stop"
-            class="mt-0.5 text-xs text-slate-300"
+            class="mt-0.5 text-xs text-zinc-300"
           >
             이전 장소 <s>{{ before[i] }}</s>
           </p>
@@ -142,7 +142,7 @@ function toggle(i: number) {
             :aria-pressed="plan.locked[i]"
             :disabled="busy"
             @click="toggle(i)"
-            class="grid size-10 place-items-center rounded-lg text-slate-300 hover:bg-white/10 aria-pressed:bg-sky-400/15 aria-pressed:text-sky-200"
+            class="grid size-10 place-items-center rounded-lg text-zinc-300 hover:bg-white/10 aria-pressed:bg-sky-400/15 aria-pressed:text-[#8bc7ff]"
           >
             <component :is="plan.locked[i] ? Lock : LockOpen" :size="17" />
           </button>
@@ -154,7 +154,7 @@ function toggle(i: number) {
               picking = i;
               picker?.showModal();
             "
-            class="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg px-1.5 text-sm text-blue-200 hover:bg-white/10 disabled:opacity-40"
+            class="inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-lg px-1.5 text-sm text-[#8bc7ff] hover:bg-white/10 disabled:opacity-40"
           >
             <ArrowLeftRight :size="16" /><span class="hidden sm:inline"
               >교체</span
@@ -164,21 +164,21 @@ function toggle(i: number) {
       </li>
     </ol>
     <p aria-live="polite" class="sr-only">{{ status }}</p>
-    <p class="mt-3 text-sm leading-relaxed text-slate-300">
+    <p class="mt-2 text-[13px] leading-relaxed text-zinc-300">
       {{
         plan.route.some((x) => !photo(x))
           ? '장소 카드는 편집기에서 내 사진으로 교체할 수 있어요.'
-          : '사진 제공 · 한국관광공사, 공공누리 제1유형'
+          : '사진 제공 · 한국관광공사, 공공누리 제1유형 ·'
       }}
       장면 순서는 실제 이동 경로와 다를 수 있어요.
     </p>
     <dialog
       ref="picker"
       aria-labelledby="pick-place"
-      class="fixed inset-0 m-auto max-h-[90dvh] w-[min(690px,94vw)] overflow-y-auto rounded-2xl border border-slate-600 px-4 pb-5 sm:px-6"
+      class="fixed inset-0 m-auto max-h-[90dvh] w-[min(690px,94vw)] overflow-y-auto rounded-2xl border border-white/15 px-4 pb-5 sm:px-6"
     >
       <div
-        class="sticky top-0 z-10 mb-2 flex items-center justify-between bg-[#1c2231] py-3"
+        class="sticky top-0 z-10 mb-2 flex items-center justify-between bg-[#202027] py-3"
       >
         <h3 id="pick-place" class="text-lg font-bold">
           {{ picking + 1 }}번 장소 교체
@@ -197,7 +197,7 @@ function toggle(i: number) {
           v-for="place in available"
           :key="place"
           type="button"
-          class="flex min-h-12 flex-col justify-center overflow-hidden rounded-lg border border-slate-600 text-left hover:border-blue-300"
+          class="flex min-h-12 flex-col justify-center overflow-hidden rounded-lg border border-white/15 text-left hover:border-blue-300"
           @click="change(place)"
         >
           <img
@@ -211,7 +211,7 @@ function toggle(i: number) {
       </div>
       <p
         v-if="available.some((x) => photo(x))"
-        class="mt-3 text-xs text-slate-300"
+        class="mt-3 text-xs text-zinc-300"
       >
         사진 제공 · 한국관광공사, 공공누리 제1유형
       </p>

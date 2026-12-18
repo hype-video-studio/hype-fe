@@ -1,13 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, nextTick, onUnmounted } from 'vue';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Plus,
-  LoaderCircle,
-  Music2,
-  VolumeX
-} from '@lucide/vue';
+import { ArrowLeft, Plus, Music2, VolumeX } from '@lucide/vue';
 import type { Idea } from '#shared/types/idea';
 import type { Selection } from '#shared/studio';
 import {
@@ -18,6 +11,7 @@ import {
 } from '#shared/plan';
 import RevisePrompt from './RevisePrompt.vue';
 import PlanStops from './PlanStops.vue';
+import IdeaChooser from './IdeaChooser.vue';
 
 const props = defineProps<{
   id: string;
@@ -124,7 +118,9 @@ async function pick(i: number) {
   audio.value?.pause();
   picked.value = i;
   await nextTick();
-  heading.value?.focus({ preventScroll: true });
+  heading.value
+    ?.querySelector<HTMLElement>('h1')
+    ?.focus({ preventScroll: true });
   heading.value?.closest('main')?.scrollTo({ top: 0 });
 }
 function submit() {
@@ -143,186 +139,119 @@ function submit() {
 }
 </script>
 <template>
-  <div class="mx-auto w-full max-w-[1160px] pb-4">
-    <header
-      class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3"
+  <div ref="heading" class="dark flex min-w-0 flex-1 flex-col">
+    <div
+      v-if="!ideas && error"
+      role="alert"
+      class="grid justify-items-center gap-4 py-12"
     >
-      <div class="min-w-0 flex-1 basis-60">
-        <p class="text-sm font-semibold text-blue-200">30초 · 세로 9:16</p>
-        <h1
-          ref="heading"
-          tabindex="-1"
-          class="mt-2 text-[clamp(25px,2.3vw,34px)] leading-tight font-bold tracking-[-.05em] outline-none"
-        >
-          {{ choice ? '장소와 음악을 골라 주세요' : '어떤 시선으로 담을까요?' }}
-        </h1>
-        <p
-          class="mt-2 line-clamp-3 text-[15px] leading-relaxed text-slate-300"
-          :title="prompt"
-        >
-          {{ prompt }}
-        </p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <RevisePrompt :id="id" :prompt="prompt" :busy="pending || !ideas" />
-        <NuxtLink to="/" class="hype-secondary"
-          ><Plus :size="16" />새 주제</NuxtLink
-        >
-      </div>
-    </header>
-    <template v-if="!ideas">
-      <div
-        v-if="error"
-        role="alert"
-        class="grid justify-items-center gap-4 py-12"
-      >
-        <p>{{ error }}</p>
-        <button class="hype-secondary" @click="emit('retry')">다시 시도</button>
-      </div>
-      <p
-        v-else
-        role="status"
-        class="flex items-center justify-center gap-2 py-16 text-slate-300"
-      >
-        <LoaderCircle :size="18" class="motion-safe:animate-spin" />기획안 세
-        가지를 준비하고 있어요.
-      </p>
-    </template>
+      <p>{{ error }}</p>
+      <button class="hype-secondary" @click="emit('retry')">다시 시도</button>
+    </div>
     <template v-else-if="!choice || !plan">
-      <section
-        class="grid items-start gap-4 md:grid-cols-3 xl:gap-6"
-        aria-label="기획안 비교"
+      <IdeaChooser
+        :prompt="prompt"
+        :ideas="ideas && ready ? cards : null"
+        :picked="null"
+        numbered
+        @pick="pick(cards.indexOf($event))"
+      />
+      <details
+        v-if="ideas && ready"
+        class="mx-auto w-full max-w-[824px] text-sm text-zinc-300"
       >
-        <article
-          v-for="(idea, i) in cards"
-          :key="idea.kind"
-          class="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#1c2231]"
-        >
-          <div
-            class="relative grid aspect-[2.25] min-h-28 w-full overflow-hidden bg-slate-700"
+        <summary class="mx-auto w-fit rounded-md px-2 py-2 hover:text-white">
+          사진과 기획 의도, 문구 예시 비교
+        </summary>
+        <div class="mt-3 grid gap-4 md:grid-cols-3">
+          <article
+            v-for="(idea, i) in cards"
+            :key="idea.kind"
+            class="min-w-0 rounded-xl border border-white/10 bg-[#1c1c1e] p-4"
           >
             <img
               v-if="cover(idea, i)"
               :src="cover(idea, i)"
-              alt=""
-              class="absolute inset-0 size-full object-cover"
+              loading="lazy"
+              :alt="idea.itinerary?.[0]"
+              class="mb-3 aspect-video w-full rounded-lg object-cover"
             />
-            <div
-              v-else
-              class="absolute inset-0 grid place-items-center px-4 text-center text-2xl font-semibold"
-              :class="['bg-[#234571]', 'bg-[#155856]', 'bg-[#613757]'][i]"
-            >
-              {{ idea.treatment?.style ?? idea.title }}
-            </div>
-            <span
-              class="absolute top-3 left-3 rounded-md bg-[#090e1c]/85 px-2.5 py-1.5 text-[13px] font-semibold"
-              >0{{ i + 1 }} · {{ idea.treatment?.style ?? '기획안' }}</span
-            >
-          </div>
-          <div class="flex flex-1 flex-col gap-2.5 p-4 lg:px-5">
-            <div class="lg:min-h-[58px]">
-              <p class="text-sm text-blue-200">{{ idea.topic }}</p>
-              <h2
-                class="mt-1.5 text-xl leading-tight font-bold tracking-[-.035em]"
-              >
-                {{ idea.title }}
-              </h2>
-            </div>
-            <p class="text-[15px] leading-relaxed md:min-h-[73px]">
-              <strong class="mb-1 block text-[13px] text-pink-200"
-                >첫 3초</strong
-              >{{ idea.hook }}
-            </p>
-            <p
-              v-if="idea.treatment"
-              class="text-sm leading-relaxed text-slate-300 md:min-h-[46px]"
-            >
-              {{ idea.treatment.transition }}
+            <h2 class="mb-2 font-semibold text-white">
+              {{ i + 1 }}안 · {{ idea.title }}
+            </h2>
+            <p v-if="idea.treatment" class="leading-relaxed break-keep">
+              {{ idea.treatment.reason }}
             </p>
             <ol
               v-if="idea.itinerary?.length"
-              class="grid gap-0.5 border-t border-white/10 pt-2 text-sm"
+              class="my-3 grid gap-1 border-y border-white/10 py-3"
             >
               <li
                 v-for="(stop, n) in idea.itinerary"
                 :key="n"
-                class="flex items-baseline gap-2"
+                class="flex gap-2"
               >
                 <span
-                  class="w-12 shrink-0 text-xs text-slate-400 tabular-nums"
+                  class="w-12 shrink-0 text-xs tabular-nums text-zinc-400"
                   >{{
-                    idea.itinerary?.length === 4 ? sceneTimes[n] : n + 1
-                  }}</span><span>{{ stop }}</span>
+                    idea.itinerary.length === 4 ? sceneTimes[n] : n + 1
+                  }}</span
+                >
+                {{ stop }}
               </li>
             </ol>
-            <details
-              v-if="idea.treatment || idea.lyrics"
-              class="text-sm text-slate-300"
-            >
-              <summary class="py-2 text-slate-200">
-                기획 의도와 문구 예시
-              </summary>
-              <p class="mb-2 leading-relaxed">{{ idea.treatment?.reason }}</p>
-              <p
-                v-for="(line, j) in idea.lyrics?.lines"
-                :key="j"
-                class="py-0.5"
-              >
-                {{ line }}
-              </p>
-            </details>
-            <button
-              type="button"
-              class="hype-primary w-full"
-              :aria-label="`${i + 1}안 선택`"
-              @click="pick(i)"
-              :disabled="!ready"
-            >
-              {{ i + 1 }}안 선택<ArrowRight :size="16" />
-            </button>
-          </div>
-        </article>
-      </section>
+            <p v-for="(line, j) in idea.lyrics?.lines" :key="j" class="py-0.5">
+              {{ line }}
+            </p>
+          </article>
+        </div>
+        <p
+          class="mt-3 text-xs text-zinc-400"
+          v-if="ideas.some((item, i) => cover(item, i))"
+        >
+          사진 제공 · 한국관광공사, 공공누리 제1유형
+        </p>
+      </details>
       <p
-        v-if="ideas.some((item, i) => cover(item, i))"
-        class="mt-4 text-sm text-slate-300"
+        v-if="ideas && !ideas.some((item, i) => cover(item, i))"
+        class="mx-auto mt-2 text-center text-sm text-zinc-300"
       >
-        사진 제공 · 한국관광공사, 공공누리 제1유형
-      </p>
-      <p v-else class="mt-4 text-sm text-slate-300">
-        사진이 없는 장소는 이름을 담은 카드로 시작해요. 대본에서 장소를 바꾸고
-        내 사진을 추가할 수 있어요.
+        사진이 없는 장소는 이름 카드로 시작해요. 대본에서 내 사진으로 바꿀 수
+        있어요.
       </p>
     </template>
-    <div v-else class="grid gap-x-12 gap-y-5 lg:grid-cols-[1.25fr_1fr]">
-      <div class="min-w-0">
-        <button
-          type="button"
-          class="mb-2 inline-flex min-h-10 items-center gap-1.5 text-sm text-blue-200"
-          :disabled="pending"
-          @click="pick(-1)"
-        >
-          <ArrowLeft :size="16" />기획안 다시 비교
-        </button>
-        <p class="mb-2 text-2xl font-bold">{{ choice.title }}</p>
-        <p class="mb-5 text-sm leading-relaxed text-slate-300">
-          {{ choice.hook }}
-        </p>
-        <PlanStops
-          v-if="drafts[picked]"
-          v-model="drafts[picked]"
-          :key="choice.kind"
-          :idea="choice"
-          :busy="pending"
-        />
-      </div>
-      <div class="flex min-w-0 flex-col gap-4 lg:pt-14">
-        <fieldset class="grid gap-2.5" :disabled="pending">
-          <legend class="mb-3 text-lg font-bold">배경음악</legend>
+    <div v-else class="mx-auto w-full max-w-xl">
+      <button
+        type="button"
+        class="mb-2 inline-flex min-h-9 items-center gap-2 text-sm text-white/70 hover:text-white disabled:opacity-40"
+        :disabled="pending"
+        @click="pick(-1)"
+      >
+        <ArrowLeft :size="16" />기획안 다시 비교
+      </button>
+      <p class="mb-1 text-sm text-white/65">
+        {{ choice.title }} · 세로 9:16 · 30초
+      </p>
+      <h1
+        tabindex="-1"
+        class="mb-2 text-2xl font-semibold tracking-tight outline-none"
+      >
+        장소와 음악을 골라 주세요
+      </h1>
+      <PlanStops
+        v-if="drafts[picked]"
+        v-model="drafts[picked]"
+        :key="choice.kind"
+        :idea="choice"
+        :busy="pending"
+      />
+      <div class="mt-4 flex min-w-0 flex-col gap-3">
+        <fieldset class="grid grid-cols-2 gap-3" :disabled="pending">
+          <legend class="mb-2 text-lg font-bold">배경음악</legend>
           <label
             v-for="option in audioOptions"
             :key="option.mode"
-            class="flex min-h-[74px] cursor-pointer items-center gap-3 rounded-xl border border-slate-600 px-4 py-3 has-checked:border-[#87b2ff] has-checked:bg-[#1b2d50]"
+            class="relative flex min-h-[70px] cursor-pointer items-center gap-3 rounded-xl bg-[#1c1c1e] p-3 text-sm text-white/80 ring-1 ring-white/10 ring-inset hover:ring-white/30 has-checked:text-white has-checked:ring-[#0091ff] has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-[#65b4ff]"
           >
             <input
               type="radio"
@@ -330,12 +259,18 @@ function submit() {
               v-model="plan.audio"
               :value="option.mode"
               :aria-label="option.label"
-              class="size-4 accent-blue-500"
+              class="absolute inset-0 z-10 size-full cursor-pointer opacity-0"
             />
-            <component :is="option.icon" :size="18" />
+            <component
+              :is="option.icon"
+              class="shrink-0 max-[430px]:hidden"
+              :size="18"
+            />
             <span
-              ><strong class="block text-[15px]">{{ option.label }}</strong
-              ><span class="text-sm text-slate-300">{{
+              ><strong class="block font-medium break-keep">{{
+                option.label
+              }}</strong
+              ><span class="mt-1 block text-xs break-keep text-white/65">{{
                 option.hint
               }}</span></span
             >
@@ -350,27 +285,40 @@ function submit() {
           class="h-10 w-full"
           aria-label="여행 필름 연주곡 미리듣기"
         />
-        <p class="text-sm leading-relaxed text-slate-300">
-          이 PC에서 사진과 문구로 대본을 준비해요. 편집기에서 사진을 교체하거나
-          음악을 더한 뒤 영상을 만들 수 있어요.
-        </p>
         <p v-if="error" role="alert" class="text-sm text-rose-200">
           {{ error }}
         </p>
-        <button
-          type="button"
-          class="hype-primary min-h-12"
-          :disabled="pending"
-          @click="submit"
-        >
-          <LoaderCircle
-            v-if="pending"
-            class="motion-safe:animate-spin"
-            :size="16"
-          />{{ pending ? '대본 준비 중…' : '대본 편집 시작'
-          }}<ArrowRight v-if="!pending" :size="17" />
-        </button>
+        <div class="flex flex-wrap items-center justify-end gap-3">
+          <p
+            class="min-w-0 flex-1 basis-52 text-sm leading-relaxed break-keep text-white/70"
+          >
+            대본을 열고 사진과 문구를 고친 뒤 이 PC에서 영상을 만들 수 있어요.
+          </p>
+          <button
+            type="button"
+            class="hype-primary"
+            :disabled="pending"
+            @click="submit"
+          >
+            {{ pending ? '대본 준비 중…' : '대본 편집 시작' }}
+          </button>
+        </div>
       </div>
+    </div>
+    <div
+      class="mx-auto mt-auto flex w-full max-w-3xl flex-wrap items-center justify-center gap-2 pt-6"
+    >
+      <RevisePrompt
+        :id="id"
+        :prompt="prompt"
+        :busy="pending || !ideas"
+        :compact="!!choice"
+      />
+      <NuxtLink
+        to="/"
+        class="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm text-zinc-300 hover:bg-white/10 hover:text-white"
+        ><Plus :size="16" />새 주제</NuxtLink
+      >
     </div>
   </div>
 </template>

@@ -7,6 +7,7 @@ const TILT_DEG = 8;
 const TILT_PROPERTIES = ['--tilt-x', '--tilt-y', '--glare-x', '--glare-y'];
 const props = defineProps<{
   idea: Idea;
+  number?: number;
   picked: boolean;
 }>();
 const lyricsId = useId();
@@ -29,7 +30,8 @@ function tilt(event: PointerEvent) {
   card.style.setProperty('--glare-x', `${x * 100}%`);
   card.style.setProperty('--glare-y', `${y * 100}%`);
 }
-function resetTilt(card: HTMLElement) {
+function resetTilt(card: HTMLElement | null) {
+  if (!card) return;
   for (const property of TILT_PROPERTIES) {
     card.style.removeProperty(property);
   }
@@ -37,22 +39,11 @@ function resetTilt(card: HTMLElement) {
 const emit = defineEmits<{ pick: [idea: Idea] }>();
 </script>
 <template>
-  <button
-    type="button"
-    :aria-labelledby="`${actionId} ${kindId} ${titleId}`"
-    :aria-describedby="`${hookId} ${lyricsId}`"
-    @click="
-      (event) => {
-        // The row turns inert once a card is picked, so no pointerleave
-        // would arrive to level the card.
-        resetTilt(event.currentTarget as HTMLElement);
-        emit('pick', idea);
-      }
-    "
+  <div
     @pointermove="tilt"
     @pointerleave="(event) => resetTilt(event.currentTarget as HTMLElement)"
     :style="{ '--kind': stroke } as CSSProperties"
-    class="group/card relative flex cursor-pointer flex-col rounded-[22px] text-center perspective-distant backface-hidden [grid-area:1/1] self-stretch focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--kind)"
+    class="group/card relative flex cursor-pointer flex-col rounded-[22px] text-center perspective-distant backface-hidden [grid-area:1/1] self-stretch"
   >
     <span
       :class="`pointer-events-none relative flex flex-1 flex-col overflow-clip rounded-[22px] bg-[#1c1c1e] p-2.5 ring-1 transition-[box-shadow,transform,translate,scale] duration-300 ease-out motion-safe:group-active/card:scale-[0.98] motion-safe:[transform:rotateX(var(--tilt-x,0deg))_rotateY(var(--tilt-y,0deg))] ${
@@ -60,6 +51,7 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
           ? 'shadow-[0_28px_80px_-28px_var(--kind)] ring-(--kind)/80'
           : 'ring-white/[0.08] group-hover/card:shadow-[0_24px_64px_-32px_var(--kind)] group-hover/card:ring-(--kind)/45 motion-safe:group-hover/card:-translate-y-1.5'
       }`"
+      aria-hidden="true"
       ><span
         aria-hidden="true"
         class="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_var(--glare-x,50%)_var(--glare-y,0%),rgb(255_255_255/0.09),transparent_60%)] opacity-0 transition-opacity duration-300 motion-safe:group-hover/card:opacity-100"
@@ -76,9 +68,24 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
           >{{ idea.title }}</span
         ><span
           :id="hookId"
-          class="mt-2 text-[13px] leading-relaxed text-pretty break-keep text-white/55"
-          >{{ idea.hook }}</span
+          class="mt-2 text-[13px] leading-relaxed text-pretty break-keep text-white/70"
+          >{{
+            number && idea.itinerary?.length
+              ? idea.itinerary.join(' → ')
+              : idea.hook
+          }}</span
         ><span
+          v-if="number && idea.treatment"
+          :id="lyricsId"
+          class="mt-4 flex flex-col gap-2 border-t border-white/10 pt-3 text-left text-[13px] leading-relaxed break-keep text-white/85"
+        >
+          <span class="text-xs font-semibold text-white/70"
+            >첫 3초 · {{ idea.treatment.style }}</span
+          >
+          <span>{{ idea.hook }}</span>
+          <span>{{ idea.treatment.transition }}</span> </span
+        ><span
+          v-else
           :id="lyricsId"
           class="mt-4 flex flex-col gap-2 border-t border-white/10 pt-3 text-left"
           ><span class="text-xs font-semibold text-white/60"
@@ -92,11 +99,25 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
         ><span class="-mx-4.5 mt-auto flex justify-center pt-5"
           ><span
             :id="actionId"
-            class="pointer-events-auto inline-flex min-h-11 w-1/2 items-center justify-center rounded-full bg-[#0091ff] px-2 py-2 text-sm font-semibold text-zinc-950 transition-colors hover:bg-[#269fff] group-active/card:bg-[#007edb]"
-            >{{ picked ? '선택했어요' : '선택하기' }}</span
+            class="inline-flex min-h-11 w-1/2 items-center justify-center rounded-full bg-[#0091ff] px-2 py-2 text-sm font-semibold text-zinc-950 transition-colors group-hover/card:bg-[#269fff] group-active/card:bg-[#007edb]"
+            >{{
+              picked ? '선택했어요' : number ? number + '안 선택' : '선택하기'
+            }}</span
           ></span
         ></span
       ></span
     >
-  </button>
+    <button
+      type="button"
+      :aria-labelledby="number ? actionId : `${actionId} ${kindId} ${titleId}`"
+      :aria-describedby="`${titleId} ${kindId} ${hookId} ${lyricsId}`"
+      class="absolute inset-0 z-20 cursor-pointer rounded-[22px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--kind)"
+      @click="
+        (event) => {
+          resetTilt((event.currentTarget as HTMLElement).parentElement);
+          emit('pick', idea);
+        }
+      "
+    />
+  </div>
 </template>

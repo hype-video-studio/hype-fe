@@ -6,6 +6,7 @@ type CardState = 'idle' | 'picked' | 'passed';
 defineProps<{
   idea: Idea | undefined;
   index: number;
+  numbered?: boolean;
   state: CardState;
 }>();
 const emit = defineEmits<{ pick: [idea: Idea] }>();
@@ -32,6 +33,7 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
       <CardBack :index="index" /><CardFront
         v-if="idea"
         :idea="idea"
+        :number="numbered ? index + 1 : undefined"
         :picked="state === 'picked'"
         @pick="emit('pick', $event)"
       /><span v-else aria-hidden="true" class="aspect-[5/8] [grid-area:1/1]" />

@@ -3,7 +3,12 @@ import { ref, computed, nextTick, onMounted, watch } from 'vue';
 import { PenLine, X } from '@lucide/vue';
 import { durationConflict, asThirtySeconds } from '#shared/prompt';
 
-const props = defineProps<{ id: string; prompt: string; busy: boolean }>();
+const props = defineProps<{
+  id: string;
+  prompt: string;
+  busy: boolean;
+  compact?: boolean;
+}>();
 const {
   public: { apiBaseUrl }
 } = useRuntimeConfig();
@@ -75,12 +80,30 @@ async function submit() {
 }
 </script>
 <template>
-  <button type="button" class="hype-secondary" @click="open" :disabled="busy">
-    <PenLine :size="16" />이 기획 수정
-  </button>
+  <div
+    class="relative"
+    :class="
+      compact
+        ? ''
+        : 'inline-flex min-h-14 w-full min-w-0 items-center gap-3 rounded-[28px] bg-[#1e2127] py-2.5 pr-2.5 pl-5 text-left shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-1 ring-white/[0.06] hover:ring-white/25 sm:w-auto sm:flex-1'
+    "
+  >
+    <span v-if="!compact" class="flex-1 truncate text-[#aab2c0]">{{
+      value
+    }}</span>
+    <button
+      type="button"
+      class="flex shrink-0 cursor-pointer items-center gap-2 text-sm text-zinc-100 after:absolute after:inset-0"
+      :class="compact ? 'hype-secondary' : 'rounded-full bg-white/10 px-3 py-2'"
+      @click="open"
+      :disabled="busy"
+    >
+      <PenLine :size="15" />이 기획 수정
+    </button>
+  </div>
   <dialog
     ref="modal"
-    class="fixed inset-0 m-auto w-[min(520px,92vw)] rounded-2xl border border-slate-600 p-5 sm:p-6"
+    class="fixed inset-0 m-auto w-[min(520px,92vw)] rounded-2xl border border-white/15 p-5 sm:p-6"
     aria-labelledby="revise-heading"
     @cancel="saving && $event.preventDefault()"
   >
@@ -99,14 +122,14 @@ async function submit() {
           <X :size="20" />
         </button>
       </div>
-      <p class="text-sm text-slate-300">
+      <p class="text-sm text-zinc-300">
         기존 작업에 새 기획안 세 가지를 저장해요. 지금 선택한 장소와 음악은
         초기화돼요.
       </p>
       <textarea
         ref="field"
         v-model="value"
-        class="w-full rounded-xl border border-slate-500 p-3 leading-relaxed"
+        class="w-full rounded-xl border border-white/30 p-3 leading-relaxed"
         aria-label="수정할 영상 주제"
         rows="4"
         required
