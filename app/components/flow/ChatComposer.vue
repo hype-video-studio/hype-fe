@@ -99,7 +99,7 @@ defineExpose({ setTopic });
             class="motion-safe:animate-spin"
             :size="16"
           />
-          {{ pending ? '저장 중' : (label ?? '기획안 보기') }}
+          {{ pending ? '저장 중' : (label ?? '아이디어 발굴하기') }}
           <ArrowRight v-if="!pending" :size="16" />
         </button>
       </div>

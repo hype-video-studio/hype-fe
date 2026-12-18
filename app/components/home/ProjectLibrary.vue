@@ -30,10 +30,10 @@ const statusLabels: Record<NonNullable<StudioView['status']>, string> = {
   SCRIPT_PENDING: '대본 준비 중',
   SCRIPT_FAILED: '대본 확인',
   REVIEW: '대본 편집',
-  VIDEO_PENDING: '영상 준비 중',
+  VIDEO_PENDING: '영상 생성 중',
   VIDEO_FAILED: '다시 편집',
   VIDEO_UNCERTAIN: '상태 확인',
-  COMPLETE: '영상 편집'
+  COMPLETE: '영상 완성'
 };
 const target = (item: RecentFlow) =>
   item.status ? studioEditorHref(item.id) : '/flow/' + item.id;
@@ -314,6 +314,7 @@ onMounted(() => {
             />
             <div
               v-if="!trash && !cover(item)"
+              aria-hidden="true"
               class="absolute inset-0 flex items-center justify-center bg-[#253652] px-6 text-center text-base font-bold text-sky-100"
               :class="i % 2 ? 'bg-[#39335a]' : ''"
             >
