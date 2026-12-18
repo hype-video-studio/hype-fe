@@ -7,6 +7,8 @@ export type Idea = {
   topic?: string | null; // Older saved cards only have a title.
   title: string;
   hook: string;
+  itinerary?: string[];
+  treatment?: Treatment | null;
   lyrics?: Lyrics | null; // Older saved cards predate generated lyrics.
 };
 
@@ -15,4 +17,13 @@ export type Lyrics = {
   title: string;
   genre: string;
   lines: [string, string, string];
+};
+
+export type Treatment = {
+  style: string;
+  transition: string;
+  reason: string;
+  choices: string[];
+  photos: Record<string, number>;
+  placeholders: boolean;
 };

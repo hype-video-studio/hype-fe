@@ -8,6 +8,7 @@ import {
   Music2,
   VolumeX
 } from '@lucide/vue';
+import PlanningBoard from '~/components/flow/PlanningBoard.vue';
 import ChatComposer from '~/components/flow/ChatComposer.vue';
 import IdeaChooser from '~/components/flow/IdeaChooser.vue';
 import StudioEditor from '~/components/editor/StudioEditor.vue';
@@ -167,13 +168,25 @@ async function request(
     });
     if (response.status === 401) {
       error.value = '로그인한 뒤 다시 시도해 주세요.';
+    } else if (response.status === 429 && view.value.localMode) {
+      error.value =
+        '다른 영상을 처리하는 중이에요. 잠시 후 다시 시도해 주세요.';
+    } else if (response.status === 409 && action === 'script') {
+      error.value =
+        '다른 창에서 주제나 선택한 안을 바꿨어요. 새로고침해 확인해 주세요.';
+    } else if (response.status === 422 && view.value.localMode) {
+      error.value =
+        action === 'video'
+          ? '사진과 음원을 확인해 주세요. 대본은 그대로 남아 있어요.'
+          : '선택한 장소를 다시 확인해 주세요.';
     } else if (response.status === 429 && action === 'script') {
       error.value =
         '오늘의 대본 생성 한도에 도달했어요. 내일 다시 시도해 주세요.';
     } else if (response.status === 503) {
       if (action === 'video' && (await restoreVideoReceipt(endpoint))) return;
-      error.value =
-        action === 'script'
+      error.value = view.value.localMode
+        ? '이 PC에서 작업을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.'
+        : action === 'script'
           ? '대본 생성 서비스가 아직 연결되지 않았어요.'
           : '영상 또는 음악 생성 서비스에 연결할 수 없어요. 편집 화면에서 MP3를 넣을 수 있어요.';
     } else if (response.status === 409 && action === 'video') {
@@ -573,6 +586,21 @@ async function changeVideoVersion(
       "
       :onPublishVersion="(id) => changeVideoVersion('publish', id)"
   /></template>
+  <PlanningBoard
+    v-else-if="view.localMode"
+    :key="id"
+    :id="id"
+    :prompt="view.prompt"
+    :ideas="ideas"
+    :pending="pending"
+    :error="error"
+    @choose="request('script', $event)"
+    @clear="error = ''"
+    @retry="
+      error = '';
+      attemptState++;
+    "
+  />
   <div v-else class="dark flex flex-1 flex-col">
     <section v-if="idea" class="mx-auto w-full max-w-xl pt-5 sm:pt-10">
       <button

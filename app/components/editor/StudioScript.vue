@@ -23,6 +23,7 @@ type Props = {
   error: string;
   lyrics: boolean;
   music: boolean;
+  local?: boolean;
   photoSource: (index: number) => string | null;
   onPhotoError: (index: number) => void;
   optionsUrl?: string;
@@ -291,7 +292,7 @@ function checkPhoto(image: unknown, index: number) {
               v-if="source"
               :src="source"
               :alt="`${saved.place} ${saved.photo?.origin === 'AI' ? 'AI 생성 이미지' : '참조 사진'}`"
-              title="영상 생성용 참조 사진"
+              :title="local ? '장면 사진' : '영상 생성용 참조 사진'"
               :width="80"
               :height="45"
               loading="lazy"
@@ -381,7 +382,8 @@ function checkPhoto(image: unknown, index: number) {
             "
           /></label
         ><label :class="label"
-          >영상 생성 지시<textarea
+          >{{ local ? '연출 메모' : '영상 생성 지시'
+          }}<textarea
             :class="field"
             :maxlength="550"
             :rows="3"
@@ -446,7 +448,7 @@ function checkPhoto(image: unknown, index: number) {
           <summary
             class="w-fit cursor-pointer rounded-sm focus-visible:outline-(--edit-accent)"
           >
-            영상 생성 지시
+            {{ local ? '연출 메모' : '영상 생성 지시' }}
           </summary>
           <p class="mt-1 leading-relaxed whitespace-pre-wrap break-words">
             {{ saved.motion }}

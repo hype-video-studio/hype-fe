@@ -33,6 +33,7 @@ export type Script = {
 export type AudioMode = 'SILENT' | 'INSTRUMENTAL' | 'VOCAL';
 
 export type Selection = Pick<Idea, 'title' | 'hook'> & {
+  itinerary?: string[];
   kind: Idea['kind'] | 'story' | 'education' | 'trend';
   audioMode: AudioMode;
 };
@@ -103,6 +104,7 @@ export type StudioView = {
   uploadedAudio: boolean;
   audioRecoverable?: boolean;
   localPhotoVideo?: boolean;
+  localMode?: boolean;
   errorCode: string | null;
   renders?: {
     published: string | null;

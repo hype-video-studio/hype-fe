@@ -49,6 +49,7 @@ import StudioScript from '~/components/editor/StudioScript.vue';
 import type { ScriptDraft } from '#shared/studio';
 import StudioAudioLane from '~/components/editor/StudioAudioLane.vue';
 import StudioAudioMedia from '~/components/editor/StudioAudioMedia.vue';
+import StoryboardPreview from '~/components/editor/StoryboardPreview.vue';
 import StudioAudioPlayback from '~/components/editor/StudioAudioPlayback.vue';
 import StudioCaptionMedia from '~/components/editor/StudioCaptionMedia.vue';
 import StudioClipProgress from '~/components/editor/StudioClipProgress.vue';
@@ -337,8 +338,14 @@ const versionQuery = computed(() =>
 const complete = computed(
   () => props.view.status === 'COMPLETE' || published.value !== null
 );
+const previewScript = computed(() =>
+  Boolean(
+    !complete.value && props.view.localMode && cuts.value.length && props.script
+  )
+);
 const canPreview = computed(
-  () => complete.value || audioEditor.draft.clips.length > 0
+  () =>
+    complete.value || previewScript.value || audioEditor.draft.clips.length > 0
 );
 watch(canPreview, (available) => {
   if (!available) stopPlayback();
@@ -469,12 +476,13 @@ const captionPlacementError = shallowRef('');
 watch(timelineEndpoint, () => {
   captionPlacementError.value = '';
 });
-const caption = computed(
-  () =>
-    (captionsEnabled.value ? captionPreview.value : []).find(
-      (cue) =>
-        cue.startFrame <= audioFrame.value && audioFrame.value < cue.endFrame
-    )?.text
+const caption = computed(() =>
+  previewScript.value
+    ? current.value?.title
+    : (captionsEnabled.value ? captionPreview.value : []).find(
+        (cue) =>
+          cue.startFrame <= audioFrame.value && audioFrame.value < cue.endFrame
+      )?.text
 );
 const zoom = shallowRef(1);
 const timelineViewport = shallowRef<HTMLDivElement | null>(null);
@@ -783,6 +791,7 @@ const cutProgress = computed(() => {
 });
 const cannotGroup = computed(
   () =>
+    !props.view.localMode &&
     props.view.scriptEditable &&
     missing.value === 0 &&
     props.view.videoPlan === null
@@ -1027,8 +1036,11 @@ const canGenerate = computed(
     !props.recovering
 );
 function showGenerationReview() {
-  if (canGenerate.value && generationRevision.value)
-    generationReview.value?.open(generationRevision.value);
+  if (!canGenerate.value || !generationRevision.value) return;
+  if (props.view.localMode) {
+    stopPlayback();
+    props.onGenerate(generationRevision.value);
+  } else generationReview.value?.open(generationRevision.value);
 }
 async function inspectGenerationCut(index: number) {
   const cut = cuts.value[index];
@@ -1999,7 +2011,8 @@ async function dropMediaFiles(event: DragEvent) {
             :preparing="preparing"
             :saving="saving"
             :error="saveError"
-            :music="generatedMusic"
+            :local="view.localMode"
+            :music="generatedMusic && !view.localMode"
             :lyrics="lyrics"
             :photoSource="(index) => (hasPhoto(index) ? photoSrc(index) : null)"
             :onPhotoError="markPhotoFailed"
@@ -2133,7 +2146,13 @@ async function dropMediaFiles(event: DragEvent) {
             ></template
           >
           <p
-            v-if="missingLyrics && editable && !draft && view.videoRevision"
+            v-if="
+              !view.localMode &&
+              missingLyrics &&
+              editable &&
+              !draft &&
+              view.videoRevision
+            "
             class="text-xs text-(--edit-secondary)"
           >
             가사를 비우면 허밍이 들어간 노래로 만들어요.
@@ -2143,7 +2162,7 @@ async function dropMediaFiles(event: DragEvent) {
             :id="editHintId"
             class="text-xs text-(--edit-secondary)"
           >
-            수정을 완료하거나 취소한 뒤 영상을 생성할 수 있어요.
+            대본을 저장하거나 수정을 취소한 뒤 영상을 만들 수 있어요.
           </p>
           <p v-if="cannotGroup" class="text-xs text-(--edit-secondary)">
             현재 영상 모델의 한도 안에서 컷을 묶을 수 없어요.
@@ -2162,7 +2181,12 @@ async function dropMediaFiles(event: DragEvent) {
             {{ videoPlan.continuityBreaks.map(timecode).join(' · ') }}에서 영상
             요청이 나뉘어요.
           </p>
-          <output v-if="busy" class="block text-xs text-(--edit-secondary)"
+          <output
+            v-if="view.localMode && busy"
+            class="block text-sm text-sky-200"
+            >이 PC에서 사진과 소리를 합치고 있어요…</output
+          >
+          <output v-else-if="busy" class="block text-xs text-(--edit-secondary)"
             ><span
               v-if="renderingIndices.length > 0"
               class="mb-1 block tabular-nums"
@@ -2240,6 +2264,21 @@ async function dropMediaFiles(event: DragEvent) {
               미접수 확인
             </button>
           </details>
+          <p
+            v-if="
+              view.localMode && review && script && !draft && !busy && !notice
+            "
+            class="text-[13px] leading-relaxed text-(--edit-secondary)"
+          >
+            사진 {{ cuts.length }}장 · 30초 ·
+            {{
+              view.uploadedAudio
+                ? '내 MP3'
+                : selection.audioMode === 'SILENT'
+                  ? '무음'
+                  : '여행 필름 연주곡'
+            }}<br />영상으로 합친 뒤에는 타임라인에서 컷과 자막을 편집해요.
+          </p>
           <div class="flex flex-wrap justify-end gap-2">
             <button
               v-if="view.status === 'SCRIPT_FAILED' && !preparing"
@@ -2338,15 +2377,20 @@ async function dropMediaFiles(event: DragEvent) {
               :disabled="!canGenerate"
             >
               <LoaderCircle
-                v-if="videoPlan?.segmentStatuses?.includes('SUBMITTED')"
+                v-if="
+                  (view.localMode && busy) ||
+                  videoPlan?.segmentStatuses?.includes('SUBMITTED')
+                "
                 class="size-4 animate-spin motion-reduce:animate-none"
                 aria-hidden="true"
               />{{
                 busy
                   ? '영상 만드는 중'
-                  : view.status === 'VIDEO_FAILED'
-                    ? '영상 다시 시도'
-                    : '영상 생성'
+                  : view.localMode
+                    ? '사진으로 영상 만들기'
+                    : view.status === 'VIDEO_FAILED'
+                      ? '영상 다시 시도'
+                      : '영상 생성'
               }}
             </button>
             <StudioGenerationReview
@@ -2432,7 +2476,23 @@ async function dropMediaFiles(event: DragEvent) {
               :src="url + '/captions' + versionQuery"
             /></video
           ><template v-else
-            ><template v-if="hasPhoto(previewPhoto)"
+            ><StoryboardPreview
+              v-if="previewScript && hasPhoto(previewPhoto)"
+              :cut="cuts[previewPhoto]"
+              :source="photoSrc(previewPhoto)"
+              :clock="time"
+              :time="storyboardTime"
+              :running="playing"
+              :volume="audioEditor.draft.keepOriginal ? volume : 0"
+              :audio="
+                view.uploadedAudio
+                  ? url + '/audio'
+                  : generatedMusic
+                    ? '/media/edit/travel.m4a'
+                    : null
+              "
+              @failure="markPhotoFailed(previewPhoto)" />
+            <template v-else-if="hasPhoto(previewPhoto)"
               ><img
                 class="absolute inset-0 size-full object-contain"
                 :src="photoSrc(previewPhoto)"
@@ -2586,7 +2646,7 @@ async function dropMediaFiles(event: DragEvent) {
             type="button"
             :class="tool"
             aria-label="자막 미리보기"
-            :disabled="!captionTrack.length"
+            :disabled="!captionTrack.length && !previewScript"
             :aria-pressed="captionVisible"
             @click="captionVisible = !captionVisible"
           >
@@ -3060,8 +3120,12 @@ async function dropMediaFiles(event: DragEvent) {
                 ? '업로드한 MP3'
                 : generatedMusic
                   ? selection.audioMode === 'VOCAL'
-                    ? '가사 있는 노래'
-                    : '배경음악'
+                    ? view.localMode
+                      ? '연주곡 · 가사는 메모'
+                      : '가사 있는 노래'
+                    : view.localMode
+                      ? '여행 필름 연주곡'
+                      : '배경음악'
                   : '원본 무음'
             }}</span
             ><span v-if="audioEditor.draft.clips.length" class="text-sky-200"
