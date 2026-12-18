@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DeviceSettings from '~/components/device/DeviceSettings.vue';
 import { useWorkspaceAccess } from '~/composables/useWorkspaceAccess';
 import { LogOut, User, Folders } from '@lucide/vue';
 
@@ -29,7 +30,8 @@ defineProps<{ email: string | null }>();
         ></NuxtLink
       >
     </div>
-    <div v-if="email" class="flex items-center gap-2">
+    <div v-if="email" class="flex items-center gap-1 sm:gap-2">
+      <DeviceSettings :offline="offline" />
       <a
         href="/#recent-hype-title"
         class="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-white/80 hover:bg-white/10"
