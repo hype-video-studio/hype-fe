@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DeviceWriter from '~/components/device/DeviceWriter.vue';
 import { useWorkspaceAccess } from '~/composables/useWorkspaceAccess';
 import { computed, ref, onMounted, onBeforeUnmount, watch, useId } from 'vue';
 import { ArrowUp, LoaderCircle } from '@lucide/vue';
@@ -115,6 +116,14 @@ defineExpose({ setTopic, useExample });
             : '만들고 싶은 영상의 주제를 입력하세요'
         "
         class="max-h-52 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-3 py-1.5 text-base leading-6 text-slate-100 field-sizing-content placeholder:text-[#9ba7b9] focus-visible:outline-none"
+      />
+      <DeviceWriter
+        v-if="!guest && value.trim()"
+        kind="topic"
+        :source="value"
+        :disabled="busy || pending"
+        compact
+        @accept="useExample"
       />
       <button
         type="submit"

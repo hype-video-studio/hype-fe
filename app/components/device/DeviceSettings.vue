@@ -38,7 +38,7 @@ const modes: { id: Mode; name: string; note: string }[] = [
   {
     id: 'auto',
     name: '자동',
-    note: '현재 기기에서 실행 가능한 모델을 성능에 맞춰 골라요.'
+    note: '빠른 추천으로 시작해요. 새 문장을 쓸 때는 기기 성능에 맞는 모델을 골라요.'
   },
   {
     id: 'fast',
@@ -57,12 +57,19 @@ const modes: { id: Mode; name: string; note: string }[] = [
   }
 ];
 const tools = [
-  { task: 'write', title: '글쓰기', icon: FilePenLine },
+  { task: 'write', title: '문장 생성', icon: FilePenLine },
   { task: 'transcribe', title: '음성 자막', icon: AudioLines },
   { task: 'music', title: '음악 추천', icon: Music2 }
 ] as const;
 const recommended = computed(() =>
-  tools.map((item) => ({ ...item, id: ai.choices(item.task as Task)[0] }))
+  tools.map((item) => {
+    const id = ai.choices(item.task as Task)[0];
+    return {
+      ...item,
+      title: item.task === 'write' && id === 'ideas' ? '문구 추천' : item.title,
+      id
+    };
+  })
 );
 const gpuNote = computed(() => {
   switch (profile.value?.gpuReason) {

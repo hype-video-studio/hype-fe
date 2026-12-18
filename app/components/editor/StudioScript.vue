@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DeviceWriter from '~/components/device/DeviceWriter.vue';
 import ScriptEditActions from './ScriptEditActions.vue';
 import { shallowRef, useId, watch, onMounted, computed } from 'vue';
 import { ArrowUpRight, LoaderCircle, Upload } from '@lucide/vue';
@@ -202,14 +203,14 @@ const scriptCuts = computed(() =>
     }
   )
 );
-function editDetails(key: 'title' | 'musicStyle', event: Event) {
+function editDetails(key: 'title' | 'musicStyle', value: string) {
   const draft = props.draft;
   if (draft?.kind === 'details')
     props.onEdit({
       ...draft,
       values: {
         ...draft.values,
-        [key]: (event.currentTarget as HTMLInputElement).value
+        [key]: value
       }
     });
 }
@@ -236,14 +237,34 @@ function checkPhoto(image: unknown, index: number) {
         :maxlength="100"
         :value="draft.values.title"
         @keydown="closeOnEscape"
-        @input="editDetails('title', $event)" /></label
-    ><label v-if="music" :class="label"
+        @input="
+          editDetails('title', ($event.currentTarget as HTMLInputElement).value)
+        "
+    /></label>
+    <DeviceWriter
+      kind="title"
+      :source="draft.values.title"
+      :context="
+        script.cuts
+          .map((c) => c.place)
+          .filter(Boolean)
+          .join(' · ')
+      "
+      :disabled="saving"
+      @accept="editDetails('title', $event)"
+    />
+    <label v-if="music" :class="label"
       >음악 스타일<input
         :class="field"
         :maxlength="180"
         :value="draft.values.musicStyle ?? ''"
         @keydown="closeOnEscape"
-        @input="editDetails('musicStyle', $event)"
+        @input="
+          editDetails(
+            'musicStyle',
+            ($event.currentTarget as HTMLInputElement).value
+          )
+        "
     /></label>
     <ScriptEditActions
       :error="error"
@@ -409,8 +430,16 @@ function checkPhoto(image: unknown, index: number) {
                   scene: (event.currentTarget as HTMLInputElement).value
                 })
             "
-          /></label
-        ><label :class="label"
+          />
+        </label>
+        <DeviceWriter
+          kind="scene"
+          :source="cut.scene"
+          :context="cut.place || cut.title"
+          :disabled="saving"
+          @accept="editCut({ scene: $event })"
+        />
+        <label :class="label"
           >{{ local ? '연출 메모' : '영상 생성 지시'
           }}<textarea
             :class="field"

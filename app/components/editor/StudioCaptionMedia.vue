@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DeviceWriter from '~/components/device/DeviceWriter.vue';
 import { computed, ref, nextTick, watchPostEffect } from 'vue';
 import { insertionAt, sameCue, type CaptionForm } from '~/utils/captionForm';
 import { EDITOR_FPS } from '#shared/studio-audio';
@@ -242,6 +243,12 @@ async function importFile(event: Event) {
           class="mt-1 w-full rounded border border-(--edit-separator) bg-black/20 p-1"
         />
       </label>
+      <DeviceWriter
+        kind="caption"
+        :source="draft.text"
+        :disabled="busy || stale"
+        @accept="draft && (draft.text = $event)"
+      />
       <div data-caption-actions class="flex gap-1">
         <button
           v-if="stale"

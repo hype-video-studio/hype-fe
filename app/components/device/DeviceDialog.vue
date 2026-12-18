@@ -20,6 +20,7 @@ defineExpose({ open, close });
       ref="modal"
       :aria-labelledby="heading"
       class="fixed inset-0 m-auto max-h-[90dvh] w-[min(532px,calc(100vw-24px))] overflow-y-auto overscroll-contain rounded-[22px] border border-white/10 text-left text-sm text-zinc-100 shadow-2xl shadow-black/50"
+      @keydown.stop
       @close="emit('closed')"
     >
       <header

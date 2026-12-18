@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DeviceWriter from '~/components/device/DeviceWriter.vue';
 import { ref, computed, nextTick, onMounted, watch } from 'vue';
 import { PenLine, X } from '@lucide/vue';
 import { durationConflict, asThirtySeconds } from '#shared/prompt';
@@ -134,6 +135,12 @@ async function submit() {
         rows="4"
         required
         maxlength="2000"
+      />
+      <DeviceWriter
+        kind="topic"
+        :source="value"
+        :disabled="saving"
+        @accept="value = $event"
       />
       <p v-if="conflict" role="alert" class="text-sm text-amber-100">
         지금은 30초 영상만 만들 수 있어요.
