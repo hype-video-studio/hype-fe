@@ -131,6 +131,7 @@ function clipProgressFor(
   index: number,
   submitting: boolean
 ): ClipProgress | null {
+  if (view.localMode && view.status === 'VIDEO_FAILED') return null;
   const plan = view.videoPlan;
   const status = plan?.segmentStatuses?.[index];
   if (
@@ -1155,7 +1156,9 @@ const canGenerate = computed(
     (!props.view.scriptEditable || missing.value === 0) &&
     !cannotGroup.value &&
     !unsupportedLocalPhotos.value &&
-    (!missingLyrics.value || Boolean(props.view.videoRevision)) &&
+    (props.view.localMode ||
+      !missingLyrics.value ||
+      Boolean(props.view.videoRevision)) &&
     !busy.value &&
     !props.uploading &&
     !props.saving &&
@@ -2404,7 +2407,9 @@ async function dropMediaFiles(event: DragEvent) {
             없어요. 공개 HTTPS 이미지 경로가 필요해요.
           </p>
           <p
-            v-if="!!videoPlan?.continuityBreaks?.length && review"
+            v-if="
+              !view.localMode && !!videoPlan?.continuityBreaks?.length && review
+            "
             class="text-xs text-(--edit-secondary)"
           >
             {{ videoPlan.continuityBreaks.map(timecode).join(' · ') }}에서 영상
@@ -2453,7 +2458,7 @@ async function dropMediaFiles(event: DragEvent) {
             v-if="
               error ||
               (!draft && saveError) ||
-              view.status === 'VIDEO_FAILED' ||
+              (!view.localMode && view.status === 'VIDEO_FAILED') ||
               view.status === 'VIDEO_UNCERTAIN'
             "
             role="alert"
@@ -2499,7 +2504,15 @@ async function dropMediaFiles(event: DragEvent) {
             "
             class="text-[13px] leading-relaxed text-(--edit-secondary)"
           >
-            사진 {{ cuts.length }}장 · 30초 ·
+            <span
+              v-if="view.status === 'VIDEO_FAILED'"
+              class="mb-1 block text-sky-200"
+            >
+              이전 생성이 중단됐어요. 저장된 사진을 사용해 이 PC에서 이어서 만들
+              수 있어요.
+            </span>
+            {{ unassignedPhotos ? '준비된 사진' : '사진' }} {{ readyPhotos }}장
+            · 30초 ·
             {{
               view.uploadedAudio
                 ? '내 MP3'
