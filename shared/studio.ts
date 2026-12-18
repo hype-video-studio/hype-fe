@@ -109,6 +109,7 @@ export type StudioView = {
   localMode?: boolean;
   canCopyStoryboard?: boolean;
   canGenerateShots?: boolean;
+  generationRevision?: string | null;
   errorCode: string | null;
   renders?: {
     published: string | null;

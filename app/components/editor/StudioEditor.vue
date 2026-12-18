@@ -2612,16 +2612,23 @@ async function dropMediaFiles(event: DragEvent) {
             >
               대본 다시 시도
             </button>
+            <p
+              v-if="view.localMode && view.canGenerateShots && !displayDefault"
+              class="text-xs leading-relaxed text-(--edit-secondary)"
+            >
+              이 버전에서 AI 영상을 만들려면 먼저 기본으로 설정해 주세요.
+            </p>
             <VideoGeneration
               v-if="
                 view.localMode &&
+                displayDefault &&
                 view.scriptRevision &&
                 script &&
                 (view.canGenerateShots ?? (review || view.canCopyStoryboard))
               "
-              :key="url + view.scriptRevision"
+              :key="url + (view.generationRevision ?? view.scriptRevision)"
               :endpoint="url"
-              :revision="view.scriptRevision"
+              :revision="view.generationRevision ?? view.scriptRevision"
               :photo-source="photoSrc"
               :mobile-jobs="mobileJobs"
               :original="complete ? url + '/video' + versionQuery : undefined"
