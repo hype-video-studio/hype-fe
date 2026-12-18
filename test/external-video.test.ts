@@ -68,8 +68,13 @@ describe('explicit paid generation', () => {
     vi.stubGlobal('location', { origin: base });
     const signal = new AbortController().signal;
     const send = vi
-      .fn()
-      .mockResolvedValue({ ok: true, json: async () => ({}) });
+      .fn<
+        (
+          url: string,
+          init: RequestInit & { headers: Headers }
+        ) => Promise<Response>
+      >()
+      .mockImplementation(async () => Response.json({}));
     vi.stubGlobal('fetch', send);
     for (const target of [
       'https://example.org/api/flows/' + id + '/studio',
@@ -77,17 +82,19 @@ describe('explicit paid generation', () => {
       endpoint + '/..',
       endpoint + '#test'
     ]) {
-      await expect(videoRequest(target, signal, step)).rejects.toThrow();
+      await expect(videoRequest(target, signal, step)).rejects.toThrow(
+        'Video request failed'
+      );
     }
     await expect(
       videoRequest(endpoint, signal, { ...step, path: '/jobs' })
-    ).rejects.toThrow();
+    ).rejects.toThrow('Video request failed');
     await expect(
       videoRequest(endpoint, signal, {
         ...step,
         path: '/jobs/' + id + '/close'
       })
-    ).rejects.toThrow();
+    ).rejects.toThrow('Video request failed');
     expect(send).not.toHaveBeenCalled();
     await videoRequest(endpoint, signal);
     await videoRequest(endpoint, signal, step);
