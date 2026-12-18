@@ -83,6 +83,7 @@ import {
   pictureAt,
   pictureOpacity,
   timelineCaptions,
+  timelineScriptSegments,
   normalizeCaptionTrack,
   CAPTION_MEDIA_DRAG,
   snapPictureFrame,
@@ -495,6 +496,25 @@ const sourceCutIndex = computed(() => {
     (cut) => cut.startFrame <= source && source < cut.endFrame
   );
   return index >= 0 ? index : undefined;
+});
+const scriptSegments = computed(() => {
+  const clips = pictureTimeline.draft?.clips;
+  const sources = pictureTimeline.view?.sourceCuts;
+  if (
+    !clips?.length ||
+    !sources ||
+    sources.length !== cuts.value.length ||
+    props.view.scriptEditable ||
+    (!pictureTimeline.reordered && clips.length === sources.length)
+  )
+    return undefined;
+  return timelineScriptSegments(clips, sources);
+});
+const activeSegment = computed(() => {
+  const frame = Math.min(audioFrame.value, TOTAL_FRAMES - 1);
+  return scriptSegments.value?.findIndex(
+    (segment) => segment.startFrame <= frame && frame < segment.endFrame
+  );
 });
 const captionCues = computed(
   () =>
@@ -2157,20 +2177,13 @@ async function dropMediaFiles(event: DragEvent) {
             class="flex shrink-0 items-center gap-1.5 text-xs font-semibold whitespace-nowrap"
           >
             <Sparkle :size="15" class="shrink-0" aria-hidden="true" />
-            {{
-              pictureTimeline.reordered
-                ? desktop
-                  ? '원본 영상 대본'
-                  : '원본 대본'
-                : '영상 대본'
-            }}
+            영상 대본
           </h2>
           <span
-            v-if="pictureTimeline.reordered"
-            title="재생 순서는 타임라인 기준"
+            v-if="scriptSegments"
             class="text-xs break-keep text-(--edit-secondary)"
           >
-            {{ desktop ? '재생 순서는 타임라인 기준' : '재생은 타임라인 기준' }}
+            타임라인 순서 · {{ scriptSegments.length }}구간
           </span>
         </header>
         <div
@@ -2218,7 +2231,8 @@ async function dropMediaFiles(event: DragEvent) {
             :order="storyboardDirty ? storyboardOrder : undefined"
             ref="scriptPanel"
             :script="script"
-            :active="active"
+            :segments="scriptSegments"
+            :active="activeSegment ?? active"
             :revision="view.scriptRevision"
             :draft="draft"
             :editable="editable && !storyboardDirty"

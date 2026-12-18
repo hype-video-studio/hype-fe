@@ -6,6 +6,8 @@ import { timecode, type Script, type ScriptCut } from '#shared/studio';
 import StudioPhotoChoices from '~/components/editor/StudioPhotoChoices.vue';
 import type { ScriptDraft } from '#shared/studio';
 import { storyboardPositions, scriptChanged } from '#shared/storyboard';
+import type { ScriptSegment } from '#shared/studio-timeline';
+import { EDITOR_FPS } from '#shared/studio-audio';
 const field =
   'mt-1 block w-full rounded-md border border-(--edit-separator) bg-black/20 px-2 py-1.5 text-sm text-[CanvasText] outline-offset-2 focus-visible:outline-(--edit-accent)';
 const label = 'block text-xs text-(--edit-secondary)';
@@ -15,6 +17,7 @@ type Props = {
   script: Script;
   active: number;
   order?: number[];
+  segments?: ScriptSegment[];
   revision: string | null;
   draft: ScriptDraft | null;
   editable: boolean;
@@ -142,38 +145,62 @@ function finishEdit() {
         };
   void props.onSave(next, draft.revision);
 }
+function displayTime(frame: number) {
+  const code = timecode(Math.floor(frame / EDITOR_FPS));
+  return frame % EDITOR_FPS
+    ? code + ':' + String(frame % EDITOR_FPS).padStart(2, '0')
+    : code;
+}
+const positions = computed(
+  () =>
+    props.segments ??
+    storyboardPositions(
+      props.script.cuts,
+      props.order ?? props.script.cuts.map((_, i) => i)
+    ).map(({ index, start }) => {
+      const cut = props.script.cuts[index];
+      return {
+        index,
+        startFrame: start * EDITOR_FPS,
+        endFrame: (start + cut.endSecond - cut.startSecond) * EDITOR_FPS,
+        sourceInFrame: cut.startSecond * EDITOR_FPS
+      };
+    })
+);
 const scriptCuts = computed(() =>
-  storyboardPositions(
-    props.script.cuts,
-    props.order ?? props.script.cuts.map((_, i) => i)
-  ).map(({ index, start }) => {
-    const saved = props.script.cuts[index];
-    const editingCut =
-      props.draft?.kind === 'cut' && target.value === saved.startSecond;
-    const cut = editingCut ? props.draft.values : saved;
-    const placeChanged = cut.place.trim() !== saved.place;
-    const replaceReference = placeChanged && saved.photo?.origin !== 'UPLOAD';
-    const source = replaceReference ? null : props.photoSource(index);
-    const fetchingPhoto =
-      (replaceReference && props.saving) || (props.preparing && !saved.photo);
-    const photoStatus = replaceReference
-      ? '저장 후 검색'
-      : saved.photo
-        ? '사진 불러오기 실패'
-        : '사용 가능한 사진 없음';
-    return {
-      saved,
-      start,
-      index,
-      editingCut,
-      cut,
-      placeChanged,
-      replaceReference,
-      source,
-      fetchingPhoto,
-      photoStatus
-    };
-  })
+  positions.value.map(
+    ({ index, startFrame, endFrame, sourceInFrame }, slot) => {
+      const saved = props.script.cuts[index];
+      const editingCut =
+        props.draft?.kind === 'cut' && target.value === saved.startSecond;
+      const cut = editingCut ? props.draft.values : saved;
+      const placeChanged = cut.place.trim() !== saved.place;
+      const replaceReference = placeChanged && saved.photo?.origin !== 'UPLOAD';
+      const source = replaceReference ? null : props.photoSource(index);
+      const fetchingPhoto =
+        (replaceReference && props.saving) || (props.preparing && !saved.photo);
+      const photoStatus = replaceReference
+        ? '저장 후 검색'
+        : saved.photo
+          ? '사진 불러오기 실패'
+          : '사용 가능한 사진 없음';
+      return {
+        saved,
+        start: displayTime(startFrame),
+        end: displayTime(endFrame),
+        targetSeconds: sourceInFrame / EDITOR_FPS,
+        row: props.segments ? slot : index,
+        index,
+        editingCut,
+        cut,
+        placeChanged,
+        replaceReference,
+        source,
+        fetchingPhoto,
+        photoStatus
+      };
+    }
+  )
 );
 function editDetails(key: 'title' | 'musicStyle', event: Event) {
   const draft = props.draft;
@@ -266,6 +293,9 @@ function checkPhoto(image: unknown, index: number) {
       v-for="{
         saved,
         start,
+        end,
+        row,
+        targetSeconds,
         index,
         editingCut,
         cut,
@@ -275,17 +305,17 @@ function checkPhoto(image: unknown, index: number) {
         fetchingPhoto,
         photoStatus
       } in scriptCuts"
-      :key="saved.startSecond"
+      :key="targetSeconds"
       :data-editing-cut="editingCut || undefined"
       class="py-3 first:pt-1"
     >
       <div class="flex items-center gap-2">
         <button
-          :id="`${id}-cut-${index}`"
+          :id="`${id}-cut-${row}`"
           type="button"
-          :aria-current="index === active ? 'true' : undefined"
+          :aria-current="row === active ? 'true' : undefined"
           class="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left focus-visible:outline-(--edit-accent) aria-current:text-(--edit-accent)"
-          @click="onSelect(saved.startSecond)"
+          @click="onSelect(targetSeconds)"
         >
           <span
             class="grid aspect-video w-16 shrink-0 place-items-center overflow-hidden rounded-md border border-(--edit-separator) bg-black/20 group-aria-current:border-(--edit-accent) sm:w-20"
@@ -319,10 +349,8 @@ function checkPhoto(image: unknown, index: number) {
             }}</span
             ><span
               class="block text-xs tabular-nums text-(--edit-secondary) whitespace-nowrap"
-              ><span>{{ timecode(start) }}</span
-              >–<span>{{
-                timecode(start + saved.endSecond - saved.startSecond)
-              }}</span></span
+              ><span>{{ start }}</span
+              >–<span>{{ end }}</span></span
             ></span
           ></button
         ><button

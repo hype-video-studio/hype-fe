@@ -302,28 +302,50 @@ export function snapPictureFrame(
   return closest;
 }
 
+export type ScriptSegment = {
+  index: number;
+  startFrame: number;
+  endFrame: number;
+  sourceInFrame: number;
+};
+
+// A rolled or split clip may include parts of several source cuts.
+export function timelineScriptSegments(
+  clips: PictureClip[],
+  cuts: Pick<PictureSourceCut, 'startFrame' | 'endFrame'>[]
+) {
+  const segments: ScriptSegment[] = [];
+  for (const { clip, startFrame: timelineStart } of picturePositions(clips)) {
+    for (const [index, source] of cuts.entries()) {
+      const first = Math.max(clip.sourceInFrame, source.startFrame);
+      const end = Math.min(clip.sourceOutFrame, source.endFrame);
+      if (first >= end) continue;
+      segments.push({
+        index,
+        sourceInFrame: first,
+        startFrame: timelineStart + first - clip.sourceInFrame,
+        endFrame: timelineStart + end - clip.sourceInFrame
+      });
+    }
+  }
+  return segments;
+}
+
 export function timelineCaptions(
   clips: PictureClip[],
   cuts: PictureSourceCut[]
 ) {
-  const captions: Array<{
-    startFrame: number;
-    endFrame: number;
-    text: string;
-  }> = [];
-  for (const { clip, startFrame: timelineStart } of picturePositions(clips)) {
-    for (const source of cuts) {
-      const first = Math.max(clip.sourceInFrame, source.startFrame);
-      const end = Math.min(clip.sourceOutFrame, source.endFrame);
-      const text = source.caption?.trim().replace(/\s+/g, ' ');
-      if (first >= end || !text) continue;
-      const startFrame = timelineStart + first - clip.sourceInFrame;
-      const endFrame = timelineStart + end - clip.sourceInFrame;
-      const previous = captions.at(-1);
-      if (previous?.endFrame === startFrame && previous.text === text)
-        previous.endFrame = endFrame;
-      else captions.push({ startFrame, endFrame, text });
-    }
+  const captions: CaptionCue[] = [];
+  for (const { index, startFrame, endFrame } of timelineScriptSegments(
+    clips,
+    cuts
+  )) {
+    const text = cuts[index].caption?.trim().replace(/\s+/g, ' ');
+    if (!text) continue;
+    const previous = captions.at(-1);
+    if (previous?.endFrame === startFrame && previous.text === text)
+      previous.endFrame = endFrame;
+    else captions.push({ startFrame, endFrame, text });
   }
   return captions;
 }

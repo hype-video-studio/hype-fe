@@ -16,7 +16,8 @@ import {
   samePictureEdit,
   snapPictureFrame,
   splitPicture,
-  timelineCaptions
+  timelineCaptions,
+  timelineScriptSegments
 } from '../shared/studio-timeline';
 
 const clips = [
@@ -27,6 +28,29 @@ const clips = [
 ];
 
 describe('picture timeline', () => {
+  it('aligns script selections and timestamps after moving a split clip across a cut boundary', () => {
+    const moved = [
+      { id: 'b', cutIndex: 0, sourceInFrame: 81, sourceOutFrame: 160 },
+      { id: 'a', cutIndex: 0, sourceInFrame: 0, sourceOutFrame: 81 }
+    ];
+    const cuts = [
+      { startFrame: 0, endFrame: 96, title: '앞', caption: '하나' },
+      { startFrame: 96, endFrame: 160, title: '뒤', caption: '둘' }
+    ];
+    const sections = timelineScriptSegments(moved, cuts);
+    expect(sections).toEqual([
+      { index: 0, sourceInFrame: 81, startFrame: 0, endFrame: 15 },
+      { index: 1, sourceInFrame: 96, startFrame: 15, endFrame: 79 },
+      { index: 0, sourceInFrame: 0, startFrame: 79, endFrame: 160 }
+    ]);
+    expect(timelineCaptions(moved, cuts)).toEqual(
+      sections.map(({ index, startFrame, endFrame }) => ({
+        startFrame,
+        endFrame,
+        text: cuts[index].caption
+      }))
+    );
+  });
   it('recovers reordered and split clips without trusting broken browser data', () => {
     const reordered = [clips[2], clips[1], clips[0], clips[3]];
     const draft = {
