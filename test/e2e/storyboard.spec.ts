@@ -70,7 +70,7 @@ test('storyboard edits stay in this tab until explicitly saved', async ({
   });
 
   const edit = page.getByRole('button', { name: '컷 2 수정' });
-  const scene = page.getByLabel('장면 설명');
+  const scene = page.getByRole('textbox', { name: '장면 설명', exact: true });
   const time = page.getByLabel('타임라인 재생 위치');
   const visit = async () => {
     await page.goto('/', { waitUntil: 'networkidle' });

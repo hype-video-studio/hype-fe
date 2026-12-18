@@ -2617,7 +2617,7 @@ async function dropMediaFiles(event: DragEvent) {
                 view.localMode &&
                 view.scriptRevision &&
                 script &&
-                (review || view.canCopyStoryboard)
+                (view.canGenerateShots ?? (review || view.canCopyStoryboard))
               "
               :key="url + view.scriptRevision"
               :endpoint="url"

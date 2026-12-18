@@ -335,7 +335,7 @@ onMounted(load);
               Kling 3.0 <span class="font-normal text-zinc-400">· fal</span>
             </h3>
             <p :class="note">
-              선택한 컷만 외부에서 만들고 나머지는 사진으로 합쳐요.
+              선택한 컷만 바꿔요. 완성본의 다른 구간과 소리는 유지해요.
             </p>
           </div>
           <fieldset class="grid grid-cols-2 gap-2">
@@ -424,8 +424,8 @@ onMounted(load);
             </details>
           </div>
           <p :class="note">
-            저장한 대본에서 선택한 세로 사진과 장소·장면·카메라 지시를 fal에
-            보내요. 업로드 권한이 있는 사진만 사용해 주세요.
+            선택한 컷의 세로 참조 이미지와 위 지시문을 fal에 보내요. 전송할
+            권한이 있는 자료만 사용해 주세요.
           </p>
           <p :class="note">
             결과는 새 작업에 저장해요. 음악과 자막은 로컬에서 처리하고, 타임라인

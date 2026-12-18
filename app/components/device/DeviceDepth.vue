@@ -344,8 +344,8 @@ async function render(preview: boolean) {
           </button>
         </div>
         <p class="text-xs leading-relaxed break-keep text-zinc-300">
-          선택한 사진은 세로로 맞추고 나머지는 기본 사진 효과로 넣어요. 저장한
-          대본으로 새 영상을 만들고 타임라인 편집은 원본에 남겨요.
+          선택한 컷의 사진을 세로로 맞춰요. 완성본의 다른 구간과 소리는
+          유지해요. 타임라인 편집 내역은 원본에 남아요.
         </p>
         <div class="sticky -bottom-px grid bg-[#202027] pt-1 pb-2">
           <button

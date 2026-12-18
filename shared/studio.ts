@@ -108,6 +108,7 @@ export type StudioView = {
   localPhotoVideo?: boolean;
   localMode?: boolean;
   canCopyStoryboard?: boolean;
+  canGenerateShots?: boolean;
   errorCode: string | null;
   renders?: {
     published: string | null;

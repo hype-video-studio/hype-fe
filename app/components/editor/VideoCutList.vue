@@ -57,10 +57,13 @@ const all = computed(() => picked.value.length === props.cuts.length);
             >{{ cut.index + 1 }}. {{ cut.title }}</span
           >
           <span class="block text-xs text-zinc-300"
-            >{{ cut.upload ? '내 사진 · ' : '' }}{{ cut.seconds }}초<template
+            >{{ cut.upload ? '내 자료 · ' : '' }}{{ cut.seconds }}초<template
               v-if="unit && cut.billableSeconds !== cut.seconds"
             >
-              · {{ cut.billableSeconds }}초로 과금</template
+              · {{ cut.billableSeconds }}초 생성 후
+              {{
+                cut.billableSeconds < cut.seconds ? '늘림' : '자름'
+              }}</template
             ></span
           >
         </span>

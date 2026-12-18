@@ -250,8 +250,8 @@ onBeforeUnmount(() => {
       </div>
       <template v-if="job.active">
         <p :class="note">
-          창을 닫아도 이 PC에서 계속 만들어요. 중지하면 완성된 컷만 적용하고
-          나머지는 사진으로 합쳐요.
+          창을 닫아도 이 PC에서 계속 만들어요. 중지하면 완성된 컷만 새 영상에
+          반영해요.
         </p>
         <button
           v-if="!['ASSEMBLE', 'STOPPING'].includes(job.phase)"
