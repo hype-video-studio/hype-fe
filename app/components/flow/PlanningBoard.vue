@@ -10,7 +10,12 @@ import {
 } from '@lucide/vue';
 import type { Idea } from '#shared/types/idea';
 import type { Selection } from '#shared/studio';
-import { initialPlan, validatePlan, type PlanDraft } from '#shared/plan';
+import {
+  describeRoute,
+  initialPlan,
+  validatePlan,
+  type PlanDraft
+} from '#shared/plan';
 import RevisePrompt from './RevisePrompt.vue';
 import PlanStops from './PlanStops.vue';
 
@@ -35,7 +40,13 @@ const picked = ref(-1),
   drafts = ref<PlanDraft[]>([]),
   heading = ref<HTMLElement>(),
   audio = ref<HTMLAudioElement>();
-const choice = computed(() => props.ideas?.[picked.value]);
+const cards = computed(
+  () =>
+    props.ideas?.map((idea, i) =>
+      describeRoute(idea, drafts.value[i]?.route)
+    ) ?? []
+);
+const choice = computed(() => cards.value[picked.value]);
 const plan = computed({
   get: () => drafts.value[picked.value],
   set: (next) => {
@@ -119,7 +130,9 @@ async function pick(i: number) {
 function submit() {
   if (!choice.value || !plan.value || props.pending) return;
   audio.value?.pause();
-  const { title, kind, hook } = choice.value;
+  const saved = props.ideas?.[picked.value];
+  if (!saved) return;
+  const { title, kind, hook } = saved;
   emit('choose', {
     kind,
     title,
@@ -181,7 +194,7 @@ function submit() {
         aria-label="기획안 비교"
       >
         <article
-          v-for="(idea, i) in ideas"
+          v-for="(idea, i) in cards"
           :key="idea.kind"
           class="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#1c2231]"
         >
@@ -231,7 +244,7 @@ function submit() {
               class="grid gap-0.5 border-t border-white/10 pt-2 text-sm"
             >
               <li
-                v-for="(stop, n) in drafts[i]?.route ?? idea.itinerary"
+                v-for="(stop, n) in idea.itinerary"
                 :key="n"
                 class="flex items-baseline gap-2"
               >
@@ -291,7 +304,10 @@ function submit() {
         >
           <ArrowLeft :size="16" />기획안 다시 비교
         </button>
-        <p class="mb-6 text-2xl font-bold">{{ choice.title }}</p>
+        <p class="mb-2 text-2xl font-bold">{{ choice.title }}</p>
+        <p class="mb-5 text-sm leading-relaxed text-slate-300">
+          {{ choice.hook }}
+        </p>
         <PlanStops
           v-if="drafts[picked]"
           v-model="drafts[picked]"

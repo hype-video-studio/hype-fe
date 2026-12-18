@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest';
-import { initialPlan, validatePlan, exchangeStops } from '../shared/plan';
+import {
+  describeRoute,
+  initialPlan,
+  validatePlan,
+  exchangeStops
+} from '../shared/plan';
 
 const choices = ['바다', '숲', '항구', '모래', '시장', '전망대'];
 const idea = {
@@ -49,4 +54,24 @@ it('keeps a valid local selection and ignores changed or broken browser data', (
   ]) {
     expect(validatePlan(idea, value)).toEqual(initialPlan(idea));
   }
+});
+
+it('uses the selected first and last stops without changing the identity of the stored plan', () => {
+  const original = {
+    ...idea,
+    title: '바다로',
+    hook: '바다에서',
+    lyrics: {
+      title: '바다로',
+      genre: '팝',
+      lines: ['바다에', '숲 너머', '모래 앞'] as [string, string, string]
+    }
+  };
+  const route = ['숲', '바다', '모래', '항구'];
+  const revised = describeRoute(original, route);
+  expect(revised.title).toBe('숲 · 걷기');
+  expect(revised.hook).toBe('숲에서');
+  expect(revised.lyrics?.lines).toEqual(['숲에', '바다 너머', '항구 앞']);
+  expect(original.title).toBe('바다로');
+  expect(describeRoute(original, idea.itinerary)).toBe(original);
 });

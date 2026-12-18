@@ -36,7 +36,7 @@ function change(place: string) {
     return;
   update(
     plan.value.route.with(i, place),
-    `${i + 1}번 장소를 ${place}(으)로 바꿨어요.`
+    `${i + 1}번 장소 변경 완료. 새 장소는 ${place}입니다.`
   );
   picker.value?.close();
 }
@@ -124,6 +124,12 @@ function toggle(i: number) {
             {{ ['0–6초', '6–14초', '14–22초', '22–30초'][i] }}
           </p>
           <p class="mt-1 text-sm font-semibold sm:text-base">{{ stop }}</p>
+          <p
+            v-if="before && before[i] !== stop"
+            class="mt-0.5 text-xs text-slate-300"
+          >
+            이전 장소 <s>{{ before[i] }}</s>
+          </p>
         </div>
         <div
           v-if="choices.length > plan.route.length"
