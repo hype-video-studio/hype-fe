@@ -276,6 +276,7 @@ function checkPhoto(image: unknown, index: number) {
         photoStatus
       } in scriptCuts"
       :key="saved.startSecond"
+      :data-editing-cut="editingCut || undefined"
       class="py-3 first:pt-1"
     >
       <div class="flex items-center gap-2">

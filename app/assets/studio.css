@@ -1,0 +1,253 @@
+/* Keep the same contrast and controls regardless of the operating system accent. */
+[data-edit-workspace][aria-label] {
+  --edit-panel: #1c2231;
+  --edit-accent: #8fc3ff;
+  --edit-secondary: #bec9dc;
+  --edit-separator: #414b60;
+  color: #f7f9ff;
+  background: #11141f;
+}
+[data-edit-workspace] :is(button, label, a)[class*='bg-(--edit-accent)'] {
+  background-color: #3063d3;
+  color: #fff;
+}
+[data-edit-workspace] [data-cell] {
+  scrollbar-color: #55627b transparent;
+  scrollbar-width: thin;
+}
+[data-edit-workspace]
+  [data-cell]
+  :is(button, label, input, textarea, summary, select) {
+  font-size: max(13px, 1em);
+}
+[data-edit-workspace]
+  [data-cell]
+  input:not([type='range'], [type='checkbox'], [type='radio'], [type='file']),
+[data-edit-workspace] [data-cell] textarea {
+  color: #fff;
+}
+[data-edit-workspace] :focus-visible {
+  outline: 2px solid #acd4ff;
+  outline-offset: 1px;
+}
+[data-edit-workspace] [data-script-scroll] {
+  font-size: 15px;
+  line-height: 1.6;
+  scrollbar-gutter: stable;
+}
+[data-edit-workspace] [data-cell] h2 {
+  font-size: 14px;
+}
+[data-edit-workspace] [data-grid] {
+  touch-action: auto;
+}
+[data-edit-workspace] [role='separator'] {
+  touch-action: none;
+}
+[data-mobile-tool][data-edit-workspace] {
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+}
+[data-mobile-tool] [data-grid] {
+  position: relative;
+  flex: 1 1 0%;
+  height: auto;
+  min-height: 0;
+  display: block;
+}
+[data-mobile-tool] [role='separator'],
+[data-mobile-tool] [data-grid] > [data-pane] {
+  display: none;
+}
+[data-mobile-cell='viewer'] [data-grid] > [data-pane='viewer'],
+[data-mobile-cell='script'] [data-grid] > [data-pane='script'],
+[data-mobile-cell='timeline'] [data-grid] > [data-pane='timeline'],
+[data-mobile-cell='media'] [data-grid] > [data-pane='media'] {
+  display: flex;
+  height: 100%;
+  width: 100%;
+  overflow: hidden !important;
+  border-radius: 12px 12px 0 0;
+}
+[data-mobile-tool] [data-cell] :is(button, label, summary) {
+  font-size: 14px;
+}
+[data-mobile-tool]
+  [data-cell]
+  :is(
+    input:not([type='range'], [type='checkbox'], [type='radio'], [type='file']),
+    textarea,
+    select
+  ) {
+  font-size: 16px;
+  min-height: 38px;
+}
+[data-mobile-tool]
+  [data-pane='script']
+  :is(button, label:has(input[type='file'])),
+[data-mobile-tool]
+  [data-pane='media']
+  :is(button, label:has(input[type='file'])) {
+  min-height: 40px;
+}
+[data-mobile-tool] [data-pane='viewer'] > div:nth-child(2) {
+  min-height: 0;
+}
+[data-mobile-tool] [data-pane='viewer'] button {
+  min-height: 36px;
+  min-width: 32px;
+}
+[data-mobile-tool] [data-pane='viewer'] > div:last-child {
+  gap: 1px;
+  padding-inline: 4px;
+}
+[data-mobile-tool] [data-pane='viewer'] > div:last-child > span {
+  font-size: 11px;
+}
+[data-mobile-tool] [data-timeline-viewport] {
+  padding-inline: 10px;
+}
+[data-mobile-tool] [data-pane='timeline'] > header {
+  gap: 4px;
+  padding-block: 4px;
+}
+[data-mobile-tool] [data-pane='timeline'] > header button {
+  min-height: 36px;
+  min-width: 32px;
+}
+[data-mobile-tool] [data-pane='timeline'] > header h2 {
+  font-size: 13px;
+}
+[data-mobile-tool] [data-pane='timeline'] [aria-label='타임라인 편집 기록'] {
+  flex-wrap: wrap;
+}
+[data-mobile-tool] [data-pane='timeline'] input[type='range'] {
+  touch-action: pan-y;
+}
+[data-mobile-tool] [data-pane='media'] [aria-label='미디어 종류'] button {
+  padding-inline: 12px;
+  min-height: 40px;
+}
+[data-mobile-tool='media'] [aria-label='미디어 종류'] button:nth-child(3),
+[data-mobile-tool='media'] [aria-label='미디어 종류'] button:nth-child(4),
+:is([data-mobile-tool='caption'], [data-mobile-tool='audio'])
+  [aria-label='미디어 종류'],
+:is([data-mobile-tool='caption'], [data-mobile-tool='audio'])
+  [data-pane='media']
+  > div:first-child {
+  display: none;
+}
+:is([data-mobile-tool='caption'], [data-mobile-tool='audio'])
+  [data-pane='media'] {
+  padding-top: 12px;
+}
+[data-mobile-tool] [data-script-scroll] {
+  scrollbar-gutter: auto;
+}
+[data-mobile-tool] [data-script-scroll] :is(input, textarea) {
+  padding: 8px;
+}
+[data-mobile-tool][data-script-edit] [data-script-footer],
+[data-mobile-tool][data-script-edit='details'] [aria-label='전체 영상 대본'],
+[data-mobile-tool][data-script-edit='cut']
+  [aria-label='전체 영상 대본']
+  > li:not([data-editing-cut]),
+[data-mobile-tool][data-script-edit='cut'] [data-script-scroll] > div:has(h1) {
+  display: none;
+}
+[data-mobile-tool] [data-script-actions],
+[data-mobile-tool] [data-caption-actions] {
+  position: sticky;
+  z-index: 5;
+  bottom: -1px;
+  padding-block: 8px;
+  border-top: 1px solid var(--edit-separator);
+  background: var(--edit-panel);
+}
+[data-mobile-tool] [data-script-actions] button {
+  flex: 1;
+  min-height: 44px;
+}
+[data-mobile-tool] [data-caption-actions] {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+[data-mobile-tool] [data-caption-actions] button {
+  flex: 1;
+}
+[data-mobile-tool] [data-script-footer] > div:last-child > button {
+  min-height: 42px;
+  width: 100%;
+}
+[data-mobile-tool]
+  .mobile-studio-top
+  [aria-label='영상 내보내기']
+  > :first-child {
+  background: #3468db;
+  border-radius: 8px;
+  color: white;
+  min-width: 34px;
+}
+@media (max-height: 500px) {
+  [data-mobile-tool] .mobile-studio-nav button {
+    min-height: 39px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  [data-mobile-tool] .mobile-studio-top,
+  [data-mobile-tool] [data-pane] > header {
+    min-height: 36px;
+  }
+  [data-mobile-tool] [data-pane='script'] > header {
+    display: none;
+  }
+  [data-mobile-tool] [data-script-footer] > p:not([role='alert']) {
+    display: none;
+  }
+  [data-mobile-tool] [data-pane='viewer'] > div:first-child {
+    height: 34px;
+  }
+  [data-mobile-tool] [data-pane='viewer'] > div:last-child {
+    height: 36px;
+  }
+  [data-mobile-tool]:has(:is(textarea, input:not([type='range'])):focus)
+    :is(.mobile-studio-nav, .mobile-studio-top) {
+    display: none;
+  }
+}
+@media (prefers-contrast: more) {
+  [data-edit-workspace][aria-label] {
+    --edit-secondary: #fff;
+    --edit-separator: #929fb8;
+  }
+}
+[data-mobile-tool] [data-script-scroll],
+[data-mobile-tool] [aria-label='자막 편집'] {
+  scroll-padding-bottom: 70px;
+}
+[data-mobile-tool]
+  :is([data-mobile-music], [data-pane='timeline'])
+  [aria-label='음악 트랙']
+  input[type='number'] {
+  max-width: 90px;
+}
+[data-mobile-tool] [data-mobile-music] [aria-label='음악 트랙'] {
+  margin-top: 4px;
+}
+[data-mobile-tool] [data-mobile-music] button {
+  min-height: 32px !important;
+}
+[data-mobile-tool] [data-mobile-music] [data-audio-clip] {
+  min-height: 0 !important;
+}
+@media (max-height: 500px) {
+  [data-mobile-tool] [data-script-scroll] {
+    padding-bottom: 2rem;
+  }
+  [data-mobile-tool] [data-mobile-music]:focus-within {
+    max-height: 85%;
+  }
+}

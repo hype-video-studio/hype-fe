@@ -52,6 +52,14 @@ function edit(cue: CaptionCue) {
   };
   error.value = '';
   emit('seek', cue.startFrame);
+  if (window.matchMedia('(max-width: 959px), (max-height: 539px)').matches)
+    requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLElement>(
+          '[data-mobile-tool=caption] [data-timeline-edit]'
+        )
+        ?.scrollIntoView({ block: 'nearest' })
+    );
 }
 function startDrag(event: DragEvent, cue: CaptionCue) {
   if (props.busy || !event.dataTransfer) return;
@@ -213,7 +221,7 @@ async function importFile(event: Event) {
           class="mt-1 w-full rounded border border-(--edit-separator) bg-black/20 p-1"
         />
       </label>
-      <div class="flex gap-1">
+      <div data-caption-actions class="flex gap-1">
         <button
           v-if="stale"
           type="button"

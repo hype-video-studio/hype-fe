@@ -22,6 +22,8 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
+      viewport:
+        'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content',
       htmlAttrs: {
         lang: 'ko',
         class: 'h-full font-sans antialiased scheme-dark'

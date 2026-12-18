@@ -3,7 +3,7 @@ defineProps<{ error: string; saving: boolean; canSave: boolean }>();
 const emit = defineEmits<{ cancel: []; save: [] }>();
 </script>
 <template>
-  <div class="space-y-2">
+  <div data-script-actions class="space-y-2">
     <p
       v-if="error"
       role="alert"

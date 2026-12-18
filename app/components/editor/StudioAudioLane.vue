@@ -125,6 +125,16 @@ const rowsForTrack = computed(() => {
 const showFades = shallowRef(false);
 const showAudioOptions = shallowRef(false);
 const showClipOptions = shallowRef(false);
+watch(
+  () => props.selected,
+  (id) => {
+    if (
+      id &&
+      window.matchMedia('(max-width: 959px), (max-height: 539px)').matches
+    )
+      showClipOptions.value = true;
+  }
+);
 const frameMode = shallowRef(false);
 function displayValue(value: number, key: string) {
   return frameMode.value || key === 'volume'

@@ -45,6 +45,7 @@ import {
   type Selection,
   type StudioView
 } from '#shared/studio';
+import MobileStudioNav, { type MobileTool } from './MobileStudioNav.vue';
 import StudioScript from '~/components/editor/StudioScript.vue';
 import type { ScriptDraft } from '#shared/studio';
 import StudioAudioLane from '~/components/editor/StudioAudioLane.vue';
@@ -59,6 +60,7 @@ import StudioPictureLane from '~/components/editor/StudioPictureLane.vue';
 import StudioPictureMedia from '~/components/editor/StudioPictureMedia.vue';
 import StudioStoryboardLane from '~/components/editor/StudioStoryboardLane.vue';
 import StudioVisualMedia from '~/components/editor/StudioVisualMedia.vue';
+import { useMobileFields } from '~/composables/useMobileFields';
 import { useMappedPlayback } from '~/composables/useMappedPlayback';
 import LiveVisual from './LiveVisual.vue';
 import StudioVisualLane from '~/components/editor/StudioVisualLane.vue';
@@ -230,7 +232,10 @@ type Props = {
   onPublishVersion: (id: string) => Promise<boolean>;
 };
 const props = defineProps<Props>();
+useMobileFields();
 const editHintId = useId();
+const mobileMusic = shallowRef<HTMLDivElement | null>(null);
+
 const video = shallowRef<HTMLVideoElement | null>(null);
 const viewer = shallowRef<HTMLDivElement | null>(null);
 const mobileExports = shallowRef<HTMLDivElement | null>(null);
@@ -286,6 +291,9 @@ onBeforeUnmount(() => cancelAnimationFrame(previewFrame));
 const volume = shallowRef(100);
 const lastAudibleVolume = shallowRef(100);
 const desktop = shallowRef(true);
+const mobileTool = shallowRef<MobileTool>(
+  props.view.status === 'COMPLETE' ? 'viewer' : 'script'
+);
 const preview = shallowRef<string | null>(null);
 const chosenMedia = shallowRef<number | null>(null);
 const redo = shallowRef<{
@@ -293,7 +301,7 @@ const redo = shallowRef<{
   requestId: string;
 } | null>(null);
 onMounted(() => {
-  const query = window.matchMedia('(min-width: 768px)');
+  const query = window.matchMedia('(min-width: 960px) and (min-height: 540px)');
   const update = () => (desktop.value = query.matches);
   update();
   query.addEventListener('change', update);
@@ -490,6 +498,7 @@ function applyCaption() {
     return false;
   if (flushCaption(updateCaptions)) return true;
   mediaTab.value = 'caption';
+  if (!desktop.value) mobileTool.value = 'caption';
   return false;
 }
 const captionsEnabled = computed(
@@ -548,6 +557,36 @@ const timelineBusy = computed(
     Boolean(audioEditor.operation)
 );
 
+function switchMobileTool(tool: MobileTool) {
+  mobileTool.value = tool;
+  if (tool === 'audio') {
+    mediaTab.value = 'audio';
+    historyTrack.value = 'audio';
+  } else if (tool === 'caption') {
+    mediaTab.value = 'caption';
+    historyTrack.value = 'picture';
+    captionVisible.value = true;
+  } else if (tool === 'media') {
+    if (mediaTab.value === 'audio' || mediaTab.value === 'caption')
+      mediaTab.value = pictureTimeline.view ? 'visual' : 'video';
+    historyTrack.value = 'picture';
+  }
+}
+watch(mediaTab, (tab) => {
+  if (desktop.value) return;
+  mobileTool.value = tab === 'caption' || tab === 'audio' ? tab : 'media';
+});
+watch(desktop, (wide) => {
+  if (!wide) switchMobileTool(mobileTool.value);
+});
+watch(complete, (done) => {
+  if (done && !desktop.value) mobileTool.value = 'viewer';
+});
+const mobileCell = computed(() =>
+  ['audio', 'caption', 'media'].includes(mobileTool.value)
+    ? 'media'
+    : mobileTool.value
+);
 async function saveTimeline() {
   if (timelineBusy.value || !applyCaption()) return;
   const endpoint = timelineEndpoint.value;
@@ -565,6 +604,7 @@ async function saveTimeline() {
 function selectVisual(clip: VisualClip) {
   historyTrack.value = 'picture';
   mediaTab.value = 'visual';
+  if (!desktop.value) mobileTool.value = 'media';
   visualSelection.value = clip.id;
   seek(clip.startFrame / fps);
 }
@@ -1174,7 +1214,10 @@ function seekSource(seconds: number) {
 }
 async function revealAudioTrack(clipId?: string, preferDropTarget = false) {
   await nextTick();
-  const viewport = timelineViewport.value;
+  const viewport =
+    !desktop.value && mobileTool.value === 'audio'
+      ? mobileMusic.value?.parentElement
+      : timelineViewport.value;
   if (!viewport) return;
   const target = clipId
     ? viewport.querySelector<HTMLElement>(
@@ -1517,16 +1560,92 @@ async function dropMediaFiles(event: DragEvent) {
 <template>
   <section
     data-edit-workspace
+    :data-mobile-tool="desktop ? undefined : mobileTool"
+    :data-mobile-cell="desktop ? undefined : mobileCell"
+    :data-script-edit="draft?.kind"
     aria-label="영상 편집기"
     @dragover="keepFileDropInWorkspace"
     @drop="keepFileDropInWorkspace"
     class="relative flex min-h-[680px] flex-1 flex-col overflow-hidden text-[CanvasText] [--edit-panel:#2c2c2e] [--edit-accent:#0a84ff] [--edit-secondary:color-mix(in_srgb,CanvasText_68%,transparent)] [--edit-separator:color-mix(in_srgb,CanvasText_18%,transparent)] supports-[color:AccentColor]:[--edit-accent:AccentColor] contrast-more:[--edit-panel:#3a3a3c] contrast-more:[--edit-secondary:CanvasText] contrast-more:[--edit-separator:GrayText] md:min-h-[560px]"
   >
+    <div
+      v-if="!desktop"
+      class="mobile-studio-top flex min-h-11 shrink-0 items-center gap-2 border-t border-slate-700 px-2 text-[13px]"
+    >
+      <button
+        v-if="mobileTool !== 'viewer'"
+        type="button"
+        class="grid size-10 shrink-0 place-items-center text-slate-100"
+        :aria-label="playing ? '일시 정지' : '재생'"
+        :disabled="!canPreview || preparingPicture"
+        @click="togglePlayback"
+      >
+        <Pause v-if="playing" :size="17" /><Play v-else :size="17" />
+      </button>
+      <span class="shrink-0 font-medium tabular-nums">{{
+        timecode(Math.floor(time))
+      }}</span>
+      <input
+        type="range"
+        min="0"
+        :max="TOTAL_SECONDS"
+        :step="1 / fps"
+        :value="time"
+        :disabled="!canPreview"
+        aria-label="편집 위치"
+        :aria-valuetext="frameTimecode(time)"
+        @input="seek(($event.currentTarget as HTMLInputElement).valueAsNumber)"
+        class="h-8 min-w-10 flex-1 accent-blue-400"
+      />
+      <span class="text-slate-300 tabular-nums">00:30</span>
+      <button
+        v-if="
+          (pictureTimeline.view || audioEditor.ready) &&
+          !draft &&
+          mobileTool !== 'timeline'
+        "
+        type="button"
+        class="min-h-10 shrink-0 rounded-md px-1.5 text-sm font-semibold text-sky-200 disabled:text-slate-400"
+        :disabled="timelineBusy || (!canSavePicture && !canSaveAudio)"
+        @click="saveTimeline"
+      >
+        {{
+          savingTimeline
+            ? '저장 중'
+            : canSavePicture || canSaveAudio
+              ? '변경 저장'
+              : '저장됨'
+        }}
+      </button>
+      <div
+        v-if="complete"
+        ref="mobileExports"
+        class="flex shrink-0 items-center"
+        role="group"
+        aria-label="영상 내보내기"
+      />
+    </div>
+    <p
+      v-if="
+        !desktop &&
+        mobileTool !== 'timeline' &&
+        (pictureTimeline.error || audioEditor.error)
+      "
+      role="alert"
+      class="shrink-0 px-3 py-2 text-sm text-rose-200"
+    >
+      {{ pictureTimeline.error || audioEditor.error }}
+    </p>
     <Grid
       class="absolute inset-0"
       :columns="desktop ? desktopColumns : mobileColumns"
       :rows="desktop ? desktopRows : mobileRows"
-      ><Cell :column="0" :row="0" :class="panel" @drop="dropMediaFiles"
+      ><Cell
+        data-pane="media"
+        :column="0"
+        :row="0"
+        :class="panel"
+        @drop="dropMediaFiles"
         ><div
           class="flex shrink-0 flex-wrap items-center justify-between gap-x-1 px-4"
         >
@@ -1643,6 +1762,27 @@ async function dropMediaFiles(event: DragEvent) {
             내 미디어
           </button>
         </div>
+        <div
+          v-if="!desktop && mobileTool === 'audio'"
+          data-mobile-music
+          class="mx-3 mb-3 max-h-[54%] shrink-0 overflow-auto border-b border-white/10 pb-2"
+        >
+          <p class="text-sm text-slate-300">
+            {{
+              view.uploadedAudio
+                ? '업로드한 MP3'
+                : generatedMusic
+                  ? '원본 배경음악'
+                  : '원본 무음'
+            }}
+            · 추가 음악
+            {{
+              audioEditor.draft.clips.filter((c) => !c.muted && c.volume > 0)
+                .length
+            }}개
+          </p>
+          <div ref="mobileMusic" />
+        </div>
         <StudioAudioMedia
           v-if="showAudioMedia"
           :url="url"
@@ -1655,6 +1795,7 @@ async function dropMediaFiles(event: DragEvent) {
           @placed="
             (id) => {
               selectedAudio = id;
+              if (!desktop) mobileTool = 'audio';
               historyTrack = 'audio';
               void revealAudioTrack(id);
             }
@@ -1969,7 +2110,7 @@ async function dropMediaFiles(event: DragEvent) {
         :rowSpan="1"
         :class="columnHandle"
         label="미디어 너비"
-      /><Cell :column="1" :row="0" :class="panel"
+      /><Cell data-pane="script" :column="1" :row="0" :class="panel"
         ><header
           class="flex h-11 shrink-0 items-center justify-between gap-1 px-3 sm:gap-2 sm:px-4"
         >
@@ -2087,6 +2228,7 @@ async function dropMediaFiles(event: DragEvent) {
           ></template>
         </div>
         <div
+          data-script-footer
           class="shrink-0 space-y-2 px-3"
           :class="
             complete && !desktop
@@ -2453,6 +2595,7 @@ async function dropMediaFiles(event: DragEvent) {
         :class="rowHandle"
         label="뷰어 높이"
       /><Cell
+        data-pane="viewer"
         :column="desktop ? 2 : 0"
         :row="desktop ? 0 : 1"
         :columnSpan="desktop ? 1 : 2"
@@ -2484,13 +2627,6 @@ async function dropMediaFiles(event: DragEvent) {
             role="status"
             >정밀 미리보기 준비됨</span
           >
-          <div
-            v-if="!desktop && complete"
-            ref="mobileExports"
-            role="group"
-            aria-label="영상 내보내기"
-            class="flex shrink-0 items-center"
-          />
         </div>
         <div
           ref="viewer"
@@ -2760,6 +2896,7 @@ async function dropMediaFiles(event: DragEvent) {
         :class="rowHandle"
         label="타임라인 높이"
       /><Cell
+        data-pane="timeline"
         :column="0"
         :columnSpan="desktop ? 3 : 2"
         :row="desktop ? 1 : 2"
@@ -2887,11 +3024,15 @@ async function dropMediaFiles(event: DragEvent) {
           </div>
         </header>
         <div
+          data-timeline-viewport
           ref="timelineViewport"
           class="min-h-0 flex-1 overflow-auto px-4 pb-3"
         >
           <div
-            :style="{ width: zoom * 100 + '%', minWidth: zoom * 360 + 'px' }"
+            :style="{
+              width: zoom * 100 + '%',
+              minWidth: desktop ? zoom * 360 + 'px' : undefined
+            }"
           >
             <div class="relative">
               <div
@@ -2989,7 +3130,11 @@ async function dropMediaFiles(event: DragEvent) {
                     type="button"
                     class="cursor-pointer py-1 hover:underline focus-visible:outline-(--edit-accent)"
                     aria-label="자막 편집 열기"
-                    @click="mediaTab = 'caption'"
+                    @click="
+                      desktop
+                        ? (mediaTab = 'caption')
+                        : switchMobileTool('caption')
+                    "
                   >
                     자막
                   </button>
@@ -3170,27 +3315,31 @@ async function dropMediaFiles(event: DragEvent) {
                 <div class="size-2 -translate-x-1/2 rotate-45 bg-current" />
               </div>
             </div>
-            <StudioAudioLane
-              :busy="timelineBusy"
-              :shared-toolbar="Boolean(pictureTimeline.view)"
-              :media-visible="showAudioMedia"
-              :dragging="draggingAudio"
-              :snap="snap"
-              :snap-targets="snapTargets"
-              v-if="audioEditor.available"
-              class="min-w-[360px]"
-              :url="url"
-              :editor="audioEditor"
-              :frame="audioFrame"
-              :selected="selectedAudio"
-              @dragging="draggingAudio = $event"
-              @focusin="historyTrack = 'audio'"
-              @select="
-                selectedAudio = $event;
-                historyTrack = 'audio';
-                if ($event) void revealAudioTrack($event);
-              "
-            />
+            <Teleport
+              :to="mobileMusic ?? 'body'"
+              :disabled="desktop || mobileTool !== 'audio' || !mobileMusic"
+            >
+              <StudioAudioLane
+                :busy="timelineBusy"
+                :shared-toolbar="Boolean(pictureTimeline.view)"
+                :media-visible="showAudioMedia"
+                :dragging="draggingAudio"
+                :snap="snap"
+                :snap-targets="snapTargets"
+                v-if="audioEditor.available"
+                :class="desktop ? 'min-w-[360px]' : 'min-w-0'"
+                :url="url"
+                :editor="audioEditor"
+                :frame="audioFrame"
+                :selected="selectedAudio"
+                @dragging="draggingAudio = $event"
+                @focusin="historyTrack = 'audio'"
+                @select="
+                  selectedAudio = $event;
+                  historyTrack = 'audio';
+                  if ($event) void revealAudioTrack($event);
+                "
+            /></Teleport>
           </div>
           <div
             v-if="
@@ -3290,5 +3439,18 @@ async function dropMediaFiles(event: DragEvent) {
         </div></Cell
       ></Grid
     >
+    <MobileStudioNav
+      v-if="!desktop"
+      :current="mobileTool"
+      :captions="!!pictureTimeline.view"
+      :audio="audioEditor.available"
+      :dirty-caption="captionChanged"
+      :dirty-picture="pictureTimeline.dirty"
+      :dirty-script="!!draft || storyboardDirty"
+      :dirty-music="audioEditor.dirty"
+      @open="switchMobileTool"
+    />
   </section>
 </template>
+
+<style src="../../assets/studio.css"></style>
