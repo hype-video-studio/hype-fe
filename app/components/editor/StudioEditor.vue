@@ -2624,6 +2624,8 @@ async function dropMediaFiles(event: DragEvent) {
               :revision="view.scriptRevision"
               :photo-source="photoSrc"
               :mobile-jobs="mobileJobs"
+              :original="complete ? url + '/video' + versionQuery : undefined"
+              :cuts="cuts"
               :disabled="
                 !!draft ||
                 storyboardDirty ||

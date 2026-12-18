@@ -250,6 +250,11 @@ onMounted(load);
           새 작업에 30초 영상으로 저장했어요. 원본과 편집 내역은 이 창에 남아
           있어요.
         </p>
+        <slot
+          name="result"
+          :id="previous.id"
+          :index="previous.cuts[0]?.index ?? 0"
+        />
         <a
           :href="studioEditorHref(previous.id)"
           target="_blank"

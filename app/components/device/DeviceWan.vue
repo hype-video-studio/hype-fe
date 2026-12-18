@@ -264,6 +264,12 @@ onBeforeUnmount(() => {
         </button>
       </template>
       <template v-else>
+        <slot
+          v-if="complete"
+          name="result"
+          :id="job.id"
+          :index="job.cuts[0] ?? 0"
+        />
         <a
           v-if="complete"
           :href="studioEditorHref(job.id)"

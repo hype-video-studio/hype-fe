@@ -196,6 +196,7 @@ async function render(preview: boolean) {
         선택한 {{ clips.length }}컷에 움직임을 적용했어요. 원본은 이 창에 남아
         있어요.
       </p>
+      <slot name="result" :id="id" :index="clips[0]?.index ?? 0" />
       <a
         :href="studioEditorHref(id)"
         target="_blank"

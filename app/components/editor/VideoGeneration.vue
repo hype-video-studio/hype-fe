@@ -12,12 +12,15 @@ import DeviceDialog from '~/components/device/DeviceDialog.vue';
 import DeviceWan from '~/components/device/DeviceWan.vue';
 import DeviceDepth from '~/components/device/DeviceDepth.vue';
 import ExternalVideo from './ExternalVideo.vue';
-
+import GeneratedVideo from './GeneratedVideo.vue';
+import type { ScriptCut } from '#shared/studio';
 import { stage, type NativeTask } from '~/utils/device/wan';
 
 const props = defineProps<{
   endpoint: string;
   mobileJobs?: HTMLDivElement | null;
+  original?: string;
+  cuts: ScriptCut[];
   revision: string;
   photoSource: (index: number) => string;
   disabled: boolean;
@@ -177,7 +180,16 @@ function closed() {
         @busy="busy = $event"
         @status="onStatus"
         @top="top"
-      />
+      >
+        <template #result="{ id, index }">
+          <GeneratedVideo
+            :key="id"
+            :original="original"
+            :result="'/api/flows/' + encodeURIComponent(id) + '/studio/video'"
+            :first="cuts[index]?.startSecond ?? 0"
+          />
+        </template>
+      </component>
       <button
         type="button"
         class="min-h-8 cursor-pointer text-[13px] font-medium text-zinc-300 hover:underline"
