@@ -6,6 +6,7 @@ import {
   FilePenLine,
   AudioLines,
   Music2,
+  Aperture,
   Check
 } from '@lucide/vue';
 import DeviceDialog from './DeviceDialog.vue';
@@ -59,6 +60,7 @@ const modes: { id: Mode; name: string; note: string }[] = [
 const tools = [
   { task: 'write', title: '문장 생성', icon: FilePenLine },
   { task: 'transcribe', title: '음성 자막', icon: AudioLines },
+  { task: 'depth', title: '사진 입체감', icon: Aperture },
   { task: 'music', title: '음악 추천', icon: Music2 }
 ] as const;
 const recommended = computed(() =>

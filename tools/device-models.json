@@ -37,6 +37,10 @@
     "whisper-small": [
       "onnx-community/whisper-small",
       "36050c46d777d46dc4b5f43f6d90574fc38f8732"
+    ],
+    "depth-anything-v2-small": [
+      "onnx-community/depth-anything-v2-small",
+      "4472b7362082ad9968fee890ca0f1e5aca36b93d"
     ]
   },
   "files": {
@@ -219,6 +223,22 @@
     "models/whisper-small/onnx/decoder_model_merged_q4.onnx": [
       233149327,
       "795c61b344576719c2b249cc9911c78b4cc552c8c6a5407be21a3380a0791b13"
+    ],
+    "models/depth-anything-v2-small/config.json": [
+      38,
+      "3aee5b9bc4f711ee885c2526d871f0c8c6c8c4b26b8e04253d0167f6a83264f5"
+    ],
+    "models/depth-anything-v2-small/onnx/model_fp16.onnx": [
+      49642442,
+      "2df6223f206b5164e21f664ace61dabeb9bb6a49b8b5a3e00510b4807d0f5b04"
+    ],
+    "models/depth-anything-v2-small/onnx/model_quantized.onnx": [
+      27258801,
+      "fcf51f1b230362b28690bb9d1809bf0431f29cad20534e3f589bd7285547f20d"
+    ],
+    "models/depth-anything-v2-small/preprocessor_config.json": [
+      461,
+      "03576db3c13dd0471fdf5f5e1428befcb95de063fe699879150b293dc9e0a2c6"
     ]
   },
   "variants": {
@@ -294,6 +314,16 @@
       "models/whisper-small/tokenizer_config.json",
       "models/whisper-small/onnx/encoder_model.onnx",
       "models/whisper-small/onnx/decoder_model_merged_q4.onnx"
+    ],
+    "depth-cpu": [
+      "models/depth-anything-v2-small/config.json",
+      "models/depth-anything-v2-small/preprocessor_config.json",
+      "models/depth-anything-v2-small/onnx/model_quantized.onnx"
+    ],
+    "depth-gpu": [
+      "models/depth-anything-v2-small/config.json",
+      "models/depth-anything-v2-small/preprocessor_config.json",
+      "models/depth-anything-v2-small/onnx/model_fp16.onnx"
     ]
   },
   "embedded": {

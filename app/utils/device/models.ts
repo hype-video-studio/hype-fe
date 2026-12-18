@@ -1,6 +1,6 @@
 import type { Hardware } from './hardware';
 
-export type Task = 'write' | 'transcribe' | 'music';
+export type Task = 'depth' | 'write' | 'transcribe' | 'music';
 export type Mode = 'auto' | 'fast' | 'quality' | 'off';
 export type Settings = { mode: Mode; cpuOnly: boolean };
 export const defaults: Settings = { mode: 'auto', cpuOnly: false };
@@ -25,6 +25,20 @@ const writer = 'Qwen3-0.6B-ONNX';
 const ideas = 'multilingual-e5-small';
 
 export const models = {
+  'depth-cpu': {
+    name: 'Depth Anything V2',
+    source: 'depth-anything-v2-small',
+    device: 'wasm',
+    dtype: 'q8',
+    task: 'depth-estimation'
+  },
+  'depth-gpu': {
+    name: 'Depth Anything V2',
+    source: 'depth-anything-v2-small',
+    device: 'webgpu',
+    dtype: 'fp16',
+    task: 'depth-estimation'
+  },
   ideas: {
     name: 'E5 Small',
     source: ideas,
@@ -147,7 +161,11 @@ export function candidates(
     if ((quality && regular) || (large && capable && spec.isolated))
       options.push('writer-cpu');
   }
-  if (task === 'transcribe') {
+  if (task === 'depth') {
+    if (gpu?.fp16 && regular && fits(256, quality ? 35 : 16))
+      options.push('depth-gpu');
+    if (memory >= 2 && spec.cores >= 2) options.push('depth-cpu');
+  } else if (task === 'transcribe') {
     if (!fast) {
       if (large && fits(512, quality ? 25 : 9)) options.push('speech-plus');
       if (quality && large && spec.isolated) options.push('speech-accurate');

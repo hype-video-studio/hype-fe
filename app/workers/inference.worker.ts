@@ -7,9 +7,12 @@ import {
   type TimedPhrase
 } from '../utils/device/contract';
 import { limits, cpuBenchmark, detectGraphics } from '../utils/device/hardware';
+import { compactDepth, PHOTO_HEIGHT, PHOTO_WIDTH } from '../utils/device/depth';
 import { models, type ModelId } from '../utils/device/models';
 
+type RGB = { width: number; height: number; data: Uint8ClampedArray };
 type Output = {
+  predicted_depth?: { data: Float32Array };
   data?: Float32Array;
   tolist?: () => number[][];
   text?: string;
@@ -17,10 +20,16 @@ type Output = {
   0?: { generated_text: string };
 };
 type Pipeline = (
-  input: string | Float32Array | string[],
+  input: string | Float32Array | string[] | RGB,
   options: Record<string, unknown>
 ) => Promise<Output>;
 type Engine = {
+  RawImage: new (
+    data: Uint8ClampedArray,
+    width: number,
+    height: number,
+    channels: number
+  ) => RGB;
   env: {
     allowRemoteModels: boolean;
     allowLocalModels: boolean;
@@ -37,6 +46,7 @@ type Engine = {
   ) => Promise<Pipeline>;
 };
 const reply = (data: Reply) => self.postMessage(data);
+let imageClass: Engine['RawImage'];
 let active: ModelId | undefined;
 let pipe: Pipeline | undefined;
 let vectors: number[][] | undefined;
@@ -46,9 +56,10 @@ async function load(id: ModelId, threads: number) {
   if (active) throw Error('Use one model per worker');
   const base = self.location.origin + '/device-models/';
   const library = base + 'engine/transformers.min.js';
-  const { pipeline, env } = (await import(
+  const { pipeline, env, RawImage } = (await import(
     /* @vite-ignore */ library
   )) as Engine;
+  imageClass = RawImage;
   env.allowRemoteModels = false;
   env.allowLocalModels = true;
   env.useBrowserCache = false;
@@ -88,6 +99,13 @@ async function predict(
   model: Pipeline,
   input: Payload
 ): Promise<Result> {
+  if (input.kind === 'depth') {
+    const image = new imageClass(input.rgb, PHOTO_WIDTH, PHOTO_HEIGHT, 3);
+    const output = await model(image, {});
+    const raw = output.predicted_depth?.data;
+    if (!raw) throw Error('No depth');
+    return { kind: 'depth', map: compactDepth(raw) };
+  }
   if (input.kind === 'speech') {
     const result = await model(input.audio, {
       return_timestamps: true,

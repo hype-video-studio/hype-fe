@@ -34,6 +34,22 @@ const cpu = { ...hardware, gpu: null, gpuReason: 'unsupported' as const };
 const fast = { ...defaults, mode: 'fast' as const };
 
 describe('per-device choices', () => {
+  it('selects half precision for a fast adapter and quantized depth when the GPU is unavailable', () => {
+    expect(candidates('depth', hardware, defaults, installed)).toEqual([
+      'depth-gpu',
+      'depth-cpu'
+    ]);
+    expect(candidates('depth', cpu, defaults, installed)).toEqual([
+      'depth-cpu'
+    ]);
+    expect(
+      candidates('depth', hardware, defaults, installed, ['depth-gpu'])
+    ).toEqual(['depth-cpu']);
+    expect(
+      candidates('depth', hardware, { ...defaults, mode: 'off' }, installed)
+    ).toEqual([]);
+    expect(candidates('depth', hardware, defaults, { ideas: 1 })).toEqual([]);
+  });
   it('only selects variants whose verified source folder and weights are installed', () => {
     expect(Object.keys(catalog.variants).sort()).toEqual(
       Object.keys(models).sort()

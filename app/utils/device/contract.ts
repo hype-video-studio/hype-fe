@@ -7,10 +7,12 @@ export type TimedPhrase = {
 };
 export type Language = 'korean' | 'english' | 'auto';
 export type Payload =
+  | { kind: 'depth'; rgb: Uint8ClampedArray }
   | { kind: 'copy'; text: string; prompt: string; variation: number }
   | { kind: 'match'; text: string }
   | { kind: 'speech'; audio: Float32Array; language: Language };
 export type Result =
+  | { kind: 'depth'; map: Uint8Array }
   | { kind: 'copy'; text: string }
   | { kind: 'match'; scores: number[] }
   | { kind: 'speech'; text: string; phrases: TimedPhrase[] };
