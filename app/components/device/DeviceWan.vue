@@ -393,9 +393,13 @@ onBeforeUnmount(() => {
           />컷마다 수 분이 걸리고 GPU 사용량이 높아져요. 얼굴과 글자가 달라질 수
           있어요. 선택한 컷만 움직이는 새 작업으로 저장해요.
         </p>
-        <button type="button" :class="blue" :disabled="!valid" @click="act()">
-          {{ posting ? '실행 준비 중' : picked.length + '컷 동작 생성 · 무료' }}
-        </button>
+        <div class="sticky -bottom-px grid bg-[#202027] pt-1 pb-2">
+          <button type="button" :class="blue" :disabled="!valid" @click="act()">
+            {{
+              posting ? '실행 준비 중' : picked.length + '컷 동작 생성 · 무료'
+            }}
+          </button>
+        </div>
       </template>
     </template>
   </div>
