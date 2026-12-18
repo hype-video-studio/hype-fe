@@ -173,7 +173,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     syncDraftStorage();
   }
 
-  function upsert(clip: AudioClip) {
+  function upsert(clip: AudioClip, keepOriginal = draft.value.keepOriginal) {
     if (operation.value || !saved.value || conflict.value) return false;
     const asset = media.value.find((item) => item.id === clip.mediaId);
     const others = draft.value.clips.filter(
@@ -189,13 +189,18 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
       return false;
     }
     edit({
-      keepOriginal: draft.value.keepOriginal,
+      keepOriginal,
       clips: [...others, clip].sort((a, b) => a.startFrame - b.startFrame)
     });
     return true;
   }
 
-  function place(id: string, frame: number, track: AudioTrack = 0) {
+  function place(
+    id: string,
+    frame: number,
+    track: AudioTrack = 0,
+    mix?: { volume: number; keepOriginal: boolean }
+  ) {
     const asset = media.value.find((item) => item.id === id);
     if (!asset || operation.value) return null;
     const clip = {
@@ -205,7 +210,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
       sourceInFrame: 0,
       durationFrames: Math.min(asset.durationFrames, TOTAL_FRAMES - frame),
       track,
-      volume: 70,
+      volume: mix?.volume ?? 70,
       muted: false
     };
     if (!canPlace(clip, draft.value.clips, asset.durationFrames)) {
@@ -220,7 +225,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
             )
         ) ?? track;
     }
-    return upsert(clip) ? clip.id : null;
+    return upsert(clip, mix?.keepOriginal) ? clip.id : null;
   }
 
   function step(from: typeof past, to: typeof future) {
@@ -239,6 +244,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
   async function upload(files: File[]) {
     if (operation.value || !saved.value || project.aborted) return;
     const signal = project;
+    const added: AudioMedia[] = [];
     operation.value = 'upload';
     error.value = '';
     try {
@@ -249,10 +255,14 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
         media.value.length,
         signal,
         (asset) => {
+          added.push(asset);
           media.value = [...media.value, asset];
         }
       );
-      if (!signal.aborted) error.value = failure;
+      if (!signal.aborted) {
+        error.value = failure;
+        return added;
+      }
     } finally {
       if (!signal.aborted) operation.value = null;
     }

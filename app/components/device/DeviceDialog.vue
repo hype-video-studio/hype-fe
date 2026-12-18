@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, useId } from 'vue';
 import { X } from '@lucide/vue';
-defineProps<{ title: string }>();
+defineProps<{ title: string; locked?: boolean }>();
 const emit = defineEmits<{ closed: [] }>();
 const modal = ref<HTMLDialogElement>();
 const heading = useId();
@@ -21,6 +21,7 @@ defineExpose({ open, close });
       :aria-labelledby="heading"
       class="fixed inset-0 m-auto max-h-[90dvh] w-[min(532px,calc(100vw-24px))] overflow-y-auto overscroll-contain rounded-[22px] border border-white/10 text-left text-sm text-zinc-100 shadow-2xl shadow-black/50"
       @keydown.stop
+      @cancel="locked && $event.preventDefault()"
       @close="emit('closed')"
     >
       <header
@@ -36,6 +37,7 @@ defineExpose({ open, close });
           class="-mr-2 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-zinc-300 hover:bg-white/10"
           type="button"
           aria-label="닫기"
+          :disabled="locked"
           @click="close"
         >
           <X aria-hidden="true" :size="20" />

@@ -1908,6 +1908,8 @@ async function dropMediaFiles(event: DragEvent) {
         <StudioAudioMedia
           v-if="showAudioMedia"
           :url="url"
+          :topic="view.prompt || script?.title || ''"
+          :original-label="originalLabel"
           :editor="audioEditor"
           :frame="audioFrame"
           :playing="playing"

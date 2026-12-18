@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DeviceMusic from '~/components/device/DeviceMusic.vue';
 import { Music2, Plus, Upload } from '@lucide/vue';
 import { shallowRef, watch } from 'vue';
 import type { AudioEditor } from '~/composables/useAudioEditor';
@@ -10,6 +11,8 @@ import {
 
 const props = defineProps<{
   url: string;
+  topic: string;
+  originalLabel: string | null;
   editor: AudioEditor;
   frame: number;
   playing: boolean;
@@ -76,6 +79,17 @@ function place(id: string) {
         @change="upload"
       />
     </label>
+    <DeviceMusic
+      :topic="topic"
+      :editor="editor"
+      :original-label="originalLabel"
+      :disabled="busy"
+      @pause="
+        listen = null;
+        emit('audition');
+      "
+      @placed="emit('placed', $event)"
+    />
     <p
       v-if="editor.ready && editor.media.length === 0"
       class="px-1 text-xs text-(--edit-secondary)"
