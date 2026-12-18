@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkspaceAccess } from '~/composables/useWorkspaceAccess';
 import { computed, ref, onMounted, watch, useId } from 'vue';
 import { ArrowRight, LoaderCircle } from '@lucide/vue';
 import { durationConflict, asThirtySeconds } from '#shared/prompt';
@@ -9,9 +10,7 @@ const props = defineProps<{
   seed?: string;
   label?: string;
 }>();
-const {
-  public: { apiBaseUrl }
-} = useRuntimeConfig();
+const { offline, entry } = useWorkspaceAccess();
 const { error, pending, submit } = useStartFlow('composer');
 const field = useId(),
   box = ref<HTMLTextAreaElement>();
@@ -20,11 +19,16 @@ const value = ref(props.seed ?? '');
 const restored = ref(false);
 const conflict = computed(() => durationConflict(value.value));
 const loginPrompt = ref(false);
+const storageFailed = ref(false);
+const accessLink = ref<HTMLAnchorElement>();
 function remember() {
   try {
     if (value.value.trim()) sessionStorage.setItem(key, value.value);
     else sessionStorage.removeItem(key);
-  } catch {}
+    storageFailed.value = false;
+  } catch {
+    storageFailed.value = true;
+  }
 }
 onMounted(() => {
   try {
@@ -37,6 +41,7 @@ onMounted(() => {
   watch(
     value,
     () => {
+      loginPrompt.value = false;
       error.value = '';
       remember();
     },
@@ -56,6 +61,7 @@ async function send(event: SubmitEvent) {
   remember();
   if (props.guest) {
     loginPrompt.value = true;
+    accessLink.value?.focus();
     return;
   }
   if (await submit(event))
@@ -119,12 +125,32 @@ defineExpose({ setTopic });
       class="mt-2 text-sm text-slate-300"
       :role="loginPrompt ? 'status' : undefined"
     >
-      주제는 이 탭에 임시 보관해요.
+      <span v-if="storageFailed" class="text-amber-200"
+        >이 탭에서 임시 저장을 쓸 수 없어요. 이동하기 전에 주제를 따로 보관해
+        주세요.</span
+      >
+      <span v-else
+        >{{
+          loginPrompt
+            ? offline
+              ? '주제를 보관했어요. 작업실을 열고 확인해 주세요.'
+              : '주제를 보관했어요. 로그인한 뒤 확인해 주세요.'
+            : offline
+              ? '저장하려면 로컬 작업실을 열어 주세요.'
+              : '저장하려면 로그인이 필요해요.'
+        }}
+        <template v-if="!loginPrompt"
+          >주제는 이 탭에 임시 보관해요.</template
+        ></span
+      >
       <a
-        :href="apiBaseUrl + '/oauth2/authorization/google'"
+        ref="accessLink"
+        :href="entry"
         @click="remember"
         class="text-sky-200 underline underline-offset-4"
-        >로그인하고 이어서 만들기</a
+        >{{
+          offline ? '작업실에서 이어서 만들기' : '로그인하고 이어서 만들기'
+        }}</a
       >
     </p>
     <p v-else-if="restored" class="mt-2 text-sm text-sky-200">

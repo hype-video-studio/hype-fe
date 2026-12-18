@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useWorkspaceAccess } from '~/composables/useWorkspaceAccess';
 import { ref, computed, onUnmounted, watch } from 'vue';
 import {
   FileImage,
@@ -21,6 +22,7 @@ const props = defineProps<{
 const {
   public: { apiBaseUrl }
 } = useRuntimeConfig();
+const { offline, entry } = useWorkspaceAccess();
 const dialog = ref<HTMLDialogElement>(),
   input = ref<HTMLInputElement>();
 const project = ref(''),
@@ -198,14 +200,15 @@ async function create() {
     </div>
     <template v-if="guest">
       <p class="mb-5 text-[15px] text-slate-300">
-        내 작업에 저장하려면 로그인이 필요해요. 경주 영상은 로그인 없이도 재생할
-        수 있어요.
+        {{
+          offline
+            ? '지금은 둘러보기 모드예요. 작업실을 열면 이 PC에 새 작업을 저장할 수 있어요.'
+            : '내 작업에 저장하려면 로그인이 필요해요. 경주 영상은 로그인 없이도 재생할 수 있어요.'
+        }}
       </p>
-      <a
-        :href="apiBaseUrl + '/oauth2/authorization/google'"
-        class="hype-primary"
-        >로그인</a
-      >
+      <a :href="entry" class="hype-primary">{{
+        offline ? '작업실 열기' : '로그인'
+      }}</a>
       <a class="ml-3 text-sky-200 underline" href="/edit">편집기 둘러보기</a>
     </template>
     <form v-else @submit.prevent="create">
