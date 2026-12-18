@@ -249,6 +249,7 @@ const mobileMusic = shallowRef<HTMLDivElement | null>(null);
 
 const video = shallowRef<HTMLVideoElement | null>(null);
 const viewer = shallowRef<HTMLDivElement | null>(null);
+const mobileJobs = shallowRef<HTMLDivElement | null>(null);
 const mobileExports = shallowRef<HTMLDivElement | null>(null);
 const time = shallowRef(0);
 const {
@@ -1758,6 +1759,7 @@ async function dropMediaFiles(event: DragEvent) {
         aria-label="영상 내보내기"
       />
     </div>
+    <div v-if="!desktop" ref="mobileJobs" class="shrink-0 empty:hidden" />
     <p
       v-if="
         !desktop &&
@@ -2621,6 +2623,7 @@ async function dropMediaFiles(event: DragEvent) {
               :endpoint="url"
               :revision="view.scriptRevision"
               :photo-source="photoSrc"
+              :mobile-jobs="mobileJobs"
               :disabled="
                 !!draft ||
                 storyboardDirty ||

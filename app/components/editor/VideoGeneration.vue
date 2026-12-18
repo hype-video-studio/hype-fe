@@ -1,13 +1,23 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue';
+import {
+  nextTick,
+  onMounted,
+  onBeforeUnmount,
+  ref,
+  shallowRef,
+  computed
+} from 'vue';
 import { Clapperboard, Cpu, Cloud } from '@lucide/vue';
 import DeviceDialog from '~/components/device/DeviceDialog.vue';
 import DeviceWan from '~/components/device/DeviceWan.vue';
 import DeviceDepth from '~/components/device/DeviceDepth.vue';
 import ExternalVideo from './ExternalVideo.vue';
 
-defineProps<{
+import { stage, type NativeTask } from '~/utils/device/wan';
+
+const props = defineProps<{
   endpoint: string;
+  mobileJobs?: HTMLDivElement | null;
   revision: string;
   photoSource: (index: number) => string;
   disabled: boolean;
@@ -22,10 +32,58 @@ const localTab =
 const tab =
   'inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold text-zinc-300 aria-pressed:bg-[#3a3b41] aria-pressed:text-white aria-pressed:shadow-sm disabled:cursor-default';
 const busy = ref(false);
+const task = shallowRef<NativeTask | null>();
+const toast = ref(false);
+const banner = computed(() =>
+  task.value?.active
+    ? 'AI 동작 · ' +
+      (stage[task.value.phase] ?? '실행 중') +
+      ' (' +
+      task.value.finished +
+      '/' +
+      task.value.cuts.length +
+      ')'
+    : task.value?.phase === 'COMPLETE'
+      ? 'AI 영상 완성 · 결과 보기'
+      : 'AI 동작 · 상태 보기'
+);
+let poll: ReturnType<typeof setTimeout> | undefined;
+const lifetime = new AbortController();
+function onStatus(status: NativeTask | null) {
+  if (lifetime.signal.aborted) return;
+  clearTimeout(poll);
+  if (task.value?.active && !status?.active && !visible.value)
+    toast.value = true;
+  task.value = status;
+  if (!visible.value && status?.active) poll = setTimeout(statusCheck, 3000);
+}
+async function statusCheck() {
+  try {
+    const response = await fetch(props.endpoint + '/wan/status', {
+      mode: 'same-origin',
+      redirect: 'error',
+      signal: lifetime.signal,
+      cache: 'no-store'
+    });
+    if (!response.ok) return;
+    const data = (await response.json()) as { latest: NativeTask | null };
+    if (!visible.value) onStatus(data.latest);
+  } catch {
+    /* The user can still open the editor after a dropped status read. */
+  }
+}
+onMounted(statusCheck);
+onBeforeUnmount(() => {
+  lifetime.abort();
+  clearTimeout(poll);
+});
 function top() {
   void nextTick(() => modal.value?.top());
 }
 function open() {
+  if (task.value?.active || toast.value) wan.value = true;
+  toast.value = false;
+  clearTimeout(poll);
   external.value = false;
   visible.value = true;
   emit('pause');
@@ -35,6 +93,7 @@ function open() {
 function closed() {
   visible.value = false;
   busy.value = false;
+  if (wan.value || task.value?.active) void statusCheck();
 }
 </script>
 <template>
@@ -46,8 +105,19 @@ function closed() {
     :disabled="disabled"
     @click="open"
   >
-    <Clapperboard :size="15" aria-hidden="true" />AI 영상 만들기
+    <Clapperboard :size="15" aria-hidden="true" />{{
+      task?.active || toast ? banner : 'AI 영상 만들기'
+    }}
   </button>
+  <Teleport v-if="mobileJobs && (task?.active || toast)" :to="mobileJobs">
+    <button
+      type="button"
+      class="min-h-9 w-full bg-[#193550] px-2 text-center text-[13px] font-medium text-[#c9e6ff]"
+      @click="open"
+    >
+      {{ banner }}
+    </button>
+  </Teleport>
   <DeviceDialog ref="modal" title="AI 영상 만들기" @closed="closed">
     <template v-if="visible">
       <div
@@ -105,6 +175,7 @@ function closed() {
         :revision="revision"
         :photo-source="photoSource"
         @busy="busy = $event"
+        @status="onStatus"
         @top="top"
       />
       <button

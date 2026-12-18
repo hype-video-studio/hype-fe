@@ -32,7 +32,11 @@ const props = defineProps<{
   revision: string;
   photoSource: (index: number) => string;
 }>();
-const emit = defineEmits<{ busy: [boolean]; top: [] }>();
+const emit = defineEmits<{
+  busy: [boolean];
+  top: [];
+  status: [NativeTask | null];
+}>();
 const endpoint = props.endpoint + '/wan';
 const ai = useDeviceAI();
 const controller = new AbortController();
@@ -88,6 +92,7 @@ function clock() {
 function track(next: NativeTask | null) {
   clearTimeout(poll);
   job.value = next;
+  if (!signal.aborted) emit('status', next);
   clock();
   if (next?.active && !signal.aborted) poll = setTimeout(check, 2000);
 }
