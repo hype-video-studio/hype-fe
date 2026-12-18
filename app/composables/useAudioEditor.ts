@@ -285,6 +285,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
 
   async function commit(picture?: {
     burnCaptions: boolean;
+    bundle: boolean;
     version: string | null;
     timelineRevision?: number;
   }) {
@@ -314,7 +315,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
         );
       if (response.status === 429)
         throw Error(
-          '다른 영상을 처리하고 있어요. 잠시 후 MP4 저장을 다시 눌러 주세요.'
+          '다른 영상을 처리하고 있어요. 잠시 후 저장을 다시 눌러 주세요.'
         );
       if (response.status === 422)
         throw Error(
@@ -322,7 +323,11 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
         );
       if (!response.ok)
         throw Error('편집 영상을 내보내지 못했어요. 다시 시도해 주세요.');
-      const { id, captions }: { id: string; captions?: boolean } =
+      const {
+        id,
+        captions,
+        version
+      }: { id: string; captions?: boolean; version?: string } =
         await response.json();
       if (signal.aborted) return;
       const link = document.createElement('a');
@@ -335,6 +340,9 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
             timelineRevision: picture.timelineRevision
           }
         : null;
+      if (picture.bundle && version)
+        link.href =
+          current + '/versions/' + encodeURIComponent(version) + '/bundle';
       link.download = '';
       document.body.append(link);
       link.click();

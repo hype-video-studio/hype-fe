@@ -1407,7 +1407,7 @@ function downloadCaptions() {
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-async function downloadEdit(burnCaptions: boolean) {
+async function downloadEdit(burnCaptions: boolean, bundle: boolean) {
   if (timelineBusy.value || !audioEditor.ready || pictureTimeline.loading)
     return;
   if (!applyCaption()) return;
@@ -1426,6 +1426,7 @@ async function downloadEdit(burnCaptions: boolean) {
     const saved = await audioEditor.commit({
       version,
       burnCaptions,
+      bundle,
       timelineRevision: picture?.revision
     });
     if (saved) exportReview.value?.close();
@@ -3473,6 +3474,7 @@ async function dropMediaFiles(event: DragEvent) {
     <StudioExportReview
       v-if="complete"
       ref="exportReview"
+      :studio="view.localMode && pictureTimeline.view ? url : undefined"
       :script="script"
       :audio="audioEditor.draft"
       :media="audioEditor.media"
