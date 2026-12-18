@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
+import { sameCue, type CaptionForm } from '~/utils/captionForm';
 import { EDITOR_FPS, TOTAL_FRAMES } from '#shared/studio-audio';
 import {
   CAPTION_MEDIA_DRAG,
-  normalizeCaptionTrack,
   parseCaptionFile,
   type CaptionDrag,
   type CaptionCue
@@ -16,18 +16,19 @@ const props = defineProps<{
   busy: boolean;
   scope: string;
   placementError: string;
+  apply: () => boolean;
 }>();
 const emit = defineEmits<{
   change: [cues: CaptionCue[] | null];
   seek: [frame: number];
 }>();
 const input = ref<HTMLInputElement | null>(null);
-const draft = ref<{
-  index: number;
-  start: number;
-  end: number;
-  text: string;
-} | null>(null);
+const draft = defineModel<CaptionForm | null>('draft', { required: true });
+const stale = computed(
+  () =>
+    !!draft.value?.source &&
+    !props.cues.some((c) => sameCue(c, draft.value?.source ?? null))
+);
 const error = ref('');
 const showReset = ref(false);
 const showImport = ref(false);
@@ -40,16 +41,11 @@ const newStart = computed(() => {
   );
   return covering?.endFrame ?? props.frame;
 });
-watch(
-  () => props.cues,
-  () => {
-    draft.value = null;
-  }
-);
-
-function edit(index: number, cue: CaptionCue) {
+function edit(cue: CaptionCue) {
+  if (!props.apply()) return;
+  showImport.value = showReset.value = false;
   draft.value = {
-    index,
+    source: cue,
     start: seconds(cue.startFrame),
     end: seconds(cue.endFrame),
     text: cue.text
@@ -67,39 +63,20 @@ function startDrag(event: DragEvent, cue: CaptionCue) {
   event.dataTransfer.setData(CAPTION_MEDIA_DRAG, JSON.stringify(payload));
 }
 function add() {
+  if (!props.apply()) return;
+  showImport.value = showReset.value = false;
   const start = newStart.value;
   const next =
     props.cues.find((cue) => cue.startFrame >= start)?.startFrame ??
     TOTAL_FRAMES;
   if (next <= start) return;
   draft.value = {
-    index: -1,
+    source: null,
     start: seconds(start),
     end: seconds(Math.min(start + EDITOR_FPS * 2, next)),
     text: ''
   };
   error.value = '';
-}
-function apply() {
-  if (!draft.value) return;
-  const { index, start, end, text } = draft.value;
-  const next = {
-    startFrame: Math.round(start * EDITOR_FPS),
-    endFrame: Math.round(end * EDITOR_FPS),
-    text
-  };
-  try {
-    emit(
-      'change',
-      normalizeCaptionTrack([
-        ...props.cues.filter((_, slot) => slot !== index),
-        next
-      ])
-    );
-    draft.value = null;
-  } catch (cause) {
-    error.value = (cause as Error).message;
-  }
 }
 async function importFile(event: Event) {
   const control = event.currentTarget as HTMLInputElement;
@@ -138,7 +115,7 @@ async function importFile(event: Event) {
         :class="button"
         aria-label="SRT·VTT 불러오기"
         title="SRT·VTT 불러오기"
-        :disabled="busy"
+        :disabled="busy || !!draft"
         @click="showImport = !showImport"
       >
         <span class="hidden sm:inline">SRT·VTT 불러오기</span>
@@ -148,7 +125,7 @@ async function importFile(event: Event) {
         v-if="custom"
         type="button"
         :class="button"
-        :disabled="busy"
+        :disabled="busy || !!draft"
         @click="showReset = !showReset"
       >
         자동 자막 복원
@@ -201,7 +178,7 @@ async function importFile(event: Event) {
       data-timeline-edit
       v-if="draft"
       class="space-y-2 rounded border border-(--edit-separator) p-2"
-      @submit.prevent="apply"
+      @submit.prevent="apply()"
     >
       <div class="flex flex-wrap gap-2">
         <label class="grid gap-0.5"
@@ -237,6 +214,14 @@ async function importFile(event: Event) {
         />
       </label>
       <div class="flex gap-1">
+        <button
+          v-if="stale"
+          type="button"
+          :class="button"
+          @click="draft.source = null"
+        >
+          새 자막으로 전환
+        </button>
         <button type="submit" :class="button" :disabled="busy">적용</button>
         <button
           type="button"
@@ -249,14 +234,14 @@ async function importFile(event: Event) {
           취소
         </button>
         <button
-          v-if="draft.index >= 0"
+          v-if="draft.source && !stale"
           type="button"
           :class="button"
           :disabled="busy"
           @click="
             emit(
               'change',
-              cues.filter((_, index) => index !== draft?.index)
+              cues.filter((cue) => !sameCue(cue, draft?.source ?? null))
             );
             draft = null;
           "
@@ -273,13 +258,13 @@ async function importFile(event: Event) {
       class="divide-y divide-(--edit-separator)"
       aria-label="자막 목록"
     >
-      <li v-for="(cue, index) in cues" :key="cue.startFrame">
+      <li v-for="cue in cues" :key="cue.startFrame">
         <button
           type="button"
           :disabled="busy"
-          :draggable="!busy"
+          :draggable="!busy && !draft"
           class="block w-full cursor-grab py-2 text-left hover:bg-white/5 focus-visible:outline-(--edit-accent)"
-          @click="edit(index, cue)"
+          @click="edit(cue)"
           @dragstart="startDrag($event, cue)"
         >
           <span class="block tabular-nums text-(--edit-secondary)"

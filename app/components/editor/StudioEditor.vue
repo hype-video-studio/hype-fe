@@ -59,6 +59,7 @@ import StudioPictureMedia from '~/components/editor/StudioPictureMedia.vue';
 import StudioStoryboardLane from '~/components/editor/StudioStoryboardLane.vue';
 import StudioVisualMedia from '~/components/editor/StudioVisualMedia.vue';
 import StudioVisualLane from '~/components/editor/StudioVisualLane.vue';
+import { useCaptionForm } from '~/composables/useCaptionForm';
 import { usePictureTimeline } from '~/composables/usePictureTimeline';
 import { usePicturePreview } from '~/composables/usePicturePreview';
 import { usePictureStills } from '~/composables/usePictureStills';
@@ -433,6 +434,24 @@ const captionCues = computed(
       pictureTimeline.view?.sourceCuts ?? []
     )
 );
+const {
+  form: captionForm,
+  changed: captionChanged,
+  preview: captionPreview,
+  error: captionError,
+  flush: flushCaption
+} = useCaptionForm(
+  () => timelineEndpoint.value,
+  () => captionCues.value
+);
+function applyCaption() {
+  if (!captionForm.value) return true;
+  if (pictureTimeline.conflict || timelineBusy.value || !pictureTimeline.draft)
+    return false;
+  if (flushCaption(updateCaptions)) return true;
+  mediaTab.value = 'caption';
+  return false;
+}
 const captionsEnabled = computed(
   () => pictureTimeline.draft?.captionsEnabled !== false
 );
@@ -445,7 +464,7 @@ watch(timelineEndpoint, () => {
 });
 const caption = computed(
   () =>
-    captionTrack.value.find(
+    (captionsEnabled.value ? captionPreview.value : []).find(
       (cue) =>
         cue.startFrame <= audioFrame.value && audioFrame.value < cue.endFrame
     )?.text
@@ -475,7 +494,8 @@ const timelineHistory = computed(() =>
     : pictureTimeline
 );
 const canSavePicture = computed(
-  () => pictureTimeline.dirty && !pictureTimeline.conflict
+  () =>
+    (pictureTimeline.dirty || captionChanged.value) && !pictureTimeline.conflict
 );
 const canSaveAudio = computed(() => audioEditor.dirty && !audioEditor.conflict);
 const timelineBusy = computed(
@@ -488,7 +508,7 @@ const timelineBusy = computed(
 );
 
 async function saveTimeline() {
-  if (timelineBusy.value) return;
+  if (timelineBusy.value || !applyCaption()) return;
   const endpoint = timelineEndpoint.value;
   savingTimeline.value = true;
   try {
@@ -1245,12 +1265,15 @@ function timelineFrame(frame: number) {
   return props.url + '/timeline/frames/' + frame + versionQuery.value;
 }
 function downloadCaptions() {
-  if (!captionTrack.value.length) return;
+  if (!applyCaption() || !captionTrack.value.length) return;
   const captions = captionsFile(captionTrack.value);
   const url = URL.createObjectURL(new Blob([captions], { type: 'text/vtt' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = captionFileName(props.script?.title ?? '', effectiveVersion.value);
+  link.download = captionFileName(
+    props.script?.title ?? '',
+    effectiveVersion.value
+  );
   document.body.append(link);
   link.click();
   link.remove();
@@ -1259,6 +1282,7 @@ function downloadCaptions() {
 async function downloadEdit() {
   if (timelineBusy.value || !audioEditor.ready || pictureTimeline.loading)
     return;
+  if (!applyCaption()) return;
   exporting.value = true;
   const source = timelineEndpoint.value;
   const version = effectiveVersion.value ?? null;
@@ -1545,7 +1569,12 @@ async function dropMediaFiles(event: DragEvent) {
             "
             class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
           >
-            자막
+            자막<span
+              v-if="captionChanged"
+              aria-hidden="true"
+              class="ml-1 text-pink-300"
+              >●</span
+            >
           </button>
           <button
             v-if="pictureTimeline.view"
@@ -1580,12 +1609,14 @@ async function dropMediaFiles(event: DragEvent) {
         <StudioCaptionMedia
           v-else-if="mediaTab === 'caption' && pictureTimeline.view"
           :key="timelineEndpoint ?? ''"
+          v-model:draft="captionForm"
+          :apply="applyCaption"
           :cues="captionCues"
           :custom="pictureTimeline.draft?.captions != null"
           :frame="audioFrame"
           :busy="timelineBusy || pictureTimeline.conflict"
           :scope="timelineEndpoint ?? ''"
-          :placement-error="captionPlacementError"
+          :placement-error="captionError || captionPlacementError"
           @change="updateCaptions"
           @seek="(frame) => seek(frame / fps)"
         />
@@ -1719,17 +1750,25 @@ async function dropMediaFiles(event: DragEvent) {
                     ></template
                   ></template
                 ><StudioClipProgress :progress="card.progress" />
-                <div class="pointer-events-none absolute inset-x-1 bottom-1 flex min-w-0 items-end gap-1">
+                <div
+                  class="pointer-events-none absolute inset-x-1 bottom-1 flex min-w-0 items-end gap-1"
+                >
                   <span
                     v-if="photoOrigin"
-                    :title="photoOrigin === 'AI' ? 'AI 이미지 참조' : '내 사진 참조'"
+                    :title="
+                      photoOrigin === 'AI' ? 'AI 이미지 참조' : '내 사진 참조'
+                    "
                     class="min-w-0 truncate rounded-sm bg-black/80 px-1 py-0.5 text-[10px] text-white sm:px-1.5"
                   >
-                    <span class="sm:hidden">{{ photoOrigin === 'AI' ? 'AI' : '내 사진' }}</span>
-                    <span class="hidden sm:inline">{{ photoOrigin === 'AI' ? 'AI 이미지 참조' : '내 사진 참조' }}</span>
-                  </span
-                  >
-                  <span class="ml-auto shrink-0 px-1 text-[10px] text-white text-shadow-md text-shadow-black"
+                    <span class="sm:hidden">{{
+                      photoOrigin === 'AI' ? 'AI' : '내 사진'
+                    }}</span>
+                    <span class="hidden sm:inline">{{
+                      photoOrigin === 'AI' ? 'AI 이미지 참조' : '내 사진 참조'
+                    }}</span>
+                  </span>
+                  <span
+                    class="ml-auto shrink-0 px-1 text-[10px] text-white text-shadow-md text-shadow-black"
                     >{{ timecode(card.end - card.start) }}</span
                   >
                 </div>
@@ -2218,6 +2257,8 @@ async function dropMediaFiles(event: DragEvent) {
               <a
                 v-if="
                   captionTrack.length &&
+                  !captionChanged &&
+                  !audioEditor.dirty &&
                   !pictureTimeline.dirty &&
                   audioEditor.lastExport &&
                   audioEditor.lastExport.version ===
@@ -2410,7 +2451,9 @@ async function dropMediaFiles(event: DragEvent) {
             "
             class="pointer-events-none absolute top-1/2 left-1/2 aspect-[9/16] w-[min(100cqw,56.25cqh)] -translate-x-1/2 -translate-y-1/2 overflow-hidden"
           >
-            <p class="absolute top-[79%] left-1/2 w-max max-w-[90%] -translate-x-1/2 -translate-y-1/2 rounded bg-black/85 px-[0.35em] py-[0.2em] text-center text-[clamp(9px,min(4.17cqw,2.34cqh),14px)] leading-tight wrap-break-word whitespace-pre-line text-white">
+            <p
+              class="absolute top-[79%] left-1/2 w-max max-w-[90%] -translate-x-1/2 -translate-y-1/2 rounded bg-black/85 px-[0.35em] py-[0.2em] text-center text-[clamp(9px,min(4.17cqw,2.34cqh),14px)] leading-tight wrap-break-word whitespace-pre-line text-white"
+            >
               {{ caption }}
             </p>
           </div>
@@ -2644,7 +2687,13 @@ async function dropMediaFiles(event: DragEvent) {
                 :disabled="timelineBusy || (!canSavePicture && !canSaveAudio)"
                 @click="saveTimeline"
               >
-                {{ savingTimeline ? '저장 중…' : '저장' }}
+                {{
+                  savingTimeline
+                    ? '저장 중…'
+                    : captionChanged || canSavePicture || canSaveAudio
+                      ? '변경 저장'
+                      : '저장됨'
+                }}
               </button>
             </div>
           </div>
