@@ -1,4 +1,8 @@
-import type { Script } from '../../shared/studio';
+import type { Script, ScriptCut } from '../../shared/studio';
+import {
+  picturePositions,
+  type PictureClip
+} from '../../shared/studio-timeline';
 import {
   EDITOR_FPS,
   TOTAL_FRAMES,
@@ -12,12 +16,45 @@ export function timeSpan(start: number, end: number) {
   return `${seconds(start)}–${seconds(end)}초`;
 }
 
+type Range = { start: number; end: number };
+export function locationRanges(
+  cuts: Pick<ScriptCut, 'sourceSound' | 'startSecond' | 'endSecond'>[],
+  clips: PictureClip[]
+): Range[] {
+  const recorded = cuts
+    .filter((c) => c.sourceSound)
+    .map((c) => ({
+      start: c.startSecond * EDITOR_FPS,
+      end: c.endSecond * EDITOR_FPS
+    }));
+  if (!clips.length) return recorded;
+  const ranges: Range[] = [];
+  for (const { clip, startFrame } of picturePositions(clips)) {
+    for (const sound of recorded) {
+      const begin = Math.max(clip.sourceInFrame, sound.start);
+      const until = Math.min(clip.sourceOutFrame, sound.end);
+      if (begin >= until) continue;
+      const start = startFrame + begin - clip.sourceInFrame;
+      const end = start + until - begin;
+      const last = ranges.at(-1);
+      if (last?.end === start) last.end = end;
+      else ranges.push({ start, end });
+    }
+  }
+  return ranges;
+}
+
 export function describeMix(
   edit: Arrangement,
   assets: AudioMedia[],
-  sourceHasMusic: boolean
+  sourceHasMusic: boolean,
+  recorded?: Range[]
 ) {
-  const original = sourceHasMusic && edit.keepOriginal;
+  const source =
+    sourceHasMusic && edit.keepOriginal
+      ? (recorded ?? [{ start: 0, end: TOTAL_FRAMES }])
+      : [];
+  const original = source.length > 0;
   const tracks = [...edit.clips]
     .sort((a, b) => a.startFrame - b.startFrame)
     .map((clip) => ({
@@ -29,8 +66,9 @@ export function describeMix(
       volume: clip.muted ? 0 : clip.volume
     }));
   const audible = tracks.filter((t) => t.volume > 0);
+  const playing = [...audible, ...source];
   const edges = [
-    ...new Set([0, TOTAL_FRAMES, ...audible.flatMap((t) => [t.start, t.end])])
+    ...new Set([0, TOTAL_FRAMES, ...playing.flatMap((t) => [t.start, t.end])])
   ].sort((a, b) => a - b);
   // Boundaries are exclusive on the right, so adjacent fade points never create spurious gaps.
   function regions(match: (count: number) => boolean) {
@@ -38,9 +76,9 @@ export function describeMix(
     for (let i = 1; i < edges.length; i++) {
       const start = edges[i - 1]!,
         end = edges[i]!;
-      const count =
-        Number(original) +
-        audible.filter((t) => t.start <= start && start < t.end).length;
+      const count = playing.filter(
+        (t) => t.start <= start && start < t.end
+      ).length;
       if (!match(count)) continue;
       const previous = runs.at(-1);
       if (previous?.end === start) previous.end = end;
@@ -50,6 +88,7 @@ export function describeMix(
   }
   return {
     original,
+    location: recorded ? source.map((t) => timeSpan(t.start, t.end)) : [],
     tracks,
     active: audible.length,
     silent: !original && !audible.length,

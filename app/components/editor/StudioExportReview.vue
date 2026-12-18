@@ -10,13 +10,20 @@ import {
 import { computed, ref, watch } from 'vue';
 import type { Script } from '#shared/studio';
 import type { Arrangement, AudioMedia } from '#shared/studio-audio';
-import { describeMix, projectCredits, timeSpan } from '~/utils/exportDetails';
+import type { PictureClip } from '#shared/studio-timeline';
+import {
+  locationRanges,
+  describeMix,
+  projectCredits,
+  timeSpan
+} from '~/utils/exportDetails';
 
 const props = defineProps<{
   script: Script | null;
   audio: Arrangement;
   media: AudioMedia[];
   original: string | null;
+  clips: PictureClip[];
   shots: number;
   overlays: number;
   replacements: number;
@@ -31,7 +38,14 @@ const props = defineProps<{
 const emit = defineEmits<{ save: [burn: boolean] }>();
 const dialog = ref<HTMLDialogElement>();
 const mix = computed(() =>
-  describeMix(props.audio, props.media, Boolean(props.original))
+  describeMix(
+    props.audio,
+    props.media,
+    Boolean(props.original),
+    props.script?.cuts.some((c) => c.sourceSound)
+      ? locationRanges(props.script.cuts, props.clips)
+      : undefined
+  )
 );
 const credits = computed(() => projectCredits(props.script));
 const burn = ref(true);
@@ -132,6 +146,9 @@ function saveCredits() {
                   : '원본 소리 끔'
             }}
             · 추가 음악 {{ mix.active }}개 재생
+          </p>
+          <p v-if="mix.location.length" class="mt-1 text-sky-200">
+            현장음 구간 {{ mix.location.join(', ') }}
           </p>
           <ul
             v-if="mix.tracks.length"

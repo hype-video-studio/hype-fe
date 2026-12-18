@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  locationRanges,
   describeMix,
   projectCredits,
   timeSpan
@@ -92,4 +93,22 @@ describe('export review', () => {
       ]
     });
   });
+});
+it('follows recorded sound across video trims and cuts while additions stay at their timeline position', () => {
+  const source = [{ startSecond: 10, endSecond: 20, sourceSound: true }];
+  const moved = locationRanges(source, [
+    { id: '2', cutIndex: 1, sourceInFrame: 240, sourceOutFrame: 350 },
+    { id: '3', cutIndex: 1, sourceInFrame: 350, sourceOutFrame: 600 },
+    { id: '1', cutIndex: 0, sourceInFrame: 0, sourceOutFrame: 240 },
+    { id: '4', cutIndex: 2, sourceInFrame: 600, sourceOutFrame: 720 }
+  ]);
+  expect(moved).toEqual([{ start: 0, end: 240 }]);
+  expect(describeMix(edit, assets, true, moved)).toMatchObject({
+    gaps: ['10–30초'],
+    location: ['0–10초'],
+    overlaps: ['2–6초']
+  });
+  expect(
+    describeMix({ ...edit, keepOriginal: false }, assets, true, moved)
+  ).toMatchObject({ gaps: ['0–2초', '6–30초'], location: [] });
 });

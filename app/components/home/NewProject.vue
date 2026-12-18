@@ -29,6 +29,7 @@ const project = ref(''),
   error = ref(''),
   working = ref(false),
   mode = ref<'sample' | 'files'>('files');
+const keepSound = ref(true);
 const clips = ref<{ file: File; url: string; video: boolean }[]>([]);
 const bytes = computed(() => clips.value.reduce((s, x) => s + x.file.size, 0));
 function remove(i: number) {
@@ -95,6 +96,8 @@ async function create() {
     sample ? '경주, 바다에서 월정교까지' : project.value.trim()
   );
   form.append('sample', String(sample));
+  if (!sample && keepSound.value && clips.value.some((c) => c.video))
+    form.append('keepSound', 'true');
   if (!sample) for (const clip of clips.value) form.append('files', clip.file);
   working.value = true;
   error.value = '';
@@ -295,9 +298,23 @@ async function create() {
             </button>
           </li>
         </ol>
+        <label
+          v-if="clips.some((c) => c.video)"
+          class="mt-3 flex min-h-10 items-center gap-2 text-sm font-medium"
+          ><input
+            type="checkbox"
+            v-model="keepSound"
+            class="size-4 accent-sky-400"
+          />MP4 원본 소리 포함</label
+        >
         <p class="mt-3 text-sm leading-relaxed text-slate-300">
           선택한 순서대로 30초를 나눠 배치해요. 영상은 길면 앞부분을 쓰고 짧으면
-          반복해요. 원본 소리는 제외되며 음악은 편집기에서 추가할 수 있어요.
+          반복해요.
+          {{
+            keepSound && clips.some((c) => c.video)
+              ? '현장음은 영상과 함께 움직여요.'
+              : '음악은 편집기에서 따로 추가할 수 있어요.'
+          }}
         </p>
       </fieldset>
       <p v-else class="mb-3 text-sm text-slate-300">

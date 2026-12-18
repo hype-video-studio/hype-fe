@@ -441,6 +441,18 @@ const pictureUrl = computed(
 const needsPictureRender = computed(
   () => pictureTimeline.needsRender && !renderedPicture.value
 );
+const recordedSound = computed(
+  () => props.script?.cuts.some((c) => c.sourceSound) ?? false
+);
+const originalLabel = computed(() =>
+  recordedSound.value
+    ? '영상 현장음'
+    : props.view.uploadedAudio
+      ? '업로드한 MP3'
+      : generatedMusic.value
+        ? '원본 배경음악'
+        : null
+);
 const mappedLive = computed(
   () => needsPictureRender.value && pictureTimeline.reordered
 );
@@ -1146,11 +1158,20 @@ function changeVolume(percent: number) {
   if (percent > 0) lastAudibleVolume.value = percent;
 }
 watch(
-  [video, volume, () => audioEditor.draft.keepOriginal, mappedLive],
+  [
+    video,
+    volume,
+    () => audioEditor.draft.keepOriginal,
+    mappedLive,
+    recordedSound
+  ],
   ([player, percent, keepOriginal]) => {
     if (!player) return;
     player.volume = percent / 100;
-    player.muted = mappedLive.value || !keepOriginal || percent === 0;
+    player.muted =
+      (mappedLive.value && !recordedSound.value) ||
+      !keepOriginal ||
+      percent === 0;
   },
   { flush: 'post' }
 );
@@ -1782,13 +1803,7 @@ async function dropMediaFiles(event: DragEvent) {
           class="mx-3 mb-3 max-h-[54%] shrink-0 overflow-auto border-b border-white/10 pb-2"
         >
           <p class="text-sm text-slate-300">
-            {{
-              view.uploadedAudio
-                ? '업로드한 MP3'
-                : generatedMusic
-                  ? '원본 배경음악'
-                  : '원본 무음'
-            }}
+            {{ originalLabel ?? '원본 무음' }}
             · 추가 음악
             {{
               audioEditor.draft.clips.filter((c) => !c.muted && c.volume > 0)
@@ -2734,7 +2749,9 @@ async function dropMediaFiles(event: DragEvent) {
                   class="text-(--edit-secondary)" /></template></template
           ></template>
           <audio
-            v-if="mappedLive && audioEditor.draft.keepOriginal"
+            v-if="
+              mappedLive && !recordedSound && audioEditor.draft.keepOriginal
+            "
             ref="clockAudio"
             crossorigin="use-credentials"
             preload="metadata"
@@ -3360,17 +3377,19 @@ async function dropMediaFiles(event: DragEvent) {
             class="mt-2 flex min-h-8 flex-wrap items-center gap-2 text-xs text-(--edit-secondary)"
           >
             <Music2 :size="14" aria-hidden="true" /><span>{{
-              view.uploadedAudio
-                ? '업로드한 MP3'
-                : generatedMusic
-                  ? selection.audioMode === 'VOCAL'
-                    ? view.localMode
-                      ? '연주곡 · 가사는 메모'
-                      : '가사 있는 노래'
-                    : view.localMode
-                      ? '여행 필름 연주곡'
-                      : '배경음악'
-                  : '원본 무음'
+              recordedSound
+                ? '영상 현장음'
+                : view.uploadedAudio
+                  ? '업로드한 MP3'
+                  : generatedMusic
+                    ? selection.audioMode === 'VOCAL'
+                      ? view.localMode
+                        ? '연주곡 · 가사는 메모'
+                        : '가사 있는 노래'
+                      : view.localMode
+                        ? '여행 필름 연주곡'
+                        : '배경음악'
+                    : '원본 무음'
             }}</span
             ><span v-if="audioEditor.draft.clips.length" class="text-sky-200"
               >추가 음악
@@ -3457,13 +3476,8 @@ async function dropMediaFiles(event: DragEvent) {
       :script="script"
       :audio="audioEditor.draft"
       :media="audioEditor.media"
-      :original="
-        view.uploadedAudio
-          ? '업로드한 MP3'
-          : generatedMusic
-            ? '원본 배경음악'
-            : null
-      "
+      :original="originalLabel"
+      :clips="pictureTimeline.draft?.clips ?? []"
       :shots="pictureTimeline.draft?.clips.length ?? cuts.length"
       :overlays="overlays.length"
       :replacements="replacements.length"

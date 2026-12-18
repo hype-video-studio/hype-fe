@@ -13,6 +13,7 @@ export type Photo = {
 };
 
 export type ScriptCut = {
+  sourceSound?: boolean | null;
   title: string;
   place: string;
   scene: string;
