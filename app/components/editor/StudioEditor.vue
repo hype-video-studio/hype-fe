@@ -3061,8 +3061,14 @@ async function dropMediaFiles(event: DragEvent) {
                   ? selection.audioMode === 'VOCAL'
                     ? '가사 있는 노래'
                     : '배경음악'
-                  : '무음'
+                  : '원본 무음'
             }}</span
+            ><span v-if="audioEditor.draft.clips.length" class="text-sky-200"
+              >추가 음악
+              {{
+                audioEditor.draft.clips.filter((c) => !c.muted && c.volume > 0)
+                  .length
+              }}개 재생</span
             ><audio
               v-if="view.uploadedAudio"
               controls

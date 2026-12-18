@@ -57,6 +57,20 @@ const target = computed(() =>
 );
 const previousTarget = shallowRef(target.value);
 const photoCut = shallowRef<number | null>(null);
+const undoPhoto = shallowRef<{ index: number; revision: string | null } | null>(
+  null
+);
+async function restorePhoto(index: number) {
+  if (!props.revision || props.saving) return;
+  if (await props.onChoosePhoto(index, 'previous', props.revision)) {
+    undoPhoto.value = null;
+    photoError.value = null;
+  } else
+    photoError.value = {
+      index,
+      message: '이전 사진을 복원하지 못했어요. 최신 대본을 확인해 주세요.'
+    };
+}
 const photoError = shallowRef<{
   index: number;
   message: string;
@@ -508,10 +522,24 @@ function checkPhoto(image: unknown, index: number) {
                   photoError = null;
                   const message = await onUploadPhoto(index, file, revision);
                   if (message) photoError = { index, message };
-                  else photoCut = null;
+                  else {
+                    photoCut = null;
+                    undoPhoto = saved.photo
+                      ? { index, revision: props.revision }
+                      : null;
+                  }
                 }
               "
           /></label>
+          <button
+            v-if="undoPhoto?.index === index && undoPhoto.revision === revision"
+            type="button"
+            :disabled="saving"
+            class="text-sm text-sky-200 underline"
+            @click="restorePhoto(index)"
+          >
+            이전 사진 복원
+          </button>
         </div>
         <p
           v-if="photoError?.index === index"
@@ -530,7 +558,10 @@ function checkPhoto(image: unknown, index: number) {
             async (id) => {
               if (!revision) return false;
               const saved = await onChoosePhoto(index, id, revision);
-              if (saved) photoCut = null;
+              if (saved) {
+                photoCut = null;
+                undoPhoto = { index, revision: props.revision };
+              }
               return saved;
             }
           "

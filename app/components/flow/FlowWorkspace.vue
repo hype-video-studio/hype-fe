@@ -405,6 +405,19 @@ async function uploadPhoto(index: number, file: File, revision: string) {
   saving.value = true;
   error.value = '';
   try {
+    if (typeof createImageBitmap === 'function') {
+      try {
+        const bitmap = await createImageBitmap(file);
+        const { width, height } = bitmap;
+        bitmap.close();
+        if (width < 240 || height < 240)
+          return `이 사진은 ${width}×${height}px예요. 가로와 세로가 모두 240px 이상인 사진을 골라 주세요.`;
+        if (width * height > 24000000)
+          return `이 사진은 ${width}×${height}px예요. 2,400만 화소 이하로 줄여 주세요.`;
+      } catch {
+        return '사진을 열 수 없어요. JPEG 또는 PNG 형식으로 다시 저장해 주세요.';
+      }
+    }
     const result = await fetch(
       url.value +
         '/photos/' +
@@ -421,8 +434,12 @@ async function uploadPhoto(index: number, file: File, revision: string) {
     if (result.status === 409)
       return '편집 상태가 바뀌었어요. 페이지를 새로고침한 뒤 다시 올려 주세요.';
     if (result.status === 413) return '12MB 이하의 이미지를 선택해 주세요.';
-    if (result.status === 422)
-      return '다른 컷에서 사용하지 않은 이미지인지, 가로와 세로가 각각 240픽셀 이상인지 확인해 주세요.';
+    if (result.status === 422) {
+      const issue = await result.json().catch(() => null);
+      return issue?.duplicateCut
+        ? `컷 ${issue.duplicateCut}에서 쓰고 있는 사진이에요. 다른 사진을 고르거나 그 컷의 사진을 먼저 교체해 주세요.`
+        : '사진을 처리하지 못했어요. JPEG 또는 PNG로 다시 저장해 주세요.';
+    }
     if (!result.ok) throw new Error();
     view.value = await result.json();
     return null;

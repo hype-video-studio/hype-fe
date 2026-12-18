@@ -125,6 +125,17 @@ const rowsForTrack = computed(() => {
 const showFades = shallowRef(false);
 const showAudioOptions = shallowRef(false);
 const showClipOptions = shallowRef(false);
+const frameMode = shallowRef(false);
+function displayValue(value: number, key: string) {
+  return frameMode.value || key === 'volume'
+    ? value
+    : Number((value / EDITOR_FPS).toFixed(3));
+}
+function timeLabel(label: string, key: string) {
+  return frameMode.value || key === 'volume'
+    ? label
+    : label.replace(/ ?\(?프레임\)?$/, '(초)');
+}
 const fields = computed(() => {
   const clip = active.value;
   const asset = clip && mediaById.value.get(clip.mediaId);
@@ -279,7 +290,10 @@ function changeField(
     | 'fadeOutFrames'
 ) {
   const input = event.currentTarget as HTMLInputElement;
-  const value = input.valueAsNumber;
+  const value =
+    key === 'volume' || frameMode.value
+      ? input.valueAsNumber
+      : Math.round(input.valueAsNumber * EDITOR_FPS);
   if (value === (clip[key] ?? 0)) return;
   const next = { ...clip, [key]: value };
   if (
@@ -287,7 +301,7 @@ function changeField(
     !Number.isInteger(value) ||
     !props.editor.upsert(key === 'durationFrames' ? fitAudioFades(next) : next)
   ) {
-    input.value = String(clip[key] ?? 0);
+    input.value = String(displayValue(clip[key] ?? 0, key));
   }
 }
 function trim(clip: AudioClip, fromStart: boolean) {
@@ -451,6 +465,14 @@ function remove(clip: AudioClip) {
       class="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-(--edit-secondary)"
       aria-label="선택한 음악 클립 편집"
     >
+      <button
+        type="button"
+        :class="smallButton"
+        :aria-pressed="frameMode"
+        @click="frameMode = !frameMode"
+      >
+        {{ frameMode ? '초로 보기' : '프레임으로 보기' }}
+      </button>
       <label
         v-for="{ key, label, min, max } in fields.filter(
           ({ key }) => showFades || !key.startsWith('fade')
@@ -458,15 +480,15 @@ function remove(clip: AudioClip) {
         :key="active.id + key"
         class="flex items-center gap-1"
       >
-        {{ label }}
+        {{ timeLabel(label, key) }}
         <input
           :key="active[key] ?? 0"
-          :aria-label="label"
+          :aria-label="timeLabel(label, key)"
           type="number"
-          :min="min"
-          :max="max"
-          step="1"
-          :value="active[key] ?? 0"
+          :min="displayValue(min, key)"
+          :max="displayValue(max, key)"
+          :step="frameMode || key === 'volume' ? '1' : 'any'"
+          :value="displayValue(active[key] ?? 0, key)"
           :disabled="disabled"
           class="w-14 rounded border border-(--edit-separator) bg-black/15 px-1 py-0.5 tabular-nums focus-visible:outline-(--edit-accent)"
           @keydown.enter.prevent="
