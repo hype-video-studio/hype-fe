@@ -7,7 +7,7 @@
   color: #f7f9ff;
   background: #11141f;
 }
-[data-edit-workspace] :is(button, label, a)[class*='bg-(--edit-accent)'] {
+[data-edit-workspace] :is(button, label, a)[class~='bg-(--edit-accent)'] {
   background-color: #3063d3;
   color: #fff;
 }

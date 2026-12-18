@@ -169,18 +169,24 @@ async function create() {
           <Play :size="15" />샘플 편집
         </button>
       </div>
-      <a
+      <div
         v-if="resume"
-        :href="resume.href"
-        aria-label="최근 작업 이어서 편집"
-        aria-describedby="resume-title"
-        class="mt-5 flex min-h-11 w-fit max-w-full items-center gap-2 rounded-md text-sm text-slate-200 hover:underline sm:text-[15px]"
+        class="relative mt-5 flex min-h-11 w-fit max-w-full items-center gap-2 text-sm sm:text-[15px]"
       >
-        <Film class="shrink-0 text-pink-300" :size="17" /><strong
-          class="shrink-0 text-pink-200"
-          >이어서 편집</strong
-        ><span id="resume-title" class="truncate">{{ resume.title }}</span>
-      </a>
+        <a
+          :href="resume.href"
+          aria-label="최근 작업 이어서 편집"
+          aria-describedby="resume-title"
+          class="flex shrink-0 items-center gap-2 rounded-md text-pink-200 after:absolute after:inset-0 after:rounded-md hover:underline focus-visible:after:outline-2"
+        >
+          <Film class="shrink-0 text-pink-300" :size="17" /><strong
+            >이어서 편집</strong
+          >
+        </a>
+        <span id="resume-title" class="truncate text-slate-200">{{
+          resume.title
+        }}</span>
+      </div>
     </section>
     <ReelPlayer :working="working" @sample="setup('sample')" />
   </div>

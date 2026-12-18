@@ -142,7 +142,6 @@ async function importFile(event: Event) {
       <button
         type="button"
         :class="button"
-        aria-label="SRT·VTT 불러오기"
         title="SRT·VTT 불러오기"
         :disabled="busy || !!draft"
         @click="showImport = !showImport"

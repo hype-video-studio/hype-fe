@@ -132,7 +132,7 @@ async function fullscreen() {
       </div>
     </div>
     <div
-      class="relative mt-2 h-10 w-full overflow-hidden rounded-md bg-[url('/edit/strip.jpg')] bg-[length:100%_100%]"
+      class="relative mt-2 h-10 w-full overflow-hidden rounded-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-sky-200 bg-[url('/edit/strip.jpg')] bg-[length:100%_100%]"
       :style="{ '--played': percent + '%' }"
     >
       <div
@@ -152,6 +152,7 @@ async function fullscreen() {
         max="30"
         step="0.04"
         aria-label="경주 샘플 재생 위치"
+        :aria-valuetext="`${Math.floor(at)}초 / 30초 · ${location}`"
         :value="at"
         @input="seek"
       />

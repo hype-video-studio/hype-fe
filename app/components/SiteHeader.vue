@@ -12,25 +12,27 @@ defineProps<{ email: string | null }>();
   <header
     class="flex h-[50px] shrink-0 items-center justify-between bg-surface-outer px-4"
   >
-    <NuxtLink
-      href="/"
-      aria-label="Hype 홈"
-      class="inline-flex items-center gap-2"
-      ><img
-        src="/images/brand/hype-header-logo.svg"
-        alt=""
-        :width="610"
-        :height="417"
-        class="block h-8 w-auto"
-      /><span
-        class="text-lg leading-none font-bold tracking-tight text-slate-100"
-        >Hype</span
+    <div class="inline-flex items-center gap-2">
+      <NuxtLink
+        href="/"
+        aria-label="Hype 홈"
+        class="inline-flex items-center gap-2"
+        ><img
+          src="/images/brand/hype-header-logo.svg"
+          alt=""
+          :width="610"
+          :height="417"
+          class="block h-8 w-auto"
+        /><span
+          class="text-lg leading-none font-bold tracking-tight text-slate-100"
+          >Hype</span
+        ></NuxtLink
       ><span
         v-if="offline"
         class="ml-0.5 border-l border-slate-600 pl-2 text-[13px] tracking-tight text-sky-200"
         >로컬<span class="hidden sm:inline"> 작업실</span></span
-      ></NuxtLink
-    >
+      >
+    </div>
     <div v-if="email" class="flex items-center gap-3">
       <a
         href="/#recent-hype-title"

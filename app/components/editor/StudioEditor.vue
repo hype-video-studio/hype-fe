@@ -3089,7 +3089,8 @@ async function dropMediaFiles(event: DragEvent) {
               <button
                 type="button"
                 class="min-h-8 rounded px-1.5 text-xs font-medium sm:px-2 text-(--edit-accent) hover:bg-white/10 focus-visible:outline-(--edit-accent) disabled:text-(--edit-secondary) disabled:opacity-60"
-                aria-label="타임라인 편집 저장"
+                title="타임라인 편집 저장"
+                aria-live="polite"
                 :disabled="timelineBusy || (!canSavePicture && !canSaveAudio)"
                 @click="saveTimeline"
               >
