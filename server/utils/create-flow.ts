@@ -1,3 +1,4 @@
+import { durationConflict } from '#shared/prompt';
 import type { H3Event } from 'h3';
 export async function createFlow(event: H3Event, value: unknown) {
   const {
@@ -6,6 +7,10 @@ export async function createFlow(event: H3Event, value: unknown) {
   const prompt = typeof value === 'string' ? value.trim() : '';
   if (!prompt) return { error: '영상 주제를 입력해 주세요.' };
 
+  if (prompt.length > 2000)
+    return { error: '주제는 2,000자까지 입력할 수 있어요.' };
+  if (durationConflict(prompt))
+    return { error: '현재 영상 길이는 30초예요. 길이를 확인해 주세요.' };
   const cookie = sessionHeader(event);
   const loginError = '로그인 후 주제를 저장할 수 있습니다.';
   if (!cookie) return { error: loginError };

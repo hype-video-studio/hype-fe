@@ -20,7 +20,12 @@ export function useStartFlow(source: 'composer' | 'example') {
         body: { prompt }
       });
       if ('error' in result) error.value = result.error ?? '';
-      else await router.push('/flow/' + encodeURIComponent(result.id));
+      else {
+        const failure = await router.push(
+          '/flow/' + encodeURIComponent(result.id)
+        );
+        return !failure;
+      }
     } catch {
       error.value = '주제를 저장하지 못했습니다. 다시 시도해 주세요.';
     } finally {

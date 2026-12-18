@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LogOut, User } from '@lucide/vue';
+import { LogOut, User, Folders } from '@lucide/vue';
 
 const {
   public: { apiBaseUrl: apiUrl }
@@ -24,8 +24,14 @@ defineProps<{ email: string | null }>();
         class="text-lg leading-none font-bold tracking-tight text-slate-100"
         >Hype</span
       ></NuxtLink
-    ><template v-if="email"
-      ><button
+    >
+    <div v-if="email" class="flex items-center gap-3">
+      <a
+        href="/#recent-hype-title"
+        class="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-slate-200 hover:bg-white/10"
+        ><Folders :size="16" />내 작업</a
+      >
+      <button
         type="button"
         popovertarget="account-menu"
         :aria-label="`${email} 계정 메뉴`"
@@ -47,8 +53,8 @@ defineProps<{ email: string | null }>();
             <LogOut aria-hidden="true" :size="16" />로그아웃
           </button>
         </form>
-      </div></template
-    >
+      </div>
+    </div>
     <div v-else class="flex items-center gap-2">
       <span
         id="login-failed"

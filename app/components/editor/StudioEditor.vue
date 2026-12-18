@@ -1366,6 +1366,7 @@ watch(video, (player) => {
 const mediaItems = computed(() =>
   mediaCards.value.map((card, index) => {
     const hasRenderedClip =
+      Boolean(mediaSegments.value?.[index]) &&
       !showReferenceMedia.value &&
       (displayedVersion.value ||
         (viewingAttempt.value &&

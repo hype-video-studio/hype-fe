@@ -1,8 +1,9 @@
 import type { StudioView } from '../studio';
-type RecentFlow = {
+export type RecentFlow = {
   id: string;
   title: string;
   status: StudioView['status'];
+  modifiedAt?: string | null;
   coverCutIndex: number | null;
 };
 

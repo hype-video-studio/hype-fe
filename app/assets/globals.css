@@ -2,9 +2,11 @@
 @source '../../nuxt.config.ts';
 
 @theme {
-  --font-sans: system-ui, sans-serif;
+  --font-sans:
+    'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Malgun Gothic',
+    system-ui, sans-serif;
   --color-background: #0a0a0a;
-  --color-surface-outer: #101013;
+  --color-surface-outer: #10141f;
   --color-foreground: #ededed;
   --animate-hero-matrix-tilt: hero-matrix-tilt 4s ease-in-out infinite alternate;
   --animate-hero-matrix-sweep: hero-matrix-sweep 6s ease-in-out infinite;
@@ -44,4 +46,89 @@
 }
 #__nuxt {
   display: contents;
+}
+
+:root {
+  --ink-muted: #b8c1d6;
+  --focus: #92beff;
+  --work: #1c2231;
+  --blue: #3468db;
+  --hype: #f456ad;
+}
+html {
+  background: #11141f;
+  color: #f5f7ff;
+  letter-spacing: -0.018em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+button:not(:disabled),
+summary {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+dialog {
+  color: #f5f7ff;
+  background: #1c2231;
+}
+dialog::backdrop {
+  background: rgb(4 8 16/0.76);
+}
+.hype-primary,
+.hype-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 650;
+  font-size: 14px;
+  min-height: 42px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  line-height: 1.4;
+  transition: background-color 0.14s;
+}
+.hype-primary {
+  background: var(--blue);
+  color: white;
+}
+.hype-secondary {
+  background: #273046;
+  color: #f4f7ff;
+  border: 1px solid #3b4865;
+}
+.hype-primary:enabled:hover,
+a.hype-primary:hover {
+  background: #265acb;
+}
+.hype-secondary:enabled:hover,
+a.hype-secondary:hover {
+  background: #354463;
+}
+.hype-primary:disabled,
+.hype-secondary:disabled {
+  cursor: default;
+  color: #b9c5dd;
+  background: #3a475f;
+}
+@media (max-width: 440px) {
+  .hype-primary,
+  .hype-secondary {
+    padding: 9px 12px;
+    font-size: 14px;
+    gap: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

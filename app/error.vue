@@ -2,43 +2,39 @@
 import SiteFrame from '~/components/SiteFrame.vue';
 import type { NuxtError } from '#app';
 const { error } = defineProps<{ error: NuxtError }>();
-const message =
-  error.statusCode === 404
-    ? 'This page could not be found.'
-    : 'Internal Server Error.';
+const missing = error.statusCode === 404;
+const message = missing ? '작업을 열 수 없어요' : '화면을 불러오지 못했어요';
 useHead({
-  title: error.statusCode + ': ' + message,
+  title: message + ' · Hype',
   meta: [{ name: 'robots', content: 'noindex' }]
 });
 </script>
 <template>
   <SiteFrame>
-    <div
-      data-status-page
-      class="flex h-screen flex-col items-center justify-center text-center font-sans"
-    >
-      <div>
-        <h1
-          class="mr-5 inline-block border-r border-black/30 pr-[23px] align-top text-2xl leading-[49px] font-medium dark:border-white/30"
+    <section data-status-page class="m-auto max-w-lg text-center text-white">
+      <p class="text-sm font-medium text-sky-200">{{ error.statusCode }}</p>
+      <h1 class="mt-3 text-3xl font-bold">{{ message }}</h1>
+      <p class="my-5 leading-relaxed text-slate-300">
+        {{
+          missing
+            ? '삭제됐거나 접근할 수 없는 작업이에요. 휴지통에서 삭제한 작업을 복원할 수 있어요.'
+            : '잠시 뒤 다시 시도하거나 내 작업으로 돌아가 주세요.'
+        }}
+      </p>
+      <div class="flex flex-wrap justify-center gap-3">
+        <a class="hype-primary" href="/#recent-hype-title"
+          >내 작업으로 돌아가기</a
         >
-          {{ error.statusCode }}
-        </h1>
-        <div class="inline-block">
-          <h2 class="text-sm leading-[49px] font-normal">{{ message }}</h2>
-        </div>
+        <a
+          v-if="missing"
+          class="hype-secondary"
+          href="/?trash=1#recent-hype-title"
+          >휴지통 열기</a
+        >
+        <button v-else class="hype-secondary" @click="reloadNuxtApp()">
+          다시 시도
+        </button>
       </div>
-    </div>
-  </SiteFrame>
+    </section></SiteFrame
+  >
 </template>
-<style>
-body:has([data-status-page]) {
-  color: #000;
-  background: #fff;
-}
-@media (prefers-color-scheme: dark) {
-  body:has([data-status-page]) {
-    color: #fff;
-    background: #000;
-  }
-}
-</style>
