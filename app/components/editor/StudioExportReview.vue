@@ -11,9 +11,11 @@ import { computed, ref, watch } from 'vue';
 import ExportHistory from './ExportHistory.vue';
 import type { Script } from '#shared/studio';
 import type { Arrangement, AudioMedia } from '#shared/studio-audio';
-import type { PictureClip } from '#shared/studio-timeline';
+import type { VisualClip } from '#shared/studio-visual';
+import type { PictureClip, CaptionCue } from '#shared/studio-timeline';
 import {
   locationRanges,
+  inspectLayout,
   describeMix,
   projectCredits,
   timeSpan
@@ -27,9 +29,10 @@ const props = defineProps<{
   original: string | null;
   clips: PictureClip[];
   shots: number;
-  overlays: number;
+  layers: VisualClip[];
   replacements: number;
-  captions: number;
+  cues: CaptionCue[];
+  sourceLabels: boolean;
   previewHidden: boolean;
   dirty: boolean;
   busy: boolean;
@@ -37,7 +40,10 @@ const props = defineProps<{
   conflict: boolean;
   error: string;
 }>();
-const emit = defineEmits<{ save: [burn: boolean, bundle: boolean] }>();
+const emit = defineEmits<{
+  save: [burn: boolean, bundle: boolean];
+  inspect: [frame: number];
+}>();
 const dialog = ref<HTMLDialogElement>();
 const history = ref(false),
   bundle = ref(false);
@@ -53,6 +59,15 @@ const mix = computed(() =>
 );
 const credits = computed(() => projectCredits(props.script));
 const burn = ref(true);
+const captions = computed(() => props.cues.length);
+const overlays = computed(() => props.layers.length);
+const notes = computed(() =>
+  inspectLayout(
+    burn.value ? props.cues : [],
+    props.layers,
+    props.sourceLabels || credits.value.sample
+  )
+);
 const seconds = ref(0);
 const tried = ref(false);
 watch(
@@ -224,7 +239,7 @@ function saveCredits() {
                   type="radio"
                   :value="false"
                   class="size-4 accent-sky-400"
-                />자막 파일만 따로 받기
+                />MP4와 자막 따로 저장
                 <span class="text-xs text-sky-200">빠른 저장</span></label
               >
               <p v-if="previewHidden && burn" class="mb-1 text-amber-200">
@@ -232,17 +247,38 @@ function saveCredits() {
               </p>
               <p>
                 {{
-                  burn
-                    ? '자막이 보이는 MP4를 저장해요.'
-                    : '추가 자막을 입히지 않은 MP4를 저장해요.'
+                  bundle
+                    ? 'ZIP에 별도 VTT도 포함해요.'
+                    : '저장 후 편집기에서 VTT도 받을 수 있어요.'
                 }}
-                완료 후 VTT도 받을 수 있어요.
               </p>
             </fieldset>
             <p v-if="!captions || !burn" class="mt-1">
               원본에 이미 들어 있는 글자는 그대로 남아요.
             </p>
           </div>
+          <section
+            v-if="notes.length"
+            class="space-y-2 rounded-lg border border-amber-300/30 bg-amber-300/5 p-3 text-amber-100"
+          >
+            <h3 class="font-semibold">화면 점검 {{ notes.length }}곳</h3>
+            <button
+              v-for="(note, i) in notes"
+              :key="i"
+              type="button"
+              :disabled="busy"
+              class="block w-full border-t border-amber-100/20 pt-2 text-left"
+              @click="
+                dialog?.close();
+                emit('inspect', Math.floor((note.frame + note.end - 1) / 2));
+              "
+            >
+              <span class="block">{{ note.reason }}</span><span
+                class="underline underline-offset-4"
+                >{{ timeSpan(note.frame, note.end) }} 확인하기</span
+              >
+            </button>
+          </section>
           <div
             v-if="credits.items.length || credits.sample"
             class="flex flex-wrap items-center gap-x-4 border-t border-slate-700 pt-2 text-sky-200"

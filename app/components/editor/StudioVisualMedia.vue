@@ -213,7 +213,7 @@ function patch(item = props.selected) {
         <p class="leading-relaxed text-(--edit-secondary)">
           {{
             selected.corner
-              ? '자막 공간을 비워 둔 위치예요.'
+              ? '뷰어에서 글자 영역을 켜고 겹치는 곳을 확인해 보세요.'
               : '기존 배치 · 오른쪽 위 모서리'
           }}
         </p>

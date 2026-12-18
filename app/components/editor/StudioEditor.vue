@@ -64,6 +64,7 @@ import { useMobileFields } from '~/composables/useMobileFields';
 import { useMappedPlayback } from '~/composables/useMappedPlayback';
 import LiveVisual from './LiveVisual.vue';
 import StudioExportReview from './StudioExportReview.vue';
+import CompositionGuides from './CompositionGuides.vue';
 import StudioVisualLane from '~/components/editor/StudioVisualLane.vue';
 import { useCaptionForm } from '~/composables/useCaptionForm';
 import { usePictureTimeline } from '~/composables/usePictureTimeline';
@@ -476,6 +477,14 @@ const layers = computed(() =>
 );
 const seekingPicture = shallowRef(false);
 const captionVisible = shallowRef(true);
+const guides = shallowRef(false);
+function inspectLayoutAt(frame: number) {
+  stopPlayback();
+  if (!desktop.value) mobileTool.value = 'viewer';
+  guides.value = true;
+  captionVisible.value = true;
+  seek(frame / fps);
+}
 const currentPicture = computed(() =>
   pictureAt(pictureTimeline.positions, audioFrame.value)
 );
@@ -2645,6 +2654,16 @@ async function dropMediaFiles(event: DragEvent) {
             >
           </h2>
           <button
+            v-if="pictureTimeline.view"
+            type="button"
+            title="제목·장소명·자막의 예상 위치를 표시해요. 영상 파일에는 들어가지 않아요."
+            :aria-pressed="guides"
+            @click="guides = !guides"
+            class="inline-flex min-h-9 shrink-0 items-center rounded-md px-2 text-xs text-slate-200 hover:bg-white/10 aria-pressed:bg-sky-400/15 aria-pressed:text-sky-100"
+          >
+            글자 영역
+          </button>
+          <button
             v-if="complete && needsPictureRender"
             type="button"
             class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-blue-200 hover:bg-white/10"
@@ -2815,6 +2834,7 @@ async function dropMediaFiles(event: DragEvent) {
               {{ caption }}
             </p>
           </div>
+          <CompositionGuides v-if="guides && complete" />
           <StudioAudioPlayback
             v-if="audioEditor.draft.clips.length"
             :url="url"
@@ -3481,9 +3501,15 @@ async function dropMediaFiles(event: DragEvent) {
       :original="originalLabel"
       :clips="pictureTimeline.draft?.clips ?? []"
       :shots="pictureTimeline.draft?.clips.length ?? cuts.length"
-      :overlays="overlays.length"
+      :layers="overlays"
+      :source-labels="
+        !!script?.destination ||
+        !!view.renders?.versions.length ||
+        !!view.videoPlan?.segments.length
+      "
+      @inspect="inspectLayoutAt"
       :replacements="replacements.length"
-      :captions="captionTrack.length"
+      :cues="captionTrack"
       :preview-hidden="!captionVisible"
       :dirty="pictureTimeline.dirty || audioEditor.dirty"
       :busy="exporting"

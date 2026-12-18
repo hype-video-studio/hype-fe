@@ -26,6 +26,7 @@ export type ScriptCut = {
 };
 
 export type Script = {
+  destination?: { name: string; english?: string | null } | null;
   title: string;
   musicStyle: string | null;
   cuts: ScriptCut[];

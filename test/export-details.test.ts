@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   locationRanges,
+  inspectLayout,
   describeMix,
   projectCredits,
   timeSpan
@@ -111,4 +112,35 @@ it('follows recorded sound across video trims and cuts while additions stay at t
   expect(
     describeMix({ ...edit, keepOriginal: false }, assets, true, moved)
   ).toMatchObject({ gaps: ['0–2초', '6–30초'], location: [] });
+});
+it('flags long captions, legacy positions and potential title collisions at specific frames', () => {
+  const item = {
+    id: 'a',
+    assetId: 'v',
+    layer: 'OVERLAY' as const,
+    corner: 'BOTTOM_LEFT' as const,
+    startFrame: 24,
+    durationFrames: 60,
+    sourceInFrame: 0,
+    size: 'LARGE' as const
+  };
+  const cue = {
+    startFrame: 30,
+    endFrame: 120,
+    text: '첫째 줄\n둘째 줄\n셋째 줄'
+  };
+  expect(inspectLayout([{ ...cue, text: '짧게' }], [item], false)).toEqual([]);
+  expect(inspectLayout([cue], [item], true)).toMatchObject([
+    { frame: 24, end: 36 },
+    { frame: 30, end: 84 }
+  ]);
+  expect(
+    inspectLayout([cue], [{ ...item, startFrame: 90 }], false)
+  ).toMatchObject([{ frame: 90, end: 120 }]);
+  expect(
+    inspectLayout([cue], [{ ...item, durationFrames: 6 }], false)[0].reason
+  ).toMatch(/읽을 시간/);
+  expect(
+    inspectLayout([], [{ ...item, corner: null }], false)[0].reason
+  ).toContain('오른쪽 위');
 });
