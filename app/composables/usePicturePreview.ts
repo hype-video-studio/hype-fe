@@ -44,6 +44,22 @@ export function usePicturePreview(
     { immediate: true, flush: 'sync' }
   );
 
+  const elapsed = shallowRef(0);
+  watch(preparing, (active, _, cleanup) => {
+    if (!active) return;
+    elapsed.value = 0;
+    const start = performance.now();
+    const timer = window.setInterval(() => {
+      elapsed.value = Math.floor((performance.now() - start) / 1000);
+    }, 250);
+    cleanup(() => window.clearInterval(timer));
+  });
+  function cancel() {
+    request?.abort();
+    request = null;
+    preparing.value = false;
+  }
+
   async function prepare() {
     const expected = signature.value;
     if (rendered.value) return rendered.value;
@@ -83,5 +99,5 @@ export function usePicturePreview(
     }
   }
 
-  return { signature, rendered, preparing, error, prepare };
+  return { signature, rendered, preparing, error, prepare, elapsed, cancel };
 }

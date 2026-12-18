@@ -6,7 +6,7 @@ import {
   normalizeCaptionTrack,
   type PictureArrangement
 } from '#shared/studio-timeline';
-import { MAX_VISUAL_PLACEMENTS } from '#shared/studio-visual';
+import { MAX_VISUAL_PLACEMENTS, validGeometry } from '#shared/studio-visual';
 
 export function parsePictureDraft(
   raw: string,
@@ -77,6 +77,7 @@ export function parsePictureDraft(
     )
       return null;
     if (
+      visuals.some((item) => !validGeometry(item)) ||
       visuals.some(
         ({ id, assetId, layer, startFrame, sourceInFrame, durationFrames }) =>
           typeof id !== 'string' ||

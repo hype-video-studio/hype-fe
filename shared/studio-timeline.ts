@@ -124,6 +124,21 @@ export function pictureAt(
   );
 }
 
+export function pictureOpacity(active: ReturnType<typeof pictureAt>) {
+  if (!active) return 1;
+  const { clip, sourceFrame } = active;
+  const start = clip.fadeInFrames ?? 0,
+    end = clip.fadeOutFrames ?? 0;
+  return Math.max(
+    0,
+    Math.min(
+      1,
+      start ? (sourceFrame - clip.sourceInFrame) / start : 1,
+      end ? (clip.sourceOutFrame - 1 - sourceFrame) / end : 1
+    )
+  );
+}
+
 export function followsSource(clips: PictureClip[]) {
   return picturePositions(clips).every(
     ({ clip, startFrame }) => clip.sourceInFrame === startFrame

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, ref, watch, nextTick } from 'vue';
 import { Upload } from '@lucide/vue';
 import { EDITOR_FPS } from '#shared/studio-audio';
 import {
@@ -8,6 +8,8 @@ import {
   type VisualAsset,
   type VisualClip,
   type VisualDrag,
+  type OverlayCorner,
+  type OverlaySize,
   type VisualLayer
 } from '#shared/studio-visual';
 
@@ -27,6 +29,18 @@ const emit = defineEmits<{
   remove: [id: string];
   dragging: [active: boolean];
 }>();
+const corners: { value: OverlayCorner; label: string }[] = [
+  { value: 'TOP_LEFT', label: '왼쪽 위' },
+  { value: 'TOP_RIGHT', label: '오른쪽 위' },
+  { value: 'BOTTOM_LEFT', label: '왼쪽 아래' },
+  { value: 'BOTTOM_RIGHT', label: '오른쪽 아래' }
+];
+const sizes: { value: OverlaySize; label: string }[] = [
+  { value: 'SMALL', label: '작게' },
+  { value: 'MEDIUM', label: '보통' },
+  { value: 'LARGE', label: '크게' }
+];
+const form = ref<HTMLFormElement>();
 const input = ref<HTMLInputElement | null>(null);
 const active = ref<string | null>(null);
 const details = ref<{ start: number; source: number; length: number } | null>(
@@ -54,6 +68,14 @@ watch(
   { immediate: true }
 );
 
+watch(
+  () => props.selected?.id,
+  async (id) => {
+    if (!id) return;
+    await nextTick();
+    form.value?.scrollIntoView({ block: 'nearest' });
+  }
+);
 function selectFile(event: Event) {
   const field = event.currentTarget as HTMLInputElement;
   if (field.files?.length) emit('upload', Array.from(field.files));
@@ -66,11 +88,16 @@ function start(event: DragEvent, id: string) {
   event.dataTransfer.setData(VISUAL_ASSET_DRAG, JSON.stringify(payload));
   emit('dragging', true);
 }
-function patch() {
-  if (!details.value || !props.selected) return;
+function position(change: Partial<Pick<VisualClip, 'corner' | 'size'>>) {
+  const item = props.selected;
+  if (!item || props.busy || !form.value?.reportValidity()) return;
+  patch({ ...item, ...change });
+}
+function patch(item = props.selected) {
+  if (!details.value || !item) return;
   const { start, source, length } = details.value;
   emit('patch', {
-    ...props.selected,
+    ...item,
     startFrame: Math.round(start * EDITOR_FPS),
     sourceInFrame: Math.round(source * EDITOR_FPS),
     durationFrames: Math.round(length * EDITOR_FPS)
@@ -157,12 +184,58 @@ function patch() {
       v-if="selected && asset && details"
       class="space-y-2 rounded border border-(--edit-separator) p-2"
       aria-label="배치 편집"
-      @submit.prevent="patch"
+      ref="form"
+      @submit.prevent="patch()"
     >
       <p class="font-medium">
         {{ asset.name }} ·
         {{ selected.layer === 'OVERLAY' ? '겹친 미디어' : '컷 위 배치' }}
       </p>
+      <template v-if="selected.layer === 'OVERLAY'">
+        <fieldset class="grid grid-cols-2 gap-1" :disabled="busy">
+          <legend class="mb-1.5 text-[13px] text-(--edit-secondary)">
+            화면 위치
+          </legend>
+          <button
+            type="button"
+            v-for="opt in corners"
+            :key="opt.value"
+            :class="[
+              button,
+              'aria-pressed:border-sky-300 aria-pressed:bg-sky-400/15 aria-pressed:text-sky-100'
+            ]"
+            :aria-pressed="selected.corner === opt.value"
+            @click="position({ corner: opt.value })"
+          >
+            {{ opt.label }}
+          </button>
+        </fieldset>
+        <p class="leading-relaxed text-(--edit-secondary)">
+          {{
+            selected.corner
+              ? '자막 공간을 비워 둔 위치예요.'
+              : '기존 배치 · 오른쪽 위 모서리'
+          }}
+        </p>
+        <fieldset class="grid grid-cols-3 gap-1" :disabled="busy">
+          <legend class="mb-1.5 text-[13px] text-(--edit-secondary)">
+            화면 크기
+          </legend>
+          <button
+            v-for="opt in sizes"
+            :key="opt.value"
+            :class="[
+              button,
+              'aria-pressed:border-sky-300 aria-pressed:bg-sky-400/15 aria-pressed:text-sky-100'
+            ]"
+            type="button"
+            :aria-pressed="(selected.size ?? 'MEDIUM') === opt.value"
+            @click="position({ size: opt.value })"
+          >
+            {{ opt.label }}
+          </button>
+        </fieldset>
+      </template>
       <div class="flex flex-wrap gap-2">
         <label class="grid gap-0.5"
           >시작(초)<input

@@ -59,6 +59,8 @@ import StudioPictureLane from '~/components/editor/StudioPictureLane.vue';
 import StudioPictureMedia from '~/components/editor/StudioPictureMedia.vue';
 import StudioStoryboardLane from '~/components/editor/StudioStoryboardLane.vue';
 import StudioVisualMedia from '~/components/editor/StudioVisualMedia.vue';
+import { useMappedPlayback } from '~/composables/useMappedPlayback';
+import LiveVisual from './LiveVisual.vue';
 import StudioVisualLane from '~/components/editor/StudioVisualLane.vue';
 import { useCaptionForm } from '~/composables/useCaptionForm';
 import { usePictureTimeline } from '~/composables/usePictureTimeline';
@@ -75,6 +77,7 @@ import {
   frameAtTime,
   mediaSeekTime,
   pictureAt,
+  pictureOpacity,
   timelineCaptions,
   normalizeCaptionTrack,
   CAPTION_MEDIA_DRAG,
@@ -266,7 +269,7 @@ const showAudioMedia = computed(
   () => audioEditor.available && mediaTab.value === 'audio'
 );
 const audioFrame = computed(() => frameAtTime(time.value));
-const getVideo = () => video.value;
+const getVideo = () => (mappedLive.value ? null : video.value);
 const getTime = () => time.value;
 let previewFrame = 0;
 watch(
@@ -415,7 +418,9 @@ const {
   preparing: preparingPicture,
   error: pictureError,
   signature: pictureSignature,
-  prepare: preparePicture
+  prepare: preparePicture,
+  elapsed: previewSeconds,
+  cancel: cancelPreview
 } = usePicturePreview(
   () => props.url,
   () => versionQuery.value,
@@ -426,6 +431,27 @@ const pictureUrl = computed(
 );
 const needsPictureRender = computed(
   () => pictureTimeline.needsRender && !renderedPicture.value
+);
+const mappedLive = computed(
+  () => needsPictureRender.value && pictureTimeline.reordered
+);
+const { original: clockAudio, syncOriginal } = useMappedPlayback({
+  enabled: mappedLive,
+  video,
+  time,
+  playing,
+  gain: computed(() =>
+    audioEditor.draft.keepOriginal ? volume.value / 100 : 0
+  ),
+  positions: () => pictureTimeline.positions,
+  loop: () => joinLoop.value,
+  stop: stopPlayback
+});
+const layers = computed(() =>
+  visualClips.value.flatMap((layer) => {
+    const asset = visualMedia.assets.find((a) => a.id === layer.assetId);
+    return asset ? [{ layer, asset }] : [];
+  })
 );
 const seekingPicture = shallowRef(false);
 const captionVisible = shallowRef(true);
@@ -595,6 +621,9 @@ function dropVisual(event: DragEvent, layer: VisualLayer, frame: number) {
     updateVisual({
       ...clip,
       layer,
+      ...(layer === 'OVERLAY' && clip.layer !== 'OVERLAY'
+        ? { corner: 'TOP_RIGHT' as const, size: 'MEDIUM' as const }
+        : {}),
       startFrame:
         layer === 'REPLACEMENT' ? (position?.startFrame ?? frame) : frame
     });
@@ -1061,11 +1090,11 @@ function changeVolume(percent: number) {
   if (percent > 0) lastAudibleVolume.value = percent;
 }
 watch(
-  [video, volume, () => audioEditor.draft.keepOriginal],
+  [video, volume, () => audioEditor.draft.keepOriginal, mappedLive],
   ([player, percent, keepOriginal]) => {
     if (!player) return;
     player.volume = percent / 100;
-    player.muted = !keepOriginal || percent === 0;
+    player.muted = mappedLive.value || !keepOriginal || percent === 0;
   },
   { flush: 'post' }
 );
@@ -1074,7 +1103,7 @@ function seek(seconds: number) {
   time.value = next;
   const player = video.value;
   if (!player?.readyState) return;
-  const mapped = needsPictureRender.value
+  const mapped = mappedLive.value
     ? pictureAt(pictureTimeline.positions, frameAtTime(next))
     : null;
   const target = mapped
@@ -1231,7 +1260,7 @@ watch(
 function refreshTime(event: Event) {
   const player = event.currentTarget as HTMLVideoElement;
   if (
-    needsPictureRender.value ||
+    mappedLive.value ||
     player.currentSrc !== pictureUrl.value ||
     player.seeking ||
     (!player.paused && typeof player.requestVideoFrameCallback === 'function')
@@ -1240,9 +1269,9 @@ function refreshTime(event: Event) {
   time.value = player.currentTime;
 }
 watch(
-  [playing, video, joinLoop],
-  ([running, player, range], _previous, onCleanup) => {
-    if (!running || !player) return;
+  [playing, video, joinLoop, mappedLive],
+  ([running, player, range, mapped], _previous, onCleanup) => {
+    if (mapped || !running || !player) return;
     const media = player;
     function repeat(at: number) {
       if (range && at >= range.end - 0.5 / fps && !media.seeking)
@@ -1255,7 +1284,7 @@ watch(
           return;
         if (
           !media.seeking &&
-          !needsPictureRender.value &&
+          !mappedLive.value &&
           media.currentSrc === pictureUrl.value
         )
           time.value = frameAtTime(metadata.mediaTime) / fps;
@@ -1343,18 +1372,23 @@ function reviewJoin(frame: number) {
   seek(start);
   void startPlayback();
 }
-async function startPlayback() {
+async function inspectPicture() {
+  stopPlayback();
+  if (preparingPicture.value) {
+    cancelPreview();
+    return;
+  }
+  const source = await preparePicture();
+  if (!source) return;
+  await nextTick();
+  if (video.value && pictureUrl.value === source) video.value.load();
+}
+function startPlayback() {
   const player = video.value;
   if (time.value >= TOTAL_SECONDS) seek(0);
   if (player) {
-    if (needsPictureRender.value) {
-      const source = await preparePicture();
-      if (!source) return;
-      await nextTick();
-      if (pictureUrl.value !== source || video.value !== player) return;
-      player.load();
-    }
-    void player.play().catch(() => (playing.value = false));
+    if (mappedLive.value) playing.value = true;
+    else void player.play().catch(() => (playing.value = false));
     return;
   }
   playing.value = true;
@@ -2435,6 +2469,21 @@ async function dropMediaFiles(event: DragEvent) {
               >{{ cuts[complete ? active : previewPhoto].place }}</span
             >
           </h2>
+          <button
+            v-if="complete && needsPictureRender"
+            type="button"
+            class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-blue-200 hover:bg-white/10"
+            @click="inspectPicture"
+            title="원본 효과와 전환을 반영해 영상을 렌더링합니다"
+          >
+            {{ preparingPicture ? '기다리기 취소' : '정밀 미리보기' }}
+          </button>
+          <span
+            v-else-if="renderedPicture"
+            class="text-xs text-sky-200"
+            role="status"
+            >정밀 미리보기 준비됨</span
+          >
           <div
             v-if="!desktop && complete"
             ref="mobileExports"
@@ -2463,9 +2512,12 @@ async function dropMediaFiles(event: DragEvent) {
             @seeked="pictureSeekReady"
             @emptied="seekingPicture = false"
             @error="seekingPicture = false"
-            @play="() => (playing = true)"
-            @pause="() => (playing = false)"
-            @ended="() => (playing = false)"
+            @play="!mappedLive && (playing = true)"
+            @pause="!mappedLive && (playing = false)"
+            @ended="!mappedLive && (playing = false)"
+            :style="{
+              opacity: needsPictureRender ? pictureOpacity(currentPicture) : 1
+            }"
             class="absolute inset-0 size-full object-contain"
           >
             <track
@@ -2529,10 +2581,36 @@ async function dropMediaFiles(event: DragEvent) {
                   aria-hidden="true"
                   class="text-(--edit-secondary)" /></template></template
           ></template>
+          <audio
+            v-if="mappedLive && audioEditor.draft.keepOriginal"
+            ref="clockAudio"
+            crossorigin="use-credentials"
+            preload="metadata"
+            :src="pictureUrl"
+            @loadedmetadata="syncOriginal"
+          />
           <div
-            v-if="preparingPicture || (complete && seekingPicture)"
+            v-if="needsPictureRender && visualEndpoint && layers.length"
+            class="pointer-events-none absolute top-1/2 left-1/2 aspect-[9/16] w-[min(100cqw,56.25cqh)] -translate-x-1/2 -translate-y-1/2 overflow-hidden"
+          >
+            <LiveVisual
+              v-for="{ layer, asset } in layers"
+              :key="layer.id"
+              :layer="layer"
+              :asset="asset"
+              :playing="playing"
+              :url="visualEndpoint"
+              :frame="audioFrame"
+              @fail="
+                pictureError =
+                  '미디어를 표시하지 못했어요. 정밀 미리보기에서 확인해 주세요.'
+              "
+            />
+          </div>
+          <div
+            v-if="preparingPicture || (complete && seekingPicture && !playing)"
             role="status"
-            class="absolute inset-0 flex items-center justify-center gap-2 bg-black text-xs"
+            class="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center justify-center gap-2 rounded-lg bg-black/80 px-3 py-2 text-xs whitespace-nowrap"
           >
             <LoaderCircle
               :size="16"
@@ -2540,7 +2618,9 @@ async function dropMediaFiles(event: DragEvent) {
               class="animate-spin motion-reduce:animate-none"
             />
             {{
-              preparingPicture ? '편집 영상 준비 중' : '영상 프레임 맞추는 중'
+              preparingPicture
+                ? '정밀 미리보기 준비 중 · ' + previewSeconds + '초'
+                : '영상 프레임 맞추는 중'
             }}
           </div>
           <p
@@ -2552,7 +2632,10 @@ async function dropMediaFiles(event: DragEvent) {
           </p>
           <div
             v-if="
-              captionVisible && caption && !seekingPicture && !preparingPicture
+              captionVisible &&
+              caption &&
+              (playing || !seekingPicture) &&
+              !preparingPicture
             "
             class="pointer-events-none absolute top-1/2 left-1/2 aspect-[9/16] w-[min(100cqw,56.25cqh)] -translate-x-1/2 -translate-y-1/2 overflow-hidden"
           >
