@@ -250,7 +250,22 @@ async function saveScript(script: Script, revision: string | null) {
       })
     });
     if (response.status === 409) {
-      return '다른 곳에서 대본이나 생성 상태가 바뀌었어요. 수정 내용을 복사한 뒤 새로고침해 주세요.';
+      const current = await fetch(url.value, {
+        credentials: 'include',
+        cache: 'no-store'
+      });
+      if (current.ok) {
+        const latest: StudioView = await current.json();
+        if (
+          latest.scriptEditable &&
+          latest.script &&
+          latest.scriptRevision !== revision
+        ) {
+          view.value = latest;
+          return '최신 대본을 가져왔어요. 이 창의 수정 내용을 확인하고 저장해 주세요.';
+        }
+      }
+      return '저장할 수 없는 상태예요. 이 창의 초안은 유지됩니다.';
     }
     if (response.status === 422)
       return '장소와 장면 설명, 영상 생성 지시가 같은 장소를 가리키는지 확인해 주세요.';

@@ -231,8 +231,15 @@ const video = shallowRef<HTMLVideoElement | null>(null);
 const viewer = shallowRef<HTMLDivElement | null>(null);
 const mobileExports = shallowRef<HTMLDivElement | null>(null);
 const time = shallowRef(0);
-const { draft, storyboardDirty, storyboardOrder, sourceTime, previewTime } =
-  useStoryboardDraft(props);
+const {
+  draft,
+  storyboardDirty,
+  storyboardOrder,
+  sourceTime,
+  previewTime,
+  conflicts,
+  recovered
+} = useStoryboardDraft(props);
 const editorReady = shallowRef(false);
 onMounted(() => {
   editorReady.value = true;
@@ -1943,8 +1950,45 @@ async function dropMediaFiles(event: DragEvent) {
           class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3"
           data-script-scroll
         >
+          <div
+            v-if="conflicts.length"
+            role="alert"
+            class="my-2 grid gap-2 rounded-lg border border-amber-400/60 bg-amber-900/15 p-3 text-sm"
+          >
+            <strong>같은 장면을 다른 창에서도 수정했어요</strong>
+            <div
+              v-for="diff in conflicts"
+              :key="diff.field"
+              class="grid gap-1 break-words"
+            >
+              <b>{{ diff.field }}</b>
+              <p>다른 창 · {{ diff.latest }}</p>
+              <p class="text-sky-200">이 창 · {{ diff.mine }}</p>
+            </div>
+            <button :class="action" @click="editDraft(draft)">
+              이 창의 변경 검토하기
+            </button>
+            <button class="min-h-9 underline" @click="editDraft(null)">
+              내 변경을 버리고 최신본 사용
+            </button>
+          </div>
+          <p
+            v-else-if="recovered"
+            role="status"
+            class="mb-2 text-sm text-sky-200"
+          >
+            최신 대본에 이 창의 수정 내용을 복구했어요. 확인 후 저장해 주세요.
+          </p>
+          <p
+            v-if="storyboardDirty"
+            class="mb-2 text-sm text-sky-200"
+            role="status"
+          >
+            변경한 순서로 미리 보는 중이에요.
+          </p>
           <StudioScript
-            v-if="script"
+            v-if="script && !conflicts.length"
+            :order="storyboardDirty ? storyboardOrder : undefined"
             ref="scriptPanel"
             :script="script"
             :active="active"
@@ -1984,7 +2028,7 @@ async function dropMediaFiles(event: DragEvent) {
             :onSelect="selectScriptCut"
             :onEdit="editDraft"
             :onSave="saveCurrentScript"
-          /><template v-else
+          /><template v-else-if="!script"
             ><h1 class="text-base font-semibold break-keep">
               {{ selection.title }}
             </h1>
@@ -2907,7 +2951,31 @@ async function dropMediaFiles(event: DragEvent) {
                 </li>
               </ol>
               <ol
-                v-if="videoPlan && !pictureTimeline.reordered"
+                v-if="storyboardDirty"
+                aria-label="변경한 시간표"
+                class="mt-1 flex gap-0.5"
+              >
+                <li
+                  v-for="(index, slot) in storyboardOrder"
+                  :key="index"
+                  class="min-w-0 basis-0"
+                  :style="{
+                    flexGrow: cuts[index].endSecond - cuts[index].startSecond
+                  }"
+                >
+                  <button
+                    type="button"
+                    @click="selectScriptCut(cuts[index].startSecond)"
+                    :aria-current="active === index"
+                    class="block h-7 w-full truncate rounded-sm bg-(--edit-accent)/15 px-1.5 text-left text-xs hover:bg-(--edit-accent)/25"
+                  >
+                    {{ cuts[index].endSecond - cuts[index].startSecond }}초 · 컷
+                    {{ slot + 1 }}
+                  </button>
+                </li>
+              </ol>
+              <ol
+                v-else-if="videoPlan && !pictureTimeline.reordered"
                 class="mt-1 flex gap-0.5"
                 aria-label="영상 생성 요청 묶음"
               >

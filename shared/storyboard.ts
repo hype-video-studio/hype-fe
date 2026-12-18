@@ -36,6 +36,12 @@ export function serializeStoryboard(
   return JSON.stringify({
     revision,
     kind: draft.kind,
+    original:
+      draft.kind === 'cut'
+        ? textFields(
+            script.cuts.find((c) => c.startSecond === draft.values.startSecond)!
+          )
+        : { title: script.title, musicStyle: script.musicStyle },
     values:
       draft.kind === 'cut'
         ? { startSecond: draft.values.startSecond, ...textFields(draft.values) }
@@ -95,4 +101,77 @@ export function storyboardPositions(cuts: ScriptCut[], order: number[]) {
     position += cut.endSecond - cut.startSecond;
     return { index, start, offset: cut.startSecond - start };
   });
+}
+
+export type ScriptConflict = { field: string; mine: string; latest: string };
+const names: Record<string, string> = {
+  title: '제목',
+  place: '장소',
+  scene: '장면 설명',
+  motion: '연출',
+  lyric: '가사',
+  continuePrevious: '장면 연결',
+  musicStyle: '음악 스타일'
+};
+function describe(value: unknown) {
+  return typeof value === 'boolean'
+    ? value
+      ? '연결'
+      : '분리'
+    : String(value ?? '없음');
+}
+
+// Merge only fields changed in this tab. A changed location or a moved cut
+// requires an explicit choice instead of copying text onto an unrelated scene.
+export function recoverScript(script: Script, revision: string, raw: string) {
+  const item = JSON.parse(raw);
+  if (!item?.original || item.revision === revision || item.kind === 'order')
+    return null;
+  const draft = restoreStoryboard(
+    script,
+    revision,
+    JSON.stringify({ ...item, revision })
+  );
+  if (!draft || draft.kind === 'order') return null;
+  const original = item.original;
+  const conflicts: ScriptConflict[] = [];
+  const cut =
+    draft.kind === 'cut'
+      ? script.cuts.find((c) => c.startSecond === draft.values.startSecond)
+      : null;
+  const remote = cut
+    ? textFields(cut)
+    : { title: script.title, musicStyle: script.musicStyle };
+  const fields = draft.kind === 'cut' ? textFields(draft.values) : draft.values;
+  const changes: Record<string, unknown> = {};
+  for (const [key, mine] of Object.entries(fields)) {
+    if (mine === original[key]) continue;
+    const latest = Reflect.get(remote, key);
+    if (mine === latest) continue;
+    changes[key] = mine;
+    if (
+      original[key] !== latest ||
+      (cut && (original.place !== cut.place || original.title !== cut.title))
+    ) {
+      conflicts.push({
+        field: names[key],
+        mine: describe(mine),
+        latest: describe(latest)
+      });
+    }
+  }
+  if (!Object.keys(changes).length) return null;
+  const merged: ScriptDraft =
+    draft.kind === 'cut'
+      ? { kind: 'cut', revision, values: { ...cut!, ...changes } }
+      : {
+          kind: 'details',
+          revision,
+          values: {
+            title: script.title,
+            musicStyle: script.musicStyle,
+            ...changes
+          }
+        };
+  return { draft: merged, conflicts };
 }

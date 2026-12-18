@@ -6,6 +6,7 @@ import type { Script } from '#shared/studio';
 import {
   restoreStoryboard,
   serializeStoryboard,
+  recoverScript,
   storyboardPositions
 } from '#shared/storyboard';
 
@@ -187,4 +188,27 @@ describe('studio script photos', async () => {
     expect(html).toContain('AI 생성 이미지 · OpenAI');
     expect(html).not.toContain('href="urn:hype:reference:');
   });
+});
+
+it('rebases edits after a concurrent save without dropping unrelated fields', () => {
+  const raw = serializeStoryboard(script, 'one', {
+    kind: 'cut',
+    revision: 'one',
+    values: { ...script.cuts[0], scene: '새 문장' }
+  })!;
+  const latest = {
+    ...script,
+    title: '다른 제목',
+    cuts: script.cuts.map((c) => ({ ...c, motion: '새 연출' }))
+  };
+  const result = recoverScript(latest, 'two', raw)!;
+  expect(result.conflicts).toHaveLength(0);
+  expect(result.draft.values).toMatchObject({
+    motion: '새 연출',
+    scene: '새 문장'
+  });
+  latest.cuts[0].scene = '겹친 문장';
+  expect(recoverScript(latest, 'two', raw)?.conflicts).toEqual([
+    { mine: '새 문장', latest: '겹친 문장', field: '장면 설명' }
+  ]);
 });

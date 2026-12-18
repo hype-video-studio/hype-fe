@@ -8,6 +8,8 @@ import {
 import { EDITOR_FPS } from '#shared/studio-audio';
 import {
   restoreStoryboard,
+  recoverScript,
+  type ScriptConflict,
   serializeStoryboard,
   storyboardPositions,
   type StoryboardDraft
@@ -22,6 +24,8 @@ export function useStoryboardDraft(props: {
   const revision = computed(() =>
     props.script && props.view.scriptEditable ? props.view.scriptRevision : null
   );
+  const conflicts = shallowRef<ScriptConflict[]>([]);
+  const recovered = shallowRef(false);
   const pending = shallowRef<StoryboardDraft | null>(null);
 
   onMounted(() =>
@@ -29,12 +33,21 @@ export function useStoryboardDraft(props: {
       [storageKey, revision],
       ([key, version]) => {
         pending.value = null;
+        conflicts.value = [];
+        recovered.value = false;
         if (!version || !props.script) return;
         try {
           const raw = sessionStorage.getItem(key);
           if (!raw) return;
           pending.value = restoreStoryboard(props.script, version, raw);
-          if (!pending.value) sessionStorage.removeItem(key);
+          if (!pending.value) {
+            const merge = recoverScript(props.script, version, raw);
+            if (merge) {
+              pending.value = merge.draft;
+              conflicts.value = merge.conflicts;
+              recovered.value = true;
+            } else sessionStorage.removeItem(key);
+          }
         } catch {
           // Explicit saves work even if storage is unavailable or corrupted.
         }
@@ -45,6 +58,8 @@ export function useStoryboardDraft(props: {
 
   function update(next: StoryboardDraft | null) {
     pending.value = next;
+    recovered.value = false;
+    conflicts.value = [];
     if (!props.script || !revision.value) return;
     try {
       const raw = serializeStoryboard(props.script, revision.value, next);
@@ -90,5 +105,13 @@ export function useStoryboardDraft(props: {
     const clip = positions.value.find((item) => item.index === index);
     return seconds - (clip?.offset ?? 0);
   }
-  return { draft, storyboardDirty, storyboardOrder, sourceTime, previewTime };
+  return {
+    draft,
+    storyboardDirty,
+    storyboardOrder,
+    sourceTime,
+    previewTime,
+    conflicts,
+    recovered
+  };
 }

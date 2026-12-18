@@ -5,7 +5,7 @@ import { ArrowUpRight, LoaderCircle, Upload } from '@lucide/vue';
 import { timecode, type Script, type ScriptCut } from '#shared/studio';
 import StudioPhotoChoices from '~/components/editor/StudioPhotoChoices.vue';
 import type { ScriptDraft } from '#shared/studio';
-import { scriptChanged } from '#shared/storyboard';
+import { storyboardPositions, scriptChanged } from '#shared/storyboard';
 const field =
   'mt-1 block w-full rounded-md border border-(--edit-separator) bg-black/20 px-2 py-1.5 text-sm text-[CanvasText] outline-offset-2 focus-visible:outline-(--edit-accent)';
 const label = 'block text-xs text-(--edit-secondary)';
@@ -14,6 +14,7 @@ const editButton =
 type Props = {
   script: Script;
   active: number;
+  order?: number[];
   revision: string | null;
   draft: ScriptDraft | null;
   editable: boolean;
@@ -127,7 +128,11 @@ function finishEdit() {
   void props.onSave(next, draft.revision);
 }
 const scriptCuts = computed(() =>
-  props.script.cuts.map((saved, index) => {
+  storyboardPositions(
+    props.script.cuts,
+    props.order ?? props.script.cuts.map((_, i) => i)
+  ).map(({ index, start }) => {
+    const saved = props.script.cuts[index];
     const editingCut =
       props.draft?.kind === 'cut' && target.value === saved.startSecond;
     const cut = editingCut ? props.draft.values : saved;
@@ -143,6 +148,7 @@ const scriptCuts = computed(() =>
         : '사용 가능한 사진 없음';
     return {
       saved,
+      start,
       index,
       editingCut,
       cut,
@@ -244,6 +250,7 @@ function checkPhoto(image: unknown, index: number) {
     <li
       v-for="{
         saved,
+        start,
         index,
         editingCut,
         cut,
@@ -296,8 +303,10 @@ function checkPhoto(image: unknown, index: number) {
             }}</span
             ><span
               class="block text-xs tabular-nums text-(--edit-secondary) whitespace-nowrap"
-              ><span>{{ timecode(saved.startSecond) }}</span
-              >–<span>{{ timecode(saved.endSecond) }}</span></span
+              ><span>{{ timecode(start) }}</span
+              >–<span>{{
+                timecode(start + saved.endSecond - saved.startSecond)
+              }}</span></span
             ></span
           ></button
         ><button
