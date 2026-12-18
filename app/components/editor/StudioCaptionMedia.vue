@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { sameCue, type CaptionForm } from '~/utils/captionForm';
-import { EDITOR_FPS, TOTAL_FRAMES } from '#shared/studio-audio';
+import { computed, ref, nextTick, watchPostEffect } from 'vue';
+import { insertionAt, sameCue, type CaptionForm } from '~/utils/captionForm';
+import { EDITOR_FPS } from '#shared/studio-audio';
 import {
   CAPTION_MEDIA_DRAG,
   parseCaptionFile,
@@ -35,13 +35,16 @@ const showImport = ref(false);
 const button =
   'min-h-8 cursor-pointer rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-(--edit-accent) disabled:opacity-40';
 const seconds = (frame: number) => Number((frame / EDITOR_FPS).toFixed(3));
-const newStart = computed(() => {
-  const covering = props.cues.find(
-    (cue) => cue.startFrame <= props.frame && props.frame < cue.endFrame
-  );
-  return covering?.endFrame ?? props.frame;
+const insertion = computed(() => insertionAt(props.cues, props.frame));
+const alert = ref<HTMLParagraphElement>();
+watchPostEffect(() => {
+  if (props.placementError && draft.value) alert.value?.focus();
 });
 function edit(cue: CaptionCue) {
+  if (draft.value?.source && sameCue(cue, draft.value.source)) {
+    inputText.value?.focus();
+    return;
+  }
   if (!props.apply()) return;
   showImport.value = showReset.value = false;
   draft.value = {
@@ -70,22 +73,36 @@ function startDrag(event: DragEvent, cue: CaptionCue) {
   event.dataTransfer.effectAllowed = 'move';
   event.dataTransfer.setData(CAPTION_MEDIA_DRAG, JSON.stringify(payload));
 }
-function add() {
+async function add() {
   if (!props.apply()) return;
+  await nextTick();
+  const change = insertion.value;
+  if (!change) return;
   showImport.value = showReset.value = false;
-  const start = newStart.value;
-  const next =
-    props.cues.find((cue) => cue.startFrame >= start)?.startFrame ??
-    TOTAL_FRAMES;
-  if (next <= start) return;
-  draft.value = {
-    source: null,
-    start: seconds(start),
-    end: seconds(Math.min(start + EDITOR_FPS * 2, next)),
-    text: ''
-  };
   error.value = '';
+  if (change.kind === 'split') {
+    const { current, boundary } = change;
+    const next = { ...current, startFrame: boundary };
+    emit(
+      'change',
+      props.cues.flatMap((c) =>
+        c === current ? [{ ...c, endFrame: boundary }, next] : [c]
+      )
+    );
+    edit(next);
+  } else {
+    draft.value = {
+      source: null,
+      start: seconds(change.start),
+      end: seconds(change.end),
+      text: ''
+    };
+    emit('seek', change.start);
+  }
+  await nextTick();
+  inputText.value?.select();
 }
+const inputText = ref<HTMLTextAreaElement>();
 async function importFile(event: Event) {
   const control = event.currentTarget as HTMLInputElement;
   const file = control.files?.[0];
@@ -113,10 +130,14 @@ async function importFile(event: Event) {
       <button
         type="button"
         :class="button"
-        :disabled="busy || newStart >= TOTAL_FRAMES || cues.length >= 80"
+        :disabled="busy || !insertion"
         @click="add"
       >
-        자막 추가
+        {{
+          insertion?.kind === 'split'
+            ? seconds(insertion.boundary) + '초에서 나누기'
+            : '자막 추가'
+        }}
       </button>
       <button
         type="button"
@@ -214,6 +235,7 @@ async function importFile(event: Event) {
       </div>
       <label class="block"
         >문구<textarea
+          ref="inputText"
           v-model="draft.text"
           required
           maxlength="300"
@@ -258,7 +280,13 @@ async function importFile(event: Event) {
         </button>
       </div>
     </form>
-    <p v-if="error || placementError" role="alert" class="text-red-300">
+    <p
+      ref="alert"
+      v-if="error || placementError"
+      tabindex="-1"
+      role="alert"
+      class="text-red-300"
+    >
       {{ error || placementError }}
     </p>
     <ol

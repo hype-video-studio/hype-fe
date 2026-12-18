@@ -365,23 +365,29 @@ export function normalizeCaptionTrack(captions: CaptionCue[]) {
         .join('\n')
     }))
     .sort((a, b) => a.startFrame - b.startFrame);
-  if (
-    ordered.length > 80 ||
-    ordered.some(
-      (cue, index) =>
-        !Number.isInteger(cue.startFrame) ||
-        !Number.isInteger(cue.endFrame) ||
-        cue.startFrame < (ordered[index - 1]?.endFrame ?? 0) ||
-        cue.startFrame >= cue.endFrame ||
-        cue.endFrame > TOTAL_FRAMES ||
-        !cue.text ||
-        cue.text.length > 300 ||
-        /[^\P{Cc}\n\t]/u.test(cue.text)
+  if (ordered.length > 80) throw Error('자막은 80개까지 넣을 수 있어요.');
+  for (const [i, cue] of ordered.entries()) {
+    const label = `${i + 1}번 자막`;
+    if (!cue.text) throw Error(`${label} 문구를 입력해 주세요.`);
+    if (cue.text.length > 300)
+      throw Error(`${label} 문구를 300자 이내로 줄여 주세요.`);
+    if (/[^\P{Cc}\n\t]/u.test(cue.text))
+      throw Error(`${label} 문구에서 제어 문자를 지워 주세요.`);
+    if (
+      !Number.isInteger(cue.startFrame) ||
+      !Number.isInteger(cue.endFrame) ||
+      cue.startFrame < 0 ||
+      cue.endFrame > TOTAL_FRAMES
     )
-  )
-    throw Error(
-      '자막 시간을 0~30초 안에서 겹치지 않게 설정하고 문구는 300자 이내로 입력해 주세요.'
-    );
+      throw Error(`${label} 시간을 0~30초 안에서 설정해 주세요.`);
+    if (cue.startFrame >= cue.endFrame)
+      throw Error(`${label} 끝 시간을 시작 시간보다 늦게 설정해 주세요.`);
+    const prev = ordered[i - 1];
+    if (prev && cue.startFrame < prev.endFrame)
+      throw Error(
+        `${i}번과 ${i + 1}번 자막이 겹쳐요. ${Number((cue.startFrame / EDITOR_FPS).toFixed(3))}~${Number((Math.min(prev.endFrame, cue.endFrame) / EDITOR_FPS).toFixed(3))}초 구간이 겹치지 않게 조정해 주세요.`
+      );
+  }
   return ordered;
 }
 

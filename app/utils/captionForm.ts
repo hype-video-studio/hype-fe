@@ -1,4 +1,4 @@
-import { EDITOR_FPS } from '#shared/studio-audio';
+import { EDITOR_FPS, TOTAL_FRAMES } from '#shared/studio-audio';
 import {
   normalizeCaptionTrack,
   type CaptionCue
@@ -48,4 +48,32 @@ export function replaceCue(track: CaptionCue[], form: CaptionForm) {
       text
     }
   ]);
+}
+
+// A fully captioned film has no blank space for a new cue. Offer a split in place.
+export function insertionAt(track: CaptionCue[], frame: number) {
+  if (track.length >= 80 || frame < 0 || frame >= TOTAL_FRAMES) return null;
+  const current = track.find(
+    (c) => c.startFrame <= frame && frame < c.endFrame
+  );
+  if (current && current.endFrame - current.startFrame > 1) {
+    const boundary =
+      frame > current.startFrame
+        ? frame
+        : Math.floor((current.startFrame + current.endFrame) / 2);
+    return { kind: 'split' as const, current, boundary };
+  }
+  let start = frame;
+  for (const cue of track) {
+    if (cue.endFrame <= start) continue;
+    if (cue.startFrame > start) break;
+    start = cue.endFrame;
+  }
+  if (start >= TOTAL_FRAMES) return null;
+  const next = track.find((c) => c.startFrame > start);
+  return {
+    kind: 'add' as const,
+    start,
+    end: Math.min(start + 2 * EDITOR_FPS, next?.startFrame ?? TOTAL_FRAMES)
+  };
 }

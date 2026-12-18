@@ -498,9 +498,14 @@ function applyCaption() {
   if (pictureTimeline.conflict || timelineBusy.value || !pictureTimeline.draft)
     return false;
   if (flushCaption(updateCaptions)) return true;
-  mediaTab.value = 'caption';
-  if (!desktop.value) mobileTool.value = 'caption';
+  openCaptionEditor();
   return false;
+}
+function openCaptionEditor() {
+  mediaTab.value = 'caption';
+  historyTrack.value = 'picture';
+  captionVisible.value = true;
+  if (!desktop.value) mobileTool.value = 'caption';
 }
 const captionsEnabled = computed(
   () => pictureTimeline.draft?.captionsEnabled !== false
@@ -576,9 +581,7 @@ function switchMobileTool(tool: MobileTool) {
     mediaTab.value = 'audio';
     historyTrack.value = 'audio';
   } else if (tool === 'caption') {
-    mediaTab.value = 'caption';
-    historyTrack.value = 'picture';
-    captionVisible.value = true;
+    openCaptionEditor();
   } else if (tool === 'media') {
     if (mediaTab.value === 'audio' || mediaTab.value === 'caption')
       mediaTab.value = pictureTimeline.view ? 'visual' : 'video';
@@ -1750,11 +1753,7 @@ async function dropMediaFiles(event: DragEvent) {
             v-if="pictureTimeline.view"
             type="button"
             :aria-pressed="mediaTab === 'caption'"
-            @click="
-              mediaTab = 'caption';
-              historyTrack = 'picture';
-              captionVisible = true;
-            "
+            @click="openCaptionEditor"
             class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
           >
             자막<span
@@ -3147,11 +3146,7 @@ async function dropMediaFiles(event: DragEvent) {
                     type="button"
                     class="cursor-pointer py-1 hover:underline focus-visible:outline-(--edit-accent)"
                     aria-label="자막 편집 열기"
-                    @click="
-                      desktop
-                        ? (mediaTab = 'caption')
-                        : switchMobileTool('caption')
-                    "
+                    @click="openCaptionEditor"
                   >
                     자막
                   </button>
