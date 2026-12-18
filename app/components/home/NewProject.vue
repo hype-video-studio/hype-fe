@@ -29,7 +29,8 @@ const project = ref(''),
   error = ref(''),
   working = ref(false),
   mode = ref<'sample' | 'files'>('files');
-const keepSound = ref(true);
+const keepSound = ref(true),
+  fileCaptions = ref(false);
 const clips = ref<{ file: File; url: string; video: boolean }[]>([]);
 const bytes = computed(() => clips.value.reduce((s, x) => s + x.file.size, 0));
 function remove(i: number) {
@@ -72,6 +73,7 @@ function add(files: FileList | null) {
       error.value = '한 번에 최대 8개, 합계 120MB까지 선택할 수 있어요.';
       break;
     }
+    if (!clips.value.length) fileCaptions.value = false;
     clips.value.push({ file, url: URL.createObjectURL(file), video });
     if (!project.value)
       project.value = file.name.replace(/\.[^.]+$/, '').slice(0, 100);
@@ -96,6 +98,7 @@ async function create() {
     sample ? '경주, 바다에서 월정교까지' : project.value.trim()
   );
   form.append('sample', String(sample));
+  if (!sample && fileCaptions.value) form.append('fileCaptions', 'true');
   if (!sample && keepSound.value && clips.value.some((c) => c.video))
     form.append('keepSound', 'true');
   if (!sample) for (const clip of clips.value) form.append('files', clip.file);
@@ -307,7 +310,16 @@ async function create() {
             class="size-4 accent-sky-400"
           />MP4 원본 소리 포함</label
         >
-        <p class="mt-3 text-sm leading-relaxed text-slate-300">
+        <label
+          v-if="clips.length"
+          class="flex min-h-10 items-center gap-2 text-sm font-medium"
+          ><input
+            type="checkbox"
+            v-model="fileCaptions"
+            class="size-4 accent-sky-400"
+          />파일명을 자막으로 사용</label
+        >
+        <p class="mt-2 text-sm leading-relaxed text-slate-300">
           선택한 순서대로 30초를 나눠 배치해요. 영상은 길면 앞부분을 쓰고 짧으면
           반복해요.
           {{
