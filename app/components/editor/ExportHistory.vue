@@ -87,7 +87,7 @@ async function copy(id: string) {
 <template>
   <section
     aria-label="내보낸 기록"
-    class="min-h-0 overflow-y-auto overscroll-contain p-4 text-sm leading-relaxed text-slate-300"
+    class="min-h-0 overflow-y-auto overscroll-contain p-4 text-sm leading-relaxed text-zinc-300"
   >
     <p>
       ZIP에는 MP4와 사용한 자막·출처가 들어 있어요. 사본으로 열면 원본을
@@ -119,7 +119,7 @@ async function copy(id: string) {
           <span class="font-medium text-white tabular-nums">{{
             stamp.format(entry.savedAt)
           }}</span>
-          <code class="text-slate-300">{{ entry.id.slice(0, 8) }}</code>
+          <code class="text-zinc-300">{{ entry.id.slice(0, 8) }}</code>
         </div>
         <p>
           장면 {{ entry.shots }}개 · 추가 음악 {{ entry.music }}개 ·
@@ -131,7 +131,7 @@ async function copy(id: string) {
               : '자막 없음'
           }}
         </p>
-        <div class="flex flex-wrap gap-x-4 font-medium text-sky-200">
+        <div class="flex flex-wrap gap-x-4 font-medium text-[#8bc7ff]">
           <a
             :href="endpoint + '/' + entry.id + '/bundle'"
             download

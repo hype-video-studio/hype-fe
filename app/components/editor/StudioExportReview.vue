@@ -116,11 +116,11 @@ function saveCredits() {
   <dialog
     ref="dialog"
     aria-labelledby="export-title"
-    class="fixed inset-0 m-auto w-[min(520px,94vw)] overflow-hidden rounded-2xl border border-slate-600 shadow-xl"
+    class="fixed inset-0 m-auto w-[min(520px,94vw)] overflow-hidden rounded-2xl border border-white/15 shadow-xl"
   >
     <div class="flex max-h-[92dvh] flex-col">
       <header
-        class="flex shrink-0 items-center gap-3 border-b border-slate-700 py-3 pr-2 pl-5"
+        class="flex shrink-0 items-center gap-3 border-b border-white/10 py-3 pr-2 pl-5"
       >
         <h2 id="export-title" class="flex-1 text-lg font-bold">
           {{ history ? '내보낸 기록' : '내보내기 확인' }}
@@ -129,14 +129,14 @@ function saveCredits() {
           v-if="studio"
           :disabled="busy"
           type="button"
-          class="min-h-10 text-sm font-medium text-sky-200 underline-offset-4 hover:underline disabled:opacity-50"
+          class="min-h-10 text-sm font-medium text-[#8bc7ff] underline-offset-4 hover:underline disabled:opacity-50"
           @click="history = !history"
         >
           {{ history ? '새로 저장' : '내보낸 기록' }}
         </button>
         <button
           type="button"
-          class="grid size-10 place-items-center rounded-lg hover:bg-slate-700"
+          class="grid size-10 place-items-center rounded-lg hover:bg-zinc-800"
           aria-label="닫기"
           @click="dialog?.close()"
         >
@@ -150,14 +150,14 @@ function saveCredits() {
       />
       <template v-else>
         <div
-          class="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-5 text-sm leading-relaxed text-slate-300"
+          class="min-h-0 space-y-4 overflow-y-auto overscroll-contain p-5 text-sm leading-relaxed text-zinc-300"
         >
           <div>
             <h3 class="mb-1 text-base font-semibold break-words text-white">
               {{ script?.title || '편집 영상' }}
             </h3>
             <p
-              class="flex flex-wrap items-center gap-x-2 text-[15px] font-medium text-sky-200 tabular-nums"
+              class="flex flex-wrap items-center gap-x-2 text-[15px] font-medium text-[#8bc7ff] tabular-nums"
             >
               <span>MP4 · 30초</span><span>720 × 1280 · 24 fps</span>
             </p>
@@ -168,7 +168,7 @@ function saveCredits() {
               ><span v-if="overlays">겹치기 {{ overlays }}개</span>
             </p>
           </div>
-          <div class="border-t border-slate-700 pt-4">
+          <div class="border-t border-white/10 pt-4">
             <h3 class="mb-2 flex items-center gap-2 font-semibold text-white">
               <AudioLines :size="17" />최종 소리
             </h3>
@@ -182,12 +182,12 @@ function saveCredits() {
               }}
               · 추가 음악 {{ mix.active }}개 재생
             </p>
-            <p v-if="mix.location.length" class="mt-1 text-sky-200">
+            <p v-if="mix.location.length" class="mt-1 text-[#8bc7ff]">
               현장음 구간 {{ mix.location.join(', ') }}
             </p>
             <ul
               v-if="mix.tracks.length"
-              class="my-2 divide-y divide-slate-700 rounded-lg bg-[#121725] px-3"
+              class="my-2 divide-y divide-slate-700 rounded-lg bg-[#17171c] px-3"
             >
               <li
                 v-for="track in mix.tracks"
@@ -209,11 +209,11 @@ function saveCredits() {
             <p v-else-if="mix.gaps.length" class="mt-1.5 text-amber-200">
               무음 구간 {{ mix.gaps.join(', ') }}
             </p>
-            <p v-if="mix.overlaps.length" class="mt-1.5 text-sky-200">
+            <p v-if="mix.overlaps.length" class="mt-1.5 text-[#8bc7ff]">
               소리가 겹치는 구간 {{ mix.overlaps.join(', ') }}
             </p>
           </div>
-          <div class="border-t border-slate-700 pt-4">
+          <div class="border-t border-white/10 pt-4">
             <h3 class="flex items-center gap-2 font-semibold text-white">
               <Captions :size="17" />{{
                 captions ? '자막 ' + captions + '개' : '추가 자막 없음'
@@ -240,7 +240,7 @@ function saveCredits() {
                   :value="false"
                   class="size-4 accent-sky-400"
                 />MP4와 자막 따로 저장
-                <span class="text-xs text-sky-200">빠른 저장</span></label
+                <span class="text-xs text-[#8bc7ff]">빠른 저장</span></label
               >
               <p v-if="previewHidden && burn" class="mb-1 text-amber-200">
                 미리보기에서 숨긴 자막도 영상에 들어가요.
@@ -281,7 +281,7 @@ function saveCredits() {
           </section>
           <div
             v-if="credits.items.length || credits.sample"
-            class="flex flex-wrap items-center gap-x-4 border-t border-slate-700 pt-2 text-sky-200"
+            class="flex flex-wrap items-center gap-x-4 border-t border-white/10 pt-2 text-[#8bc7ff]"
           >
             <a
               v-if="credits.sample"
@@ -300,11 +300,11 @@ function saveCredits() {
             </button>
           </div>
         </div>
-        <div class="shrink-0 border-t border-slate-700 bg-[#171c2a] p-4">
+        <div class="shrink-0 border-t border-white/10 bg-[#1c1c1e] p-4">
           <p
             v-if="busy"
             role="status"
-            class="mb-3 flex items-center gap-2 text-sm text-sky-200"
+            class="mb-3 flex items-center gap-2 text-sm text-[#8bc7ff]"
           >
             <LoaderCircle class="motion-safe:animate-spin" :size="15" />{{
               mixing ? 'MP4 만드는 중' : '변경 사항 저장 중'
@@ -318,7 +318,7 @@ function saveCredits() {
           >
             {{ error }}
           </p>
-          <p v-else-if="dirty" class="mb-3 text-sm text-slate-300">
+          <p v-else-if="dirty" class="mb-3 text-sm text-zinc-300">
             저장하지 않은 편집 내용도 함께 저장해요.
           </p>
           <label
@@ -330,7 +330,7 @@ function saveCredits() {
               :disabled="busy"
               class="size-4 accent-sky-400"
             />ZIP으로 묶기
-            <span class="text-xs text-slate-300"
+            <span class="text-xs text-zinc-300"
               >MP4{{ captions ? ' · VTT' : ''
               }}{{
                 credits.items.length || credits.sample ? ' · 출처' : ''

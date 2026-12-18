@@ -56,7 +56,7 @@ const items = computed(
 </script>
 <template>
   <nav
-    class="mobile-studio-nav flex w-full shrink-0 border-t border-slate-700 bg-[#11141f] pb-[env(safe-area-inset-bottom)]"
+    class="mobile-studio-nav flex w-full shrink-0 border-t border-white/10 bg-[#101013] pb-[env(safe-area-inset-bottom)]"
     aria-label="편집 도구"
   >
     <template v-for="item in items" :key="item.key">
@@ -65,7 +65,7 @@ const items = computed(
         type="button"
         :aria-label="item.label"
         :aria-pressed="current === item.key"
-        class="relative grid min-h-14 min-w-0 flex-1 content-center justify-items-center gap-1 border-t-2 border-transparent text-xs font-semibold text-slate-300 aria-pressed:border-blue-300 aria-pressed:bg-[#23324d] aria-pressed:text-white"
+        class="relative grid min-h-14 min-w-0 flex-1 content-center justify-items-center gap-1 border-t-2 border-transparent text-xs font-semibold text-zinc-300 aria-pressed:border-blue-300 aria-pressed:bg-[#2c2c2e] aria-pressed:text-white"
         @click="$emit('open', item.key)"
       >
         <component :is="item.icon" :size="18" aria-hidden="true" />

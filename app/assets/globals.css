@@ -2,11 +2,9 @@
 @source '../../nuxt.config.ts';
 
 @theme {
-  --font-sans:
-    'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Malgun Gothic',
-    system-ui, sans-serif;
+  --font-sans: system-ui, sans-serif;
   --color-background: #0a0a0a;
-  --color-surface-outer: #10141f;
+  --color-surface-outer: #101013;
   --color-foreground: #ededed;
   --animate-hero-matrix-tilt: hero-matrix-tilt 4s ease-in-out infinite alternate;
   --animate-hero-matrix-sweep: hero-matrix-sweep 6s ease-in-out infinite;
@@ -49,17 +47,11 @@
 }
 
 :root {
-  --ink-muted: #b8c1d6;
-  --focus: #92beff;
-  --work: #1c2231;
-  --blue: #3468db;
-  --hype: #f456ad;
+  --focus: #92caff;
+  --work: #2c2c2e;
+  --blue: #0091ff;
 }
 html {
-  background: #11141f;
-  color: #f5f7ff;
-  letter-spacing: -0.018em;
-  word-break: keep-all;
   overflow-wrap: anywhere;
 }
 button:not(:disabled),
@@ -71,11 +63,12 @@ summary {
   outline-offset: 3px;
 }
 dialog {
-  color: #f5f7ff;
-  background: #1c2231;
+  color: #ededed;
+  background: #202027;
+  word-break: keep-all;
 }
 dialog::backdrop {
-  background: rgb(4 8 16/0.76);
+  background: rgb(0 0 0 / 0.72);
 }
 .hype-primary,
 .hype-secondary {
@@ -83,36 +76,36 @@ dialog::backdrop {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  font-weight: 650;
+  min-height: 44px;
   font-size: 14px;
-  min-height: 42px;
-  padding: 8px 16px;
-  border-radius: 10px;
+  padding: 8px 20px;
+  border-radius: 999px;
   line-height: 1.4;
+  font-weight: 600;
   transition: background-color 0.14s;
 }
 .hype-primary {
   background: var(--blue);
-  color: white;
-}
-.hype-secondary {
-  background: #273046;
-  color: #f4f7ff;
-  border: 1px solid #3b4865;
+  color: #09090b;
 }
 .hype-primary:enabled:hover,
 a.hype-primary:hover {
-  background: #265acb;
+  background: #269fff;
+}
+.hype-secondary {
+  background: #29292e;
+  color: white;
+  border: 1px solid #49494e;
 }
 .hype-secondary:enabled:hover,
 a.hype-secondary:hover {
-  background: #354463;
+  background: #3b3b40;
 }
 .hype-primary:disabled,
 .hype-secondary:disabled {
   cursor: default;
-  color: #b9c5dd;
-  background: #3a475f;
+  color: #bbb;
+  background: #36363b;
 }
 @media (max-width: 440px) {
   .hype-primary,

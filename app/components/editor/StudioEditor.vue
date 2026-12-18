@@ -1657,7 +1657,7 @@ async function dropMediaFiles(event: DragEvent) {
   >
     <div
       v-if="!desktop"
-      class="mobile-studio-top flex min-h-11 shrink-0 items-center gap-2 border-t border-slate-700 px-2 text-[13px]"
+      class="mobile-studio-top flex min-h-11 shrink-0 items-center gap-2 border-t border-white/10 px-2 text-[13px]"
     >
       <button
         v-if="mobileTool !== 'viewer'"
@@ -1684,7 +1684,7 @@ async function dropMediaFiles(event: DragEvent) {
         @input="seek(($event.currentTarget as HTMLInputElement).valueAsNumber)"
         class="h-8 min-w-10 flex-1 accent-blue-400"
       />
-      <span class="text-slate-300 tabular-nums">00:30</span>
+      <span class="text-zinc-300 tabular-nums">00:30</span>
       <button
         v-if="
           (pictureTimeline.view || audioEditor.ready) &&
@@ -1692,7 +1692,7 @@ async function dropMediaFiles(event: DragEvent) {
           mobileTool !== 'timeline'
         "
         type="button"
-        class="min-h-10 shrink-0 rounded-md px-1.5 text-sm font-semibold text-sky-200 disabled:text-slate-400"
+        class="min-h-10 shrink-0 rounded-md px-1.5 text-sm font-semibold text-[#8bc7ff] disabled:text-zinc-400"
         :disabled="timelineBusy || (!canSavePicture && !canSaveAudio)"
         @click="saveTimeline"
       >
@@ -1850,7 +1850,7 @@ async function dropMediaFiles(event: DragEvent) {
           data-mobile-music
           class="mx-3 mb-3 max-h-[54%] shrink-0 overflow-auto border-b border-white/10 pb-2"
         >
-          <p class="text-sm text-slate-300">
+          <p class="text-sm text-zinc-300">
             {{ originalLabel ?? '원본 무음' }}
             · 추가 음악
             {{
@@ -2231,7 +2231,7 @@ async function dropMediaFiles(event: DragEvent) {
             >
               <b>{{ diff.field }}</b>
               <p>다른 창 · {{ diff.latest }}</p>
-              <p class="text-sky-200">이 창 · {{ diff.mine }}</p>
+              <p class="text-[#8bc7ff]">이 창 · {{ diff.mine }}</p>
             </div>
             <button :class="action" @click="editDraft(draft)">
               이 창의 변경 검토하기
@@ -2243,13 +2243,13 @@ async function dropMediaFiles(event: DragEvent) {
           <p
             v-else-if="recovered"
             role="status"
-            class="mb-2 text-sm text-sky-200"
+            class="mb-2 text-sm text-[#8bc7ff]"
           >
             최신 대본에 이 창의 수정 내용을 복구했어요. 확인 후 저장해 주세요.
           </p>
           <p
             v-if="storyboardDirty"
-            class="mb-2 text-sm text-sky-200"
+            class="mb-2 text-sm text-[#8bc7ff]"
             role="status"
           >
             변경한 순서로 미리 보는 중이에요.
@@ -2442,7 +2442,7 @@ async function dropMediaFiles(event: DragEvent) {
           </p>
           <output
             v-if="view.localMode && busy"
-            class="block text-sm text-sky-200"
+            class="block text-sm text-[#8bc7ff]"
             >이 PC에서 사진과 소리를 합치고 있어요…</output
           >
           <output v-else-if="busy" class="block text-xs text-(--edit-secondary)"
@@ -2531,7 +2531,7 @@ async function dropMediaFiles(event: DragEvent) {
           >
             <span
               v-if="view.status === 'VIDEO_FAILED'"
-              class="mb-1 block text-sky-200"
+              class="mb-1 block text-[#8bc7ff]"
             >
               이전 생성이 중단됐어요. 저장된 사진을 사용해 이 PC에서 이어서 만들
               수 있어요.
@@ -2722,7 +2722,7 @@ async function dropMediaFiles(event: DragEvent) {
           <button
             v-if="complete && needsPictureRender"
             type="button"
-            class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-blue-200 hover:bg-white/10"
+            class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-[#8bc7ff] hover:bg-white/10"
             @click="inspectPicture"
             title="원본 효과와 전환을 반영해 영상을 렌더링합니다"
           >
@@ -2730,7 +2730,7 @@ async function dropMediaFiles(event: DragEvent) {
           </button>
           <span
             v-else-if="renderedPicture"
-            class="text-xs text-sky-200"
+            class="text-xs text-[#8bc7ff]"
             role="status"
             >정밀 미리보기 준비됨</span
           >
@@ -3469,7 +3469,7 @@ async function dropMediaFiles(event: DragEvent) {
                         : '배경음악'
                     : '원본 무음'
             }}</span
-            ><span v-if="audioEditor.draft.clips.length" class="text-sky-200"
+            ><span v-if="audioEditor.draft.clips.length" class="text-[#8bc7ff]"
               >추가 음악
               {{
                 audioEditor.draft.clips.filter((c) => !c.muted && c.volume > 0)

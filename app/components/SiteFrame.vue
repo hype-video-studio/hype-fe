@@ -15,10 +15,10 @@ const { data: email } = await useFetch('/api/account');
 <template>
   <SiteHeader :email="email ?? null" />
   <div
-    class="flex min-h-0 min-w-0 flex-1 flex-col bg-surface-outer min-[961px]:has-[[data-edit-workspace]:not([data-mobile-tool])]:px-3"
+    class="flex min-h-0 min-w-0 flex-1 flex-col bg-surface-outer p-3 has-[[data-mobile-tool]]:p-0"
   >
     <main
-      class="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain bg-[#11141f] px-4 pt-6 pb-[max(24px,env(safe-area-inset-bottom))] [scrollbar-color:rgb(216_223_237_/_30%)_transparent] [scrollbar-gutter:stable] has-[[data-edit-workspace]]:[scrollbar-gutter:auto] has-[[data-edit-workspace]]:p-0 [scrollbar-width:thin] sm:px-5 sm:pt-10 sm:pb-[max(40px,env(safe-area-inset-bottom))]"
+      class="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain rounded-[12px] has-[[data-mobile-tool]]:rounded-none bg-[#17171c] px-4 pt-6 pb-[max(24px,env(safe-area-inset-bottom))] [scrollbar-color:rgb(216_223_237_/_30%)_transparent] [scrollbar-gutter:stable] has-[[data-edit-workspace]]:[scrollbar-gutter:auto] has-[[data-edit-workspace]]:p-0 [scrollbar-width:thin] sm:px-5 sm:pt-10 sm:pb-[max(40px,env(safe-area-inset-bottom))]"
     >
       <div
         class="relative flex min-w-0 flex-1 flex-col has-[[data-mobile-tool]]:min-h-0"

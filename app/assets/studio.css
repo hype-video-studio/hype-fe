@@ -1,24 +1,19 @@
-/* Keep the same contrast and controls regardless of the operating system accent. */
+/* Match the graphite editor. Reserve a brighter blue for small text on dark gray. */
 [data-edit-workspace][aria-label] {
-  --edit-panel: #1c2231;
-  --edit-accent: #8fc3ff;
-  --edit-secondary: #bec9dc;
-  --edit-separator: #414b60;
-  color: #f7f9ff;
-  background: #11141f;
+  --edit-panel: #2c2c2e;
+  --edit-accent: #65b4ff;
+  --edit-secondary: #bfbfc1;
+  --edit-separator: #515153;
+  color: white;
+  background: #101013;
 }
 [data-edit-workspace] :is(button, label, a)[class~='bg-(--edit-accent)'] {
-  background-color: #3063d3;
-  color: #fff;
+  background-color: #006de2;
+  color: white;
 }
 [data-edit-workspace] [data-cell] {
-  scrollbar-color: #55627b transparent;
+  scrollbar-color: #616167 transparent;
   scrollbar-width: thin;
-}
-[data-edit-workspace]
-  [data-cell]
-  :is(button, label, input, textarea, summary, select) {
-  font-size: max(13px, 1em);
 }
 [data-edit-workspace]
   [data-cell]
@@ -29,14 +24,6 @@
 [data-edit-workspace] :focus-visible {
   outline: 2px solid #acd4ff;
   outline-offset: 1px;
-}
-[data-edit-workspace] [data-script-scroll] {
-  font-size: 15px;
-  line-height: 1.6;
-  scrollbar-gutter: stable;
-}
-[data-edit-workspace] [data-cell] h2 {
-  font-size: 14px;
 }
 [data-edit-workspace] [data-grid] {
   touch-action: auto;
@@ -184,7 +171,7 @@
   .mobile-studio-top
   [aria-label='영상 내보내기']
   > :first-child {
-  background: #3468db;
+  background: #006de2;
   border-radius: 8px;
   color: white;
   min-width: 34px;

@@ -63,7 +63,7 @@ async function create() {
 <template>
   <button
     type="button"
-    class="ml-auto inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-semibold text-sky-200 hover:bg-white/10"
+    class="ml-auto inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-semibold text-[#8bc7ff] hover:bg-white/10"
     @click="open"
     aria-haspopup="dialog"
     title="원본의 사진과 대본을 새 작업에서 편집"
@@ -73,7 +73,7 @@ async function create() {
   <dialog
     ref="modal"
     :aria-labelledby="heading"
-    class="fixed inset-0 m-auto max-h-[92dvh] w-[min(92vw,420px)] overflow-y-auto rounded-2xl border border-slate-600 bg-[#191f2e] p-5 text-slate-100 backdrop:bg-black/70"
+    class="fixed inset-0 m-auto max-h-[92dvh] w-[min(92vw,420px)] overflow-y-auto rounded-2xl border border-white/15 bg-[#202027] p-5 text-slate-100 backdrop:bg-black/70"
     @cancel="busy && $event.preventDefault()"
   >
     <header class="mb-3 flex items-center justify-between gap-3">
@@ -105,7 +105,7 @@ async function create() {
         합치기 전 순서로 사진과 대본{{ uploadedAudio ? ' · 배경 MP3' : '' }}을
         복사해요. 사진을 바꾸고 컷 순서를 다시 정할 수 있어요.
       </p>
-      <p class="rounded-lg bg-slate-800 p-3 text-slate-200">
+      <p class="rounded-lg bg-zinc-800 p-3 text-slate-200">
         원본과 내보낸 기록은 유지돼요. 타임라인에서 추가한 자막, 음악, 미디어는
         사본에 포함되지 않아요.
       </p>
@@ -115,7 +115,7 @@ async function create() {
           required
           :disabled="busy"
           maxlength="100"
-          class="mt-1.5 w-full rounded-lg border border-slate-500 bg-slate-950/60 px-3 py-2 text-base"
+          class="mt-1.5 w-full rounded-lg border border-white/30 bg-slate-950/60 px-3 py-2 text-base"
       /></label>
       <p v-if="error" role="alert" class="text-rose-200">{{ error }}</p>
       <div class="flex items-center justify-end gap-3">
