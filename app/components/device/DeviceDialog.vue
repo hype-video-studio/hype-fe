@@ -11,7 +11,10 @@ function open() {
 function close() {
   modal.value?.close();
 }
-defineExpose({ open, close });
+function top() {
+  if (modal.value) modal.value.scrollTop = 0;
+}
+defineExpose({ open, close, top });
 </script>
 
 <template>

@@ -55,7 +55,8 @@ defineProps<{ email: string | null }>();
           class="px-2.5 py-2 text-sm leading-relaxed text-zinc-300"
         >
           <strong class="mb-1 block text-slate-100">로컬 작업실</strong>이 PC에
-          작업을 저장해요. 외부 로그인과 유료 생성 API는 사용하지 않아요.
+          작업을 저장해요. 기본 편집은 무료예요. 외부 영상은 요금 확인 후 직접
+          요청할 때만 생성해요.
         </p>
         <p v-else class="truncate px-2.5 py-2 text-sm text-zinc-300">
           {{ email }}

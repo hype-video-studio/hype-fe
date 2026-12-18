@@ -33,6 +33,7 @@ import {
   VolumeX,
   X
 } from '@lucide/vue';
+import VideoGeneration from './VideoGeneration.vue';
 import Cell from '~/components/grid/Cell.vue';
 import Grid from '~/components/grid/Grid.vue';
 import Gridline from '~/components/grid/Gridline.vue';
@@ -2609,6 +2610,27 @@ async function dropMediaFiles(event: DragEvent) {
             >
               대본 다시 시도
             </button>
+            <VideoGeneration
+              v-if="
+                view.localMode &&
+                view.scriptRevision &&
+                script &&
+                (review || view.canCopyStoryboard)
+              "
+              :key="url + view.scriptRevision"
+              :endpoint="url"
+              :revision="view.scriptRevision"
+              :photo-source="photoSrc"
+              :disabled="
+                !!draft ||
+                storyboardDirty ||
+                busy ||
+                saving ||
+                uploading ||
+                preparing
+              "
+              @pause="stopPlayback"
+            />
             <Teleport
               :to="mobileExports ?? 'body'"
               :disabled="desktop || !mobileExports"
