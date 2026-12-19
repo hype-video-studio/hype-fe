@@ -21,6 +21,13 @@ export type NativeTask = {
   enhanced?: number;
   cuts: number[];
   started: number;
+  elapsedMillis?: number | null;
+  shotTimes?: {
+    index: number;
+    generationMillis: number;
+    finishingMillis: number;
+    enhanced: boolean;
+  }[];
   active: boolean;
 };
 export type NativeMenu = {
@@ -120,6 +127,21 @@ export function chooseWan(options: WanProfile[], quality: boolean) {
 }
 export function defaultEnhancement(profile?: WanProfile) {
   return profile === 'STAGED' || profile === 'CINEMA';
+}
+
+export function elapsedTime(ms: number, total = false) {
+  if (ms < 500) return '1초 미만';
+  const seconds = Math.round(ms / 1000);
+  const label = seconds.toLocaleString('ko-KR') + '초';
+  if (!total || seconds < 60) return label;
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const parts = [
+    hours && hours + '시간',
+    minutes && minutes + '분',
+    seconds % 60 && (seconds % 60) + '초'
+  ];
+  return parts.filter(Boolean).join(' ') + ' (' + label + ')';
 }
 
 export function duration(seconds: number) {

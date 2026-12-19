@@ -4,6 +4,7 @@ import {
   chooseWan,
   defaultEnhancement,
   duration,
+  elapsedTime,
   installedWanModels,
   type WanProfile
 } from '~/utils/device/wan';
@@ -86,6 +87,15 @@ describe('local motion settings', () => {
     expect(defaultEnhancement('STAGED')).toBe(true);
     expect(defaultEnhancement('CINEMA')).toBe(true);
   });
+  it('shows the server duration in seconds with a readable total for longer jobs', () => {
+    expect(elapsedTime(231, true)).toBe('1초 미만');
+    expect(elapsedTime(10420, true)).toBe('10초');
+    expect(elapsedTime(1088611)).toBe('1,089초');
+    expect(elapsedTime(1088611, true)).toBe('18분 9초 (1,089초)');
+    expect(elapsedTime(3599600, true)).toBe('1시간 (3,600초)');
+    expect(elapsedTime(6052100, true)).toBe('1시간 40분 52초 (6,052초)');
+  });
+
   it('shows total elapsed minutes for long local jobs', () => {
     expect(duration(0)).toBe('0:00');
     expect(duration(123)).toBe('2:03');

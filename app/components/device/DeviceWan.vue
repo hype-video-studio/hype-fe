@@ -20,6 +20,7 @@ import {
   chooseWan,
   defaultEnhancement,
   duration,
+  elapsedTime,
   errors,
   installedWanModels,
   motions,
@@ -294,6 +295,27 @@ onBeforeUnmount(() => {
             >{{ job.cuts[job.finished] + 1 }}번 컷 · </template
           >{{ duration(seconds) }} 경과
         </p>
+        <p
+          v-else-if="job.elapsedMillis != null"
+          class="text-[13px] text-blue-200 tabular-nums"
+        >
+          총 소요 시간 {{ elapsedTime(job.elapsedMillis, true) }}
+        </p>
+        <details v-if="job.shotTimes?.length" :class="note">
+          <summary class="cursor-pointer text-zinc-200">컷별 처리 시간</summary>
+          <ul class="mt-1.5 grid gap-1.5 tabular-nums">
+            <li v-for="shot in job.shotTimes" :key="shot.index">
+              {{ shot.index + 1 }}번 컷 · 동작 생성
+              {{ elapsedTime(shot.generationMillis) }} ·
+              {{ shot.enhanced ? 'AI 후처리' : '기본 보간' }}
+              {{ elapsedTime(shot.finishingMillis) }}
+            </li>
+          </ul>
+          <p v-if="complete" class="mt-2">
+            총 시간은 준비와 영상 합성까지 포함해요. MP4 다운로드 시간은
+            별도예요.
+          </p>
+        </details>
       </div>
       <template v-if="job.active">
         <p :class="note">
@@ -403,8 +425,9 @@ onBeforeUnmount(() => {
             role="status"
             class="rounded-lg bg-amber-300/10 p-2.5 text-xs leading-5 break-keep text-amber-100"
           >
-            메모리를 아끼기 위해 모델을 나눠서 실행해요. RTX 2080 기준 한 컷에
-            약 10~15분이 걸려요. 다른 앱이 느려질 수 있어 한 컷씩 추천해요.
+            메모리를 아끼기 위해 모델을 나눠서 실행해요. RTX 2080에서 한 컷의
+            동작 생성에 약 10~15분이 걸려요. 후처리와 합성 시간은 별도예요. 다른
+            앱이 느려질 수 있어 처음엔 한 컷을 추천해요.
           </p>
           <p v-else-if="machine.profiles.includes('STAGED')" :class="note">
             더 세밀한 움직임을 원하면 모델에서 Wan 2.2 단계별 모드를 선택하세요.
