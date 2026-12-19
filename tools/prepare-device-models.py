@@ -19,12 +19,7 @@ HERE = Path(__file__).resolve().parent
 LOCK = json.loads((HERE / "device-models.json").read_text())
 FILES = LOCK["files"]
 LARGE = "models/Qwen3-1.7B-Split/"
-BUNDLES = {
-    "compact": ("ideas", "depth-cpu", "speech-tiny", "speech-base"),
-    "standard": ("ideas", "depth-cpu", "depth-gpu", "speech-tiny", "speech-base", "speech-gpu",
-                 "writer-cpu", "writer-gpu"),
-    "full": tuple(LOCK["variants"]),
-}
+BUNDLES = {**LOCK["bundles"], "full": tuple(LOCK["variants"])}
 
 
 def valid(file, expected):

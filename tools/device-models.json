@@ -1,5 +1,18 @@
 {
   "version": 1,
+  "bundles": {
+    "compact": ["ideas", "depth-cpu", "speech-tiny", "speech-base"],
+    "standard": [
+      "ideas",
+      "depth-cpu",
+      "depth-gpu",
+      "speech-tiny",
+      "speech-base",
+      "speech-gpu",
+      "writer-cpu",
+      "writer-gpu"
+    ]
+  },
   "runtime": {
     "url": "https://registry.npmjs.org/@huggingface/transformers/-/transformers-3.8.1.tgz",
     "archive": [
