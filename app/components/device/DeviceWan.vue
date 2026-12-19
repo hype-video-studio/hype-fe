@@ -21,15 +21,20 @@ import {
   defaultEnhancement,
   duration,
   elapsedTime,
+  motionTop,
+  type MotionFrame,
   errors,
   installedWanModels,
   motions,
+  manualMotion,
+  motionText,
   profiles,
   stage,
   type NativeMenu,
   type NativeTask,
   type WanProfile
 } from '~/utils/device/wan';
+import DeviceMotionFrame from './DeviceMotionFrame.vue';
 
 const props = defineProps<{
   endpoint: string;
@@ -54,6 +59,14 @@ const motion = ref(0);
 const prompt = ref('');
 const separate = ref(false);
 const prompts = ref<Record<number, string>>({});
+const choices = ref<Record<number, number>>({});
+function shotInstruction(index: number) {
+  return motionText(
+    choices.value[index] ?? manualMotion,
+    framing.value,
+    prompts.value[index]
+  );
+}
 const selectedCuts = computed(
   () => menu.value?.cuts.filter((c) => picked.value.includes(c.index)) ?? []
 );
@@ -61,7 +74,7 @@ const directions = computed(() =>
   separate.value
     ? selectedCuts.value.map((c) => ({
         index: c.index,
-        motion: prompts.value[c.index]?.trim() ?? ''
+        motion: shotInstruction(c.index)
       }))
     : undefined
 );
@@ -73,6 +86,11 @@ const visible = ref(false);
 const machine = computed(() => menu.value?.machine);
 const installed = computed(() => installedWanModels(machine.value));
 const enhancementChoice = ref<boolean>();
+const framing = ref<MotionFrame>('full');
+const position = ref(50);
+const stabilized = computed(
+  () => job.value?.shotTimes?.filter((shot) => shot.stabilized).length ?? 0
+);
 const enhance = computed({
   get: () =>
     !!machine.value?.enhancement &&
@@ -81,6 +99,30 @@ const enhance = computed({
     enhancementChoice.value = value;
   }
 });
+const canFrame = computed(() => enhance.value && !!machine.value?.cameraLock);
+const areaAvailable = computed(
+  () =>
+    canFrame.value &&
+    !!machine.value?.motionArea &&
+    (profile.value === 'STAGED' || profile.value === 'CINEMA')
+);
+const onlyCut = computed(() =>
+  picked.value.length === 1 ? picked.value[0] : undefined
+);
+const areaActive = computed(
+  () => framing.value === 'area' && areaAvailable.value && onlyCut.value != null
+);
+watch(
+  [canFrame, areaAvailable, onlyCut],
+  ([ready, canUseArea, cut], [, , previousCut]) => {
+    if (
+      !ready ||
+      (framing.value === 'area' && (!canUseArea || cut !== previousCut))
+    )
+      framing.value = 'full';
+    if (cut !== previousCut) position.value = 50;
+  }
+);
 const disabled = computed(
   () => ai.settings.value.cpuOnly || ai.settings.value.mode === 'off'
 );
@@ -107,8 +149,8 @@ const valid = computed(
     menu.value?.revision === props.revision &&
     !ai.busy.value
 );
-const instruction = computed(
-  () => motions[motion.value].prompt || prompt.value.trim()
+const instruction = computed(() =>
+  motionText(motion.value, framing.value, prompt.value)
 );
 const blue =
   'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#1972cf] px-2 font-semibold text-white hover:bg-[#155faa] disabled:cursor-default disabled:bg-white/10 disabled:text-zinc-400';
@@ -208,7 +250,9 @@ async function act(cancel = false) {
           cuts: [...picked.value].sort((a, b) => a - b),
           motion: directions.value ? undefined : instruction.value,
           directions: directions.value,
-          enhance: enhance.value
+          enhance: enhance.value,
+          stabilize: canFrame.value && framing.value === 'steady',
+          areaTop: areaActive.value ? motionTop(position.value) : undefined
         });
     visible.value = true;
     track(result);
@@ -278,7 +322,10 @@ onBeforeUnmount(() => {
           }}</span>
           <strong>{{ profiles[job.profile].name }} · GPU</strong>
         </p>
-        <p :class="note">{{ job.finished }} / {{ job.cuts.length }}컷 완료</p>
+        <p :class="note">
+          <template v-if="job.areaTop != null">부분 동작 · 848×480 · </template>
+          {{ job.finished }} / {{ job.cuts.length }}컷 완료
+        </p>
         <p v-if="job.enhancementRequested && job.finished" :class="note">
           RIFE 4.25 · Real-ESRGAN x2plus 적용 {{ job.enhanced ?? 0 }}컷
           <span
@@ -287,6 +334,12 @@ onBeforeUnmount(() => {
           >
             후처리를 마치지 못한 {{ job.finished - (job.enhanced ?? 0) }}컷은
             기본 보간으로 저장했어요.
+          </span>
+        </p>
+        <p v-if="job.stabilizationRequested && job.finished" :class="note">
+          배경 흔들림 보정 {{ stabilized }}컷
+          <span v-if="stabilized < job.finished" class="block">
+            배경을 추적하기 어렵거나 후처리를 건너뛴 컷은 그대로 뒀어요.
           </span>
         </p>
         <p v-if="job.active" class="text-xs text-blue-200 tabular-nums">
@@ -309,6 +362,7 @@ onBeforeUnmount(() => {
               {{ elapsedTime(shot.generationMillis) }} ·
               {{ shot.enhanced ? 'AI 후처리' : '기본 보간' }}
               {{ elapsedTime(shot.finishingMillis) }}
+              <span v-if="shot.stabilized"> · 배경 보정</span>
             </li>
           </ul>
           <p v-if="complete" class="mt-2">
@@ -418,7 +472,14 @@ onBeforeUnmount(() => {
             </select>
           </label>
           <p class="text-xs text-zinc-300">
-            {{ profiles[profile].detail }} · 컷 길이에 맞춰 보간
+            {{
+              areaActive
+                ? profile === 'STAGED'
+                  ? '848×480 · 65프레임'
+                  : '848×480 · 81프레임'
+                : profiles[profile].detail
+            }}
+            · 컷 길이에 맞춰 보간
           </p>
           <p
             v-if="profile === 'STAGED'"
@@ -500,6 +561,13 @@ onBeforeUnmount(() => {
             </label>
           </div>
         </fieldset>
+        <DeviceMotionFrame
+          v-if="canFrame"
+          v-model="framing"
+          v-model:position="position"
+          :area-available="areaAvailable"
+          :source="onlyCut == null ? undefined : photoSource(onlyCut)"
+        />
         <label
           v-if="picked.length > 1 || separate"
           class="flex min-h-9 cursor-pointer items-center gap-2 text-[13px] font-semibold"
@@ -513,10 +581,10 @@ onBeforeUnmount(() => {
         </label>
         <div v-if="separate" class="grid min-w-0 gap-3">
           <p :class="note">
-            각 사진에서 고정할 배경과 움직일 대상을 적어 주세요. 영어로 쓰면 더
-            잘 반영돼요.
+            사진마다 동작을 고르거나 직접 적어 주세요. 직접 쓸 때는 고정할
+            배경과 움직일 대상을 영어로 설명해 보세요.
           </p>
-          <label
+          <div
             v-for="c in selectedCuts"
             :key="c.index"
             class="grid min-w-0 gap-1.5 text-[13px]"
@@ -531,17 +599,37 @@ onBeforeUnmount(() => {
                 alt=""
                 class="aspect-[9/16] w-full rounded-lg object-cover"
               />
-              <textarea
-                v-model="prompts[c.index]"
-                maxlength="400"
-                rows="4"
-                :aria-label="c.index + 1 + '번 컷 동작 지시문'"
-                :class="field"
-                class="min-h-24 w-full py-2"
-                placeholder="사진 속 움직임을 구체적으로 적어 주세요."
-              />
+              <span class="grid min-w-0 gap-1.5">
+                <select
+                  :value="choices[c.index] ?? manualMotion"
+                  :aria-label="c.index + 1 + '번 컷 원하는 동작'"
+                  :class="field"
+                  @change="
+                    choices[c.index] = Number(
+                      ($event.target as HTMLSelectElement).value
+                    )
+                  "
+                >
+                  <option v-for="(m, i) in motions" :key="m.name" :value="i">
+                    {{ m.name }}
+                  </option>
+                </select>
+                <textarea
+                  v-if="(choices[c.index] ?? manualMotion) === manualMotion"
+                  v-model="prompts[c.index]"
+                  maxlength="400"
+                  rows="4"
+                  :aria-label="c.index + 1 + '번 컷 동작 지시문'"
+                  :class="field"
+                  class="min-h-24 w-full py-2"
+                  placeholder="사진 속 움직임을 구체적으로 적어 주세요."
+                />
+                <span v-else class="text-xs leading-relaxed text-zinc-300">{{
+                  shotInstruction(c.index)
+                }}</span>
+              </span>
             </span>
-          </label>
+          </div>
           <p
             v-if="!selectedCuts.length || directions?.some((d) => !d.motion)"
             class="text-xs text-zinc-300"
@@ -549,7 +637,7 @@ onBeforeUnmount(() => {
           >
             {{
               selectedCuts.length
-                ? '선택한 컷마다 지시문을 채워 주세요.'
+                ? '선택한 컷마다 동작을 고르거나 지시문을 채워 주세요.'
                 : '위에서 동작을 생성할 컷을 선택해 주세요.'
             }}
           </p>
@@ -563,7 +651,7 @@ onBeforeUnmount(() => {
               </option>
             </select>
           </label>
-          <label v-if="!motions[motion].prompt" class="grid gap-1.5 text-[13px]"
+          <label v-if="motion === manualMotion" class="grid gap-1.5 text-[13px]"
             >동작 지시문 · 영어 권장
             <span :class="note">
               고정할 풍경과 위치를 먼저 쓰고, 움직일 대상과 방향을 적어 주세요.

@@ -5,6 +5,10 @@ import {
   defaultEnhancement,
   duration,
   elapsedTime,
+  motionTop,
+  manualMotion,
+  motionText,
+  motions,
   installedWanModels,
   type WanProfile
 } from '~/utils/device/wan';
@@ -94,6 +98,34 @@ describe('local motion settings', () => {
     expect(elapsedTime(1088611, true)).toBe('18분 9초 (1,089초)');
     expect(elapsedTime(3599600, true)).toBe('1시간 (3,600초)');
     expect(elapsedTime(6052100, true)).toBe('1시간 40분 52초 (6,052초)');
+  });
+
+  it('keeps the whole bright area visible and aligned on the FHD portrait', () => {
+    expect(motionTop(-1)).toBe(0);
+    expect(motionTop(50)).toBe(654);
+    expect(motionTop(80)).toBe(1046);
+    expect(motionTop(101)).toBe(1308);
+    for (let i = 0; i <= 100; i++) {
+      expect(motionTop(i) % 2).toBe(0);
+      expect(motionTop(i) + 612).toBeLessThanOrEqual(1920);
+    }
+  });
+
+  it('keeps the camera fixed in the assisted modes and preserves custom instructions', () => {
+    expect(motions[manualMotion].name).toBe('직접 입력');
+    expect(
+      motionText(manualMotion, 'area', '  A small wave travels left.  ')
+    ).toBe('A small wave travels left.');
+    expect(motionText(manualMotion, 'steady')).toBe('');
+    expect(motionText(0, 'full')).toMatch(/camera movement/);
+    for (const frame of ['area', 'steady'] as const) {
+      for (let i = 0; i < manualMotion; i++) {
+        const result = motionText(i, frame, 'Keep my own instruction.');
+        expect(result).not.toMatch(/camera push|camera movement|Keep my own/);
+        expect(result.length).toBeGreaterThan(32);
+        expect(result.length).toBeLessThanOrEqual(400);
+      }
+    }
   });
 
   it('shows total elapsed minutes for long local jobs', () => {

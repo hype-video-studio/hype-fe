@@ -9,6 +9,8 @@ export type NativeMachine = {
   profiles: WanProfile[];
   installedProfiles?: WanProfile[];
   enhancement?: boolean;
+  cameraLock?: boolean;
+  motionArea?: boolean;
   problem: string | null;
 };
 export type NativeTask = {
@@ -18,6 +20,8 @@ export type NativeTask = {
   phase: string;
   finished: number;
   enhancementRequested?: boolean;
+  stabilizationRequested?: boolean;
+  areaTop?: number | null;
   enhanced?: number;
   cuts: number[];
   started: number;
@@ -27,6 +31,7 @@ export type NativeTask = {
     generationMillis: number;
     finishingMillis: number;
     enhanced: boolean;
+    stabilized?: boolean;
   }[];
   active: boolean;
 };
@@ -61,7 +66,9 @@ export const motions = [
   {
     name: '자연스러운 움직임',
     prompt:
-      'Subtle, physically plausible motion in the existing scene. Keep all subjects and architecture consistent. Smooth, slow camera movement.'
+      'Subtle, physically plausible motion in the existing scene. Keep all subjects and architecture consistent. Smooth, slow camera movement.',
+    fixed:
+      'Tripod shot. The framing and background stay fixed. Only the subjects already in frame move naturally and at normal speed. Keep their appearance, size, and shadows consistent.'
   },
   {
     name: '바다와 강',
@@ -71,15 +78,44 @@ export const motions = [
   {
     name: '숲과 바람',
     prompt:
-      'Foliage sways gently in a light breeze. Leaves move softly in the sunlight. A slow camera push. Stable trees and background.'
+      'Foliage sways gently in a light breeze. Leaves move softly in the sunlight. A slow camera push. Stable trees and background.',
+    fixed:
+      'Tripod shot. Small leaves rustle gently in the breeze with varied timing. The tree trunks and background remain still. Natural daylight.'
   },
   {
     name: '거리와 야경',
     prompt:
       'Vehicles already in the scene move slowly along the road, city lights shimmer. Keep the camera and all buildings stable.'
   },
+  {
+    name: '사람이 걷는 장면',
+    prompt:
+      'The people in frame keep walking in their current direction at slightly different speeds. Legs take alternating steps, arms swing loosely and weight shifts naturally. Feet stay planted during each contact with the ground. Shadows follow their feet. Stationary camera, real time.'
+  },
+  {
+    name: '계단을 오르는 사람',
+    prompt:
+      'Wide shot. People climb the steps at a steady pace, alternating feet and shifting their weight onto the higher steps. Their arms and clothing follow each stride. The stairs, railings and background stay fixed. Tripod, real time.'
+  },
+  {
+    name: '해변에 부서지는 파도',
+    prompt:
+      'The horizon stays level and still. A low swell travels towards the beach and breaks from left to right. White foam spreads over wet sand, thins into branching streaks, then recedes. Small irregular ripples catch the light. Fixed tripod, natural speed.'
+  },
+  {
+    name: '음식 뒤로 지나가는 사람',
+    prompt:
+      'Close shot. The food stays sharp and motionless in the foreground. In the softly blurred background people walk by slowly. Shallow depth of field, fixed camera, steady light, natural real-time motion.'
+  },
   { name: '직접 입력', prompt: '' }
 ];
+export const manualMotion = motions.length - 1;
+
+export function motionText(option: number, frame: MotionFrame, text = '') {
+  const preset = motions[option];
+  if (!preset?.prompt) return text.trim();
+  return frame === 'full' ? preset.prompt : (preset.fixed ?? preset.prompt);
+}
 export const errors: Record<string, string> = {
   NOT_INSTALLED:
     '이 PC에 Wan 실행기 또는 모델 파일이 없어요. 빠른 입체 효과를 사용할 수 있어요.',
@@ -127,6 +163,13 @@ export function chooseWan(options: WanProfile[], quality: boolean) {
 }
 export function defaultEnhancement(profile?: WanProfile) {
   return profile === 'STAGED' || profile === 'CINEMA';
+}
+
+export type MotionFrame = 'full' | 'steady' | 'area';
+
+// The landscape sample covers a 1080 by 612 strip. Align chroma samples on even rows.
+export function motionTop(position: number) {
+  return Math.round((Math.max(0, Math.min(100, position)) * 654) / 100) * 2;
 }
 
 export function elapsedTime(ms: number, total = false) {
