@@ -7,6 +7,7 @@ export type NativeMachine = {
   available: number;
   load?: number;
   profiles: WanProfile[];
+  installedProfiles?: WanProfile[];
   problem: string | null;
 };
 export type NativeTask = {
@@ -29,8 +30,18 @@ export type NativeMenu = {
 export const profiles = {
   COMPACT: { name: 'Wan 2.1 Fun 1.3B', detail: '288×512 · 49프레임' },
   DETAIL: { name: 'Wan 2.1 Fun 1.3B 정밀', detail: '384×672 · 65프레임' },
-  CINEMA: { name: 'Wan 2.2 I2V 14B', detail: '480×848 · 81프레임' }
+  CINEMA: { name: 'Wan 2.2 I2V A14B', detail: '480×848 · 81프레임' }
 };
+
+export function installedWanModels(machine?: NativeMachine) {
+  const installed = machine?.installedProfiles ?? machine?.profiles ?? [];
+  // The detail preset runs the same weights at a different frame size.
+  return [
+    ...new Set(
+      installed.map((id) => profiles[id === 'DETAIL' ? 'COMPACT' : id].name)
+    )
+  ];
+}
 export const motions = [
   {
     name: '자연스러운 움직임',

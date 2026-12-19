@@ -3,10 +3,36 @@ import {
   capacityHint,
   chooseWan,
   duration,
+  installedWanModels,
   type WanProfile
 } from '~/utils/device/wan';
 
 describe('local motion settings', () => {
+  it('distinguishes two installed Wan models from the presets available to run', () => {
+    const machine = {
+      gpu: 'GPU',
+      memory: 8192,
+      free: 4300,
+      ram: 16000,
+      available: 3800,
+      problem: 'BUSY',
+      profiles: [],
+      installedProfiles: ['COMPACT', 'DETAIL', 'CINEMA'] as WanProfile[]
+    };
+    expect(installedWanModels(machine)).toEqual([
+      'Wan 2.1 Fun 1.3B',
+      'Wan 2.2 I2V A14B'
+    ]);
+    expect(chooseWan(machine.profiles, true)).toBeUndefined();
+    expect(
+      installedWanModels({
+        ...machine,
+        installedProfiles: undefined,
+        profiles: ['COMPACT']
+      })
+    ).toEqual(['Wan 2.1 Fun 1.3B']);
+    expect(installedWanModels()).toEqual([]);
+  });
   it('stays within measured hardware limits even when quality is preferred', () => {
     const choices: WanProfile[] = ['COMPACT', 'DETAIL', 'CINEMA'];
     for (const quality of [false, true]) {

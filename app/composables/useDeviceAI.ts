@@ -13,6 +13,7 @@ import {
   defaults,
   parseCatalog,
   readSettings,
+  writingModels,
   type Installed,
   type ModelId,
   type Settings,
@@ -36,7 +37,9 @@ function createDeviceAI() {
   const ephemeral = ref(false);
   const skipped = shallowRef<ModelId[]>([]);
   // Only timing and model metadata survive a dialog closing, never user data.
-  const last = shallowRef<Omit<Completed, 'value'>>();
+  const last = shallowRef<
+    Pick<Completed, 'id' | 'elapsed' | 'attempts'> & { task: Task }
+  >();
   const client = new InferenceClient();
   let inventory: Promise<void> | undefined;
   let probe: Promise<void> | undefined;
@@ -152,6 +155,10 @@ function createDeviceAI() {
       : [];
   }
 
+  const writing = computed(() =>
+    writingModels(choices('write'), settings.value.mode)
+  );
+
   async function run(
     task: Task,
     input: Payload,
@@ -200,8 +207,8 @@ function createDeviceAI() {
             }
           )
         : await execute();
-      const { id, elapsed, compute, attempts } = result;
-      last.value = { id, elapsed, compute, attempts };
+      const { id, elapsed, attempts } = result;
+      last.value = { task, id, elapsed, attempts };
       return result;
     } finally {
       progress.value = undefined;
@@ -217,6 +224,7 @@ function createDeviceAI() {
     configure,
     run,
     choices,
+    writing,
     loading,
     checking,
     profile,
@@ -245,8 +253,12 @@ export function useDeviceTask(task: Task) {
   const active = ref(false);
   const message = ref('');
   const result = shallowRef<Completed>();
-  const quick = ref(false);
-  const model = computed(() => ai.choices(task, quick.value)[0]);
+  const quick = ref<boolean>();
+  const useQuick = computed(
+    () =>
+      task === 'write' && (quick.value ?? ai.writing.value.initial === 'ideas')
+  );
+  const model = computed(() => ai.choices(task, useQuick.value)[0]);
   let owner: AbortController | undefined;
   function stop() {
     owner?.abort();
@@ -257,7 +269,7 @@ export function useDeviceTask(task: Task) {
     stop();
     message.value = '';
     result.value = undefined;
-    quick.value = false;
+    quick.value = undefined;
   }
   onBeforeUnmount(stop);
   async function run(
@@ -272,7 +284,7 @@ export function useDeviceTask(task: Task) {
     try {
       const input = await prepare(request.signal);
       if (request.signal.aborted) return;
-      const output = await ai.run(task, input, request, quick.value);
+      const output = await ai.run(task, input, request, useQuick.value);
       if (request.signal.aborted) return;
       result.value = output;
       return output.value;

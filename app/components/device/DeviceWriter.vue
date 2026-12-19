@@ -24,7 +24,7 @@ const emit = defineEmits<{ accept: [text: string] }>();
 const modal = ref<InstanceType<typeof DeviceDialog>>();
 const job = useDeviceTask('write');
 const { ai, active, result, quick, model } = job;
-const { enabled } = ai;
+const { enabled, writing: choices } = ai;
 const meta = computed(() => writing[props.kind]);
 const input = ref('');
 const original = ref('');
@@ -35,12 +35,6 @@ const basic = ref(false);
 const changed = computed(
   () =>
     original.value !== props.source || reference.value !== (props.context ?? '')
-);
-const canSwitch = computed(
-  () =>
-    !!ai.choices('write')[0] &&
-    ai.choices('write')[0] !== 'ideas' &&
-    ai.choices('write', true)[0] === 'ideas'
 );
 const tooLong = computed(() => draft.value.length > meta.value.limit);
 const conflict = computed(
@@ -56,10 +50,6 @@ function reset() {
 }
 function open() {
   reset();
-  quick.value =
-    ai.settings.value.mode === 'auto' &&
-    !!ai.installed.value.ideas &&
-    !ai.skipped.value.includes('ideas');
   original.value = props.source;
   input.value = props.source;
   reference.value = props.context ?? '';
@@ -136,7 +126,7 @@ function accept() {
     </label>
     <template v-if="!active">
       <div
-        v-if="canSwitch"
+        v-if="choices.quick && choices.generate"
         role="group"
         aria-label="문구 작성 방식"
         class="grid grid-cols-2 gap-1 rounded-xl bg-black/25 p-1"
@@ -145,7 +135,7 @@ function accept() {
           v-for="choice in [true, false]"
           :key="String(choice)"
           type="button"
-          :aria-pressed="quick === choice"
+          :aria-pressed="(model === 'ideas') === choice"
           class="min-h-10 cursor-pointer rounded-lg text-[13px] font-medium text-zinc-300 hover:text-white aria-pressed:bg-[#3d3d46] aria-pressed:text-white"
           @click="
             quick = choice;

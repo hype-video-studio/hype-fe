@@ -3,10 +3,12 @@ import { isSoftware, limits, type Hardware } from '~/utils/device/hardware';
 import {
   candidates,
   defaults,
+  installedModels,
   models,
   parseCatalog,
   readSettings,
   workerThreads,
+  writingModels,
   type ModelId
 } from '~/utils/device/models';
 import { InferenceClient } from '~/utils/device/client';
@@ -34,6 +36,59 @@ const cpu = { ...hardware, gpu: null, gpuReason: 'unsupported' as const };
 const fast = { ...defaults, mode: 'fast' as const };
 
 describe('per-device choices', () => {
+  it('shows the writing modes the user can open and starts with the same model as the writer', () => {
+    const select = (
+      mode: 'auto' | 'fast' | 'quality' | 'off',
+      skipped: ModelId[] = []
+    ) =>
+      writingModels(
+        candidates(
+          'write',
+          hardware,
+          { ...defaults, mode },
+          installed,
+          skipped
+        ),
+        mode
+      );
+    expect(select('auto')).toEqual({
+      quick: 'ideas',
+      generate: 'writer-plus',
+      initial: 'ideas'
+    });
+    expect(select('quality')).toEqual({
+      quick: 'ideas',
+      generate: 'writer-plus',
+      initial: 'writer-plus'
+    });
+    expect(select('fast')).toEqual({
+      quick: 'ideas',
+      generate: undefined,
+      initial: 'ideas'
+    });
+    expect(select('auto', ['ideas'])).toEqual({
+      quick: undefined,
+      generate: 'writer-plus',
+      initial: 'writer-plus'
+    });
+    expect(
+      select('quality', ['writer-plus', 'writer-gpu', 'writer-cpu'])
+    ).toEqual({
+      quick: 'ideas',
+      generate: undefined,
+      initial: 'ideas'
+    });
+    expect(select('off').initial).toBeUndefined();
+  });
+  it('lists installed variants once per model without treating them as selected', () => {
+    const files = { 'speech-accurate': 100, 'speech-plus': 200, ideas: 88 };
+    expect(installedModels(files)).toEqual([
+      { name: models.ideas.name, variants: ['ideas'] },
+      { name: 'Whisper Small', variants: ['speech-accurate', 'speech-plus'] }
+    ]);
+    expect(candidates('transcribe', cpu, fast, files)).toEqual([]);
+    expect(installedModels({})).toEqual([]);
+  });
   it('selects half precision for a fast adapter and quantized depth when the GPU is unavailable', () => {
     expect(candidates('depth', hardware, defaults, installed)).toEqual([
       'depth-gpu',

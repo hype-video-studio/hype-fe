@@ -26,21 +26,21 @@ const ideas = 'multilingual-e5-small';
 
 export const models = {
   'depth-cpu': {
-    name: 'Depth Anything V2',
+    name: 'Depth Anything V2 Small',
     source: 'depth-anything-v2-small',
     device: 'wasm',
     dtype: 'q8',
     task: 'depth-estimation'
   },
   'depth-gpu': {
-    name: 'Depth Anything V2',
+    name: 'Depth Anything V2 Small',
     source: 'depth-anything-v2-small',
     device: 'webgpu',
     dtype: 'fp16',
     task: 'depth-estimation'
   },
   ideas: {
-    name: 'E5 Small',
+    name: 'Multilingual E5 Small',
     source: ideas,
     device: 'wasm',
     dtype: 'q8',
@@ -179,9 +179,46 @@ export function candidates(
   return options.filter((id) => !!installed[id] && !skipped.includes(id));
 }
 
+// The writing tool can either match a phrase or generate new text. The first
+// eligible generator is not necessarily the option selected when it opens.
+export function writingModels(order: readonly ModelId[], mode: Mode) {
+  const quick = order.find((id) => id === 'ideas');
+  const generate = order.find((id) => models[id].task === 'text-generation');
+  return {
+    quick,
+    generate,
+    initial: mode === 'auto' && quick ? quick : (generate ?? quick)
+  };
+}
+
+export const taskLabels = {
+  quick: '빠른 추천',
+  write: '새 문장 생성',
+  transcribe: '음성 자막',
+  music: '음악 추천',
+  depth: '빠른 입체 효과'
+};
+
+export function processor(id: ModelId) {
+  return models[id].device === 'webgpu' ? 'GPU' : 'CPU';
+}
+
 export function describe(id: ModelId) {
-  const item = models[id];
-  return item.name + ' · ' + (item.device === 'webgpu' ? 'GPU' : 'CPU');
+  return models[id].name + ' · ' + processor(id);
+}
+
+// Group variants for display only. An installed variant may be unsuitable for
+// this device or mode, or have been excluded after a failed run.
+export function installedModels(installed: Installed) {
+  const groups = new Map<string, ModelId[]>();
+  for (const id of Object.keys(models) as ModelId[]) {
+    if (!installed[id]) continue;
+    const name = models[id].name;
+    const variants = groups.get(name) ?? [];
+    variants.push(id);
+    groups.set(name, variants);
+  }
+  return Array.from(groups, ([name, variants]) => ({ name, variants }));
 }
 export function sizeLabel(size: number | undefined) {
   return !size
