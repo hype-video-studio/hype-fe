@@ -10,7 +10,11 @@ import {
 import { computed, ref, watch } from 'vue';
 import ExportHistory from './ExportHistory.vue';
 import type { Script } from '#shared/studio';
-import type { Arrangement, AudioMedia } from '#shared/studio-audio';
+import type {
+  Arrangement,
+  AudioMedia,
+  ExportResolution
+} from '#shared/studio-audio';
 import type { VisualClip } from '#shared/studio-visual';
 import type { PictureClip, CaptionCue } from '#shared/studio-timeline';
 import {
@@ -41,7 +45,7 @@ const props = defineProps<{
   error: string;
 }>();
 const emit = defineEmits<{
-  save: [burn: boolean, bundle: boolean];
+  save: [burn: boolean, bundle: boolean, resolution: ExportResolution];
   inspect: [frame: number];
 }>();
 const dialog = ref<HTMLDialogElement>();
@@ -59,6 +63,14 @@ const mix = computed(() =>
 );
 const credits = computed(() => projectCredits(props.script));
 const burn = ref(true);
+const resolution = ref<ExportResolution>('FHD');
+const output = computed<ExportResolution>(() =>
+  props.studio ? resolution.value : 'HD'
+);
+const sizes = [
+  { id: 'FHD', pixels: '1080 × 1920' },
+  { id: 'HD', pixels: '720 × 1280' }
+] as const;
 const captions = computed(() => props.cues.length);
 const overlays = computed(() => props.layers.length);
 const notes = computed(() =>
@@ -159,7 +171,8 @@ function saveCredits() {
             <p
               class="flex flex-wrap items-center gap-x-2 text-[15px] font-medium text-[#8bc7ff] tabular-nums"
             >
-              <span>MP4 · 30초</span><span>720 × 1280 · 24 fps</span>
+              <span>MP4 · 30초 · 24 fps</span>
+              <span v-if="!studio">720 × 1280</span>
             </p>
             <p class="mt-1 flex items-center gap-2">
               <Clapperboard :size="16" />장면 {{ shots }}개<span
@@ -168,6 +181,43 @@ function saveCredits() {
               ><span v-if="overlays">겹치기 {{ overlays }}개</span>
             </p>
           </div>
+          <fieldset v-if="studio" :disabled="busy" class="min-w-0">
+            <legend class="mb-2 font-semibold text-white">저장 해상도</legend>
+            <div class="grid grid-cols-2 gap-2">
+              <label
+                v-for="size in sizes"
+                :key="size.id"
+                class="flex min-h-14 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-sky-300"
+                :class="
+                  resolution === size.id
+                    ? 'border-sky-400 bg-sky-400/10 text-white'
+                    : 'border-white/15 hover:bg-white/5'
+                "
+              >
+                <input
+                  v-model="resolution"
+                  :value="size.id"
+                  name="export-size"
+                  type="radio"
+                  class="size-4 shrink-0 accent-sky-400"
+                />
+                <span class="min-w-0 leading-tight">
+                  <strong class="block text-sm">{{ size.id }}</strong>
+                  <span
+                    class="text-xs whitespace-nowrap text-zinc-300 tabular-nums"
+                    >{{ size.pixels }}</span
+                  >
+                </span>
+              </label>
+            </div>
+            <p class="mt-2 text-xs leading-5 text-zinc-300" aria-live="polite">
+              {{
+                resolution === 'FHD'
+                  ? '영상을 확대하고 자막을 FHD로 그려요. HD보다 저장 시간이 길고 파일이 커질 수 있어요.'
+                  : '편집 화면과 같은 해상도로 빠르게 저장해요.'
+              }}
+            </p>
+          </fieldset>
           <div class="border-t border-white/10 pt-4">
             <h3 class="mb-2 flex items-center gap-2 font-semibold text-white">
               <AudioLines :size="17" />최종 소리
@@ -351,7 +401,7 @@ function saveCredits() {
               :disabled="busy || conflict"
               @click="
                 tried = true;
-                emit('save', burn, Boolean(studio && bundle));
+                emit('save', burn, Boolean(studio && bundle), output);
               "
             >
               <ArrowDownToLine :size="16" />{{

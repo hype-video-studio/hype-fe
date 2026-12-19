@@ -13,6 +13,7 @@ import {
   canPlace,
   sameAudioEdit,
   type Arrangement,
+  type ExportResolution,
   type AudioClip,
   type AudioMedia,
   type AudioTrack,
@@ -295,6 +296,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
 
   async function commit(picture?: {
     burnCaptions: boolean;
+    resolution: ExportResolution;
     bundle: boolean;
     version: string | null;
     timelineRevision?: number;
@@ -315,6 +317,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
           revision: snapshot.revision,
           pictureVersion: picture.version,
           burnCaptions: picture.burnCaptions,
+          resolution: picture.resolution,
           timelineRevision: picture.timelineRevision
         }),
         signal
@@ -336,10 +339,19 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
       const {
         id,
         captions,
-        version
-      }: { id: string; captions?: boolean; version?: string } =
-        await response.json();
+        version,
+        resolution
+      }: {
+        id: string;
+        captions?: boolean;
+        version?: string;
+        resolution?: ExportResolution;
+      } = await response.json();
       if (signal.aborted) return;
+      if ((resolution ?? 'HD') !== picture.resolution)
+        throw Error(
+          '서버가 선택한 해상도를 지원하지 않아요. 작업실을 업데이트하거나 HD를 선택해 주세요.'
+        );
       const link = document.createElement('a');
       link.href = current + '/exports/' + encodeURIComponent(id);
       lastExport.value = captions

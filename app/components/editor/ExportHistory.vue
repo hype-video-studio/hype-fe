@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue';
 import { Copy, FileArchive, LoaderCircle } from '@lucide/vue';
+import type { ExportResolution } from '#shared/studio-audio';
 import { studioEditorHref } from '#shared/studio';
 
 type Entry = {
@@ -11,6 +12,7 @@ type Entry = {
   music: number;
   captions: boolean;
   burned: boolean;
+  resolution?: ExportResolution;
 };
 const props = defineProps<{ studio: string; title: string }>();
 const endpoint = props.studio + '/audio-edit/versions';
@@ -122,7 +124,10 @@ async function copy(id: string) {
           <code class="text-zinc-300">{{ entry.id.slice(0, 8) }}</code>
         </div>
         <p>
-          장면 {{ entry.shots }}개 · 추가 음악 {{ entry.music }}개 ·
+          <span class="font-semibold text-sky-300">{{
+            entry.resolution ?? 'HD'
+          }}</span>
+          · 장면 {{ entry.shots }}개 · 추가 음악 {{ entry.music }}개 ·
           {{
             entry.captions
               ? entry.burned

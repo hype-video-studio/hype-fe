@@ -78,6 +78,7 @@ import { useStoryboardDraft } from '~/composables/useStoryboardDraft';
 import { useEditorShortcuts } from '~/composables/useEditorShortcuts';
 import type { SoundSource } from '~/utils/device/audio';
 import {
+  type ExportResolution,
   EDITOR_FPS as fps,
   TOTAL_FRAMES,
   audioMediaUrl
@@ -1501,7 +1502,11 @@ function downloadCaptions() {
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-async function downloadEdit(burnCaptions: boolean, bundle: boolean) {
+async function downloadEdit(
+  burnCaptions: boolean,
+  bundle: boolean,
+  resolution: ExportResolution
+) {
   if (timelineBusy.value || !audioEditor.ready || pictureTimeline.loading)
     return;
   if (!applyCaption()) return;
@@ -1520,6 +1525,7 @@ async function downloadEdit(burnCaptions: boolean, bundle: boolean) {
     const saved = await audioEditor.commit({
       version,
       burnCaptions,
+      resolution,
       bundle,
       timelineRevision: picture?.revision
     });

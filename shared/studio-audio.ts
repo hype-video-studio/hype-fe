@@ -1,5 +1,6 @@
 import { TOTAL_SECONDS } from './studio';
 
+export type ExportResolution = 'HD' | 'FHD';
 export const EDITOR_FPS = 24;
 export const TOTAL_FRAMES = TOTAL_SECONDS * EDITOR_FPS;
 export const AUDIO_TRACKS = [0, 1] as const;
