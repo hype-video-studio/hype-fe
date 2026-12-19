@@ -1,17 +1,32 @@
 <script setup lang="ts">
 import {
   computed,
+  nextTick,
   onMounted,
   onBeforeUnmount,
   ref,
   shallowRef,
   watch
 } from 'vue';
-import { Cpu, RotateCw, ChevronDown } from '@lucide/vue';
+import {
+  Cpu,
+  RotateCw,
+  ChevronDown,
+  ChevronRight,
+  HardDrive
+} from '@lucide/vue';
 import DeviceDialog from './DeviceDialog.vue';
 import DeviceModelList from './DeviceModelList.vue';
+import DeviceInstall from './DeviceInstall.vue';
 import { useDeviceAI } from '~/composables/useDeviceAI';
-import { workerThreads, type Mode } from '~/utils/device/models';
+import { useModelInstall } from '~/composables/useModelInstall';
+import {
+  driveName,
+  family,
+  percent,
+  phases
+} from '~/utils/device/installation';
+import { storageSize, workerThreads, type Mode } from '~/utils/device/models';
 import type { NativeMachine } from '~/utils/device/wan';
 const props = defineProps<{ offline: boolean }>();
 const ai = useDeviceAI();
@@ -56,6 +71,76 @@ const gpuNote = computed(() => {
   }
 });
 const opened = ref(false);
+const managing = ref(false);
+const installer = useModelInstall(() => {
+  void ai.refreshModels();
+  void probe();
+});
+const { catalog, job, detail, selected, active: installing } = installer;
+const browserVolume = computed(
+  () => catalog.value?.plans.find((p) => family(p.id) === 'bundle')?.volume
+);
+const lowSpace = computed(
+  () =>
+    !!(
+      catalog.value &&
+      browserVolume.value &&
+      browserVolume.value.free < catalog.value.warn
+    )
+);
+const storeLabel = computed(() => {
+  if (installer.error.value) return '다시 확인 필요';
+  if (job.value)
+    return installing.value
+      ? phases[job.value.phase] + ' ' + percent(job.value) + '%'
+      : phases[job.value.phase];
+  const volume = browserVolume.value;
+  return volume
+    ? driveName(volume) +
+        ' · ' +
+        storageSize(volume.free, 'available') +
+        ' 남음'
+    : installer.pending.value
+      ? '저장공간 확인 중'
+      : '저장공간 확인 필요';
+});
+const title = computed(() =>
+  !managing.value
+    ? '내 PC AI 모델'
+    : job.value
+      ? '모델 설치'
+      : detail.value
+        ? detail.value.state === 'INSTALLED'
+          ? '설치 정보'
+          : '설치 전 확인'
+        : '모델 설치'
+);
+const back = computed(() =>
+  !managing.value
+    ? undefined
+    : !installing.value && (selected.value || job.value)
+      ? '설치 목록으로'
+      : '기능별 모델로'
+);
+watch(
+  [
+    managing,
+    selected,
+    () => (managing.value ? job.value?.task : undefined),
+    () => managing.value && installing.value
+  ],
+  () => {
+    if (opened.value) void nextTick(() => modal.value?.showPage());
+  }
+);
+function settingsPage() {
+  managing.value = false;
+  installer.reset();
+}
+function goBack() {
+  if (!installing.value && (selected.value || job.value)) installer.reset();
+  else settingsPage();
+}
 const device = shallowRef<NativeMachine>();
 const probing = ref(false);
 const motionAvailable = computed(
@@ -102,14 +187,20 @@ async function probe() {
 watch(motionAvailable, () => void probe());
 onBeforeUnmount(cancelProbe);
 function open() {
+  managing.value = false;
   opened.value = true;
   modal.value?.open();
   modal.value?.top();
-  void ai.check();
+  if (props.offline) {
+    // Another tab may have finished installing after this tab read its inventory.
+    void ai.refreshModels();
+    void installer.refresh();
+  } else void ai.check();
 }
 function checkAgain() {
   void probe();
   void ai.check(true);
+  if (props.offline) void installer.refresh();
 }
 onMounted(() => void ai.init());
 </script>
@@ -118,7 +209,11 @@ onMounted(() => void ai.init());
   <button
     v-if="available || offline"
     type="button"
-    aria-label="내 PC AI 모델"
+    :aria-label="
+      installing && job
+        ? '내 PC AI 모델 ' + percent(job) + '%'
+        : '내 PC AI 모델'
+    "
     aria-haspopup="dialog"
     title="기능별 로컬 모델과 기기 설정 보기"
     @click="open"
@@ -128,133 +223,196 @@ onMounted(() => void ai.init());
     <span class="whitespace-nowrap"
       ><span class="hidden sm:inline">내 PC </span>AI 모델</span
     >
+    <span
+      v-if="installing && job"
+      class="hidden text-xs text-[#9dd1ff] sm:inline"
+      >{{ percent(job) }}%</span
+    >
     <ChevronDown
       :size="14"
       aria-hidden="true"
       class="hidden text-zinc-400 sm:inline"
     />
   </button>
-  <DeviceDialog ref="modal" title="내 PC AI 모델" @closed="opened = false">
-    <div class="grid gap-2">
-      <div
-        role="group"
-        aria-label="모델 선택 방식"
-        class="grid grid-cols-4 gap-1 rounded-xl bg-black/25 p-1"
+  <DeviceDialog
+    ref="modal"
+    v-slot="{ actions }"
+    :title="title"
+    :back="back"
+    @back="goBack"
+    @closed="
+      opened = false;
+      settingsPage();
+    "
+  >
+    <DeviceInstall
+      v-if="offline && managing"
+      :store="installer"
+      :actions="actions"
+      :gpu-memory="device?.memory"
+      @settings="settingsPage"
+    />
+    <template v-else>
+      <button
+        v-if="offline"
+        type="button"
+        class="flex w-full items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-left hover:bg-white/10"
+        @click="managing = true"
       >
-        <button
-          v-for="m in modes"
-          :key="m.id"
-          type="button"
-          :aria-pressed="settings.mode === m.id"
-          :disabled="busy || checking || loading"
-          class="min-h-10 cursor-pointer rounded-lg text-[13px] font-medium text-zinc-300 transition-colors hover:text-white aria-pressed:bg-[#3d3d46] aria-pressed:text-white disabled:cursor-default"
-          @click="ai.configure({ ...settings, mode: m.id })"
+        <HardDrive
+          :size="17"
+          aria-hidden="true"
+          class="shrink-0 text-[#9dd1ff]"
+        />
+        <span
+          class="flex grow flex-wrap items-center justify-between gap-x-2 gap-y-0.5"
         >
-          {{ m.name }}
-        </button>
-      </div>
-      <p class="text-xs leading-5 text-zinc-300">
-        {{ modes.find((m) => m.id === settings.mode)?.note }}
-      </p>
-    </div>
-    <template v-if="settings.mode !== 'off'">
-      <DeviceModelList
-        v-if="opened"
-        :offline="offline"
-        :machine="device"
-        :probing="probing"
-      />
-      <details
-        v-if="profile || device?.memory"
-        class="-mt-4 text-xs leading-5 text-zinc-300"
-      >
-        <summary
-          class="w-fit cursor-pointer rounded py-2 text-[13px] font-medium text-[#9dd1ff]"
-        >
-          성능 검사 결과
-        </summary>
-        <div v-if="profile" class="grid gap-1">
-          <h3 class="font-semibold text-zinc-100">브라우저 · {{ gpuNote }}</h3>
-          <p>
-            논리 코어 {{ profile.cores }}개 · 메모리
-            {{ profile.memory ? '약 ' + profile.memory + 'GB' : '정보 없음' }}
-          </p>
-          <p>
-            CPU
-            {{ profile.cpuMs ? profile.cpuMs.toFixed(1) + 'ms' : '측정 불가' }}
-            · 연산 스레드 {{ workerThreads(profile) }}개
-          </p>
-          <p v-if="profile.gpu">
-            GPU {{ profile.gpu.elapsed.toFixed(1) }}ms · FP16
-            {{ profile.gpu.fp16 ? '지원' : '미지원' }} · 단일 버퍼 한도
-            {{ profile.gpu.bufferMiB }}MiB
-          </p>
-          <p>
-            브라우저가 공개한 메모리 값은 근사치예요. 버퍼 한도는 그래픽 메모리
-            용량과 달라요.
-          </p>
-        </div>
-        <div v-if="device?.memory" class="mt-2 grid gap-1">
-          <h3 class="font-semibold text-zinc-100">
-            AI 동작 생성 · {{ device.gpu }}
-          </h3>
-          <p>
-            <template v-if="device.load != null && device.load >= 0"
-              >사용률 {{ device.load }}% ·
-            </template>
-            여유 VRAM {{ (device.free / 1024).toFixed(1) }} /
-            {{ (device.memory / 1024).toFixed(1) }}GB · 여유 RAM
-            {{ (device.available / 1024).toFixed(1) }}GB
-          </p>
-        </div>
-      </details>
-      <div
-        class="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2"
-      >
-        <label
-          class="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm"
-        >
-          <input
-            type="checkbox"
-            class="size-4 accent-[#3182f6]"
-            :checked="settings.cpuOnly"
-            :disabled="busy || checking || loading"
-            @change="
-              ai.configure({
-                ...settings,
-                cpuOnly: ($event.target as HTMLInputElement).checked
-              })
+          <span class="text-[13px] font-medium text-zinc-100"
+            >모델 설치 및 저장공간</span
+          >
+          <span
+            class="text-xs tabular-nums"
+            :class="
+              installing
+                ? 'text-[#9dd1ff]'
+                : lowSpace && !job
+                  ? 'text-amber-200'
+                  : 'text-zinc-300'
             "
-          />
-          CPU만 사용
-        </label>
-        <button
-          type="button"
-          class="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-sm text-[#8bc7ff] hover:bg-white/5 disabled:opacity-50"
-          :disabled="busy || checking || loading || probing"
-          @click="checkAgain"
+            >{{ storeLabel }}</span
+          >
+        </span>
+        <ChevronRight
+          :size="16"
+          aria-hidden="true"
+          class="shrink-0 text-zinc-400"
+        />
+      </button>
+      <div class="grid gap-2">
+        <div
+          role="group"
+          aria-label="모델 선택 방식"
+          class="grid grid-cols-4 gap-1 rounded-xl bg-black/25 p-1"
         >
-          <RotateCw
-            :class="{ 'motion-safe:animate-spin': checking || probing }"
-            :size="14"
-            aria-hidden="true"
-          />다시 검사
-        </button>
+          <button
+            v-for="m in modes"
+            :key="m.id"
+            type="button"
+            :aria-pressed="settings.mode === m.id"
+            :disabled="busy || checking || loading"
+            class="min-h-10 cursor-pointer rounded-lg text-[13px] font-medium text-zinc-300 transition-colors hover:text-white aria-pressed:bg-[#3d3d46] aria-pressed:text-white disabled:cursor-default"
+            @click="ai.configure({ ...settings, mode: m.id })"
+          >
+            {{ m.name }}
+          </button>
+        </div>
+        <p class="text-xs leading-5 text-zinc-300">
+          {{ modes.find((m) => m.id === settings.mode)?.note }}
+        </p>
       </div>
-    </template>
-    <p class="text-xs leading-5 text-zinc-300">
       <template v-if="settings.mode !== 'off'">
-        모델은 도구를 쓸 때 이 기기에서 무료로 실행돼요.
-        <template v-if="offline"
-          >기본 기획과 사진 영상은 모델 없이 만들어요.</template
+        <DeviceModelList
+          v-if="opened"
+          :offline="offline"
+          :machine="device"
+          :probing="probing"
+        />
+        <details
+          v-if="profile || device?.memory"
+          class="-mt-4 text-xs leading-5 text-zinc-300"
         >
-        외부 영상 API는 직접 선택하고 요금에 동의해야 사용해요.
+          <summary
+            class="w-fit cursor-pointer rounded py-2 text-[13px] font-medium text-[#9dd1ff]"
+          >
+            성능 검사 결과
+          </summary>
+          <div v-if="profile" class="grid gap-1">
+            <h3 class="font-semibold text-zinc-100">
+              브라우저 · {{ gpuNote }}
+            </h3>
+            <p>
+              논리 코어 {{ profile.cores }}개 · 메모리
+              {{ profile.memory ? '약 ' + profile.memory + 'GB' : '정보 없음' }}
+            </p>
+            <p>
+              CPU
+              {{
+                profile.cpuMs ? profile.cpuMs.toFixed(1) + 'ms' : '측정 불가'
+              }}
+              · 연산 스레드 {{ workerThreads(profile) }}개
+            </p>
+            <p v-if="profile.gpu">
+              GPU {{ profile.gpu.elapsed.toFixed(1) }}ms · FP16
+              {{ profile.gpu.fp16 ? '지원' : '미지원' }} · 단일 버퍼 한도
+              {{ profile.gpu.bufferMiB }}MiB
+            </p>
+            <p>
+              브라우저가 공개한 메모리 값은 근사치예요. 버퍼 한도는 그래픽
+              메모리 용량과 달라요.
+            </p>
+          </div>
+          <div v-if="device?.memory" class="mt-2 grid gap-1">
+            <h3 class="font-semibold text-zinc-100">
+              AI 동작 생성 · {{ device.gpu }}
+            </h3>
+            <p>
+              <template v-if="device.load != null && device.load >= 0"
+                >사용률 {{ device.load }}% ·
+              </template>
+              여유 VRAM {{ (device.free / 1024).toFixed(1) }} /
+              {{ (device.memory / 1024).toFixed(1) }}GB · 여유 RAM
+              {{ (device.available / 1024).toFixed(1) }}GB
+            </p>
+          </div>
+        </details>
+        <div
+          class="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2"
+        >
+          <label
+            class="inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm"
+          >
+            <input
+              type="checkbox"
+              class="size-4 accent-[#3182f6]"
+              :checked="settings.cpuOnly"
+              :disabled="busy || checking || loading"
+              @change="
+                ai.configure({
+                  ...settings,
+                  cpuOnly: ($event.target as HTMLInputElement).checked
+                })
+              "
+            />
+            CPU만 사용
+          </label>
+          <button
+            type="button"
+            class="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-sm text-[#8bc7ff] hover:bg-white/5 disabled:opacity-50"
+            :disabled="busy || checking || loading || probing"
+            @click="checkAgain"
+          >
+            <RotateCw
+              :class="{ 'motion-safe:animate-spin': checking || probing }"
+              :size="14"
+              aria-hidden="true"
+            />다시 검사
+          </button>
+        </div>
       </template>
-      {{
-        ephemeral
-          ? '브라우저 저장이 제한되어 이 탭에만 적용돼요.'
-          : '설정은 이 브라우저에만 저장돼요.'
-      }}
-    </p>
+      <p class="text-xs leading-5 text-zinc-300">
+        <template v-if="settings.mode !== 'off'">
+          모델은 도구를 쓸 때 이 기기에서 무료로 실행돼요.
+          <template v-if="offline"
+            >기본 기획과 사진 영상은 모델 없이 만들어요.</template
+          >
+          외부 영상 API는 직접 선택하고 요금에 동의해야 사용해요.
+        </template>
+        {{
+          ephemeral
+            ? '브라우저 저장이 제한되어 이 탭에만 적용돼요.'
+            : '설정은 이 브라우저에만 저장돼요.'
+        }}
+      </p>
+    </template>
   </DeviceDialog>
 </template>

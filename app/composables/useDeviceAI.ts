@@ -95,6 +95,13 @@ function createDeviceAI() {
     return inventory;
   }
 
+  async function refreshModels() {
+    await inventory;
+    inventory = undefined;
+    await init();
+    if (!profile.value) await check();
+  }
+
   function check(force = false) {
     if (probe) return probe;
     if (busy.value || (!force && profile.value)) return Promise.resolve();
@@ -216,6 +223,7 @@ function createDeviceAI() {
 
   return {
     init,
+    refreshModels,
     check,
     configure,
     run,

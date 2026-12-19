@@ -220,10 +220,26 @@ export function installedModels(installed: Installed) {
   }
   return Array.from(groups, ([name, variants]) => ({ name, variants }));
 }
+// Use the same units as the local drive in Windows. Never overstate free
+// space or understate how much more must be freed before installation.
+export function storageSize(
+  bytes: number,
+  rounding: 'available' | 'required' | 'estimate' = 'estimate'
+) {
+  if (bytes <= 0) return '0 MB';
+  const mb = bytes / 1024 ** 2;
+  if (mb < 1 && rounding === 'available') return '1 MB 미만';
+  const gb = mb >= 1024;
+  const round =
+    rounding === 'available'
+      ? Math.floor
+      : rounding === 'required' || !gb
+        ? Math.ceil
+        : Math.round;
+  const amount = gb ? round((mb / 1024) * 100) / 100 : round(mb);
+  return amount.toLocaleString('ko-KR') + (gb ? ' GB' : ' MB');
+}
+
 export function sizeLabel(size: number | undefined) {
-  return !size
-    ? ''
-    : size >= 1e9
-      ? (size / 1e9).toFixed(2) + ' GB'
-      : Math.ceil(size / 1e6) + ' MB';
+  return size ? storageSize(size) : '';
 }

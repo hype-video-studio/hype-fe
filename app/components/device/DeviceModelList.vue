@@ -138,7 +138,11 @@ const modelName =
       v-else-if="!available"
       class="text-[13px] leading-relaxed text-amber-200"
     >
-      브라우저용 모델을 찾을 수 없어요. 일반 편집은 계속할 수 있어요.
+      브라우저용 모델을 찾을 수 없어요.
+      <template v-if="offline"
+        >위의 ‘모델 설치 및 저장공간’에서 필요한 기능을 설치해 주세요.</template
+      >
+      <template v-else>일반 편집은 계속할 수 있어요.</template>
     </p>
     <ul
       aria-label="기능별 모델"

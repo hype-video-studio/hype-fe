@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref, useId } from 'vue';
-import { X } from '@lucide/vue';
-defineProps<{ title: string; locked?: boolean }>();
-const emit = defineEmits<{ closed: [] }>();
+import { ArrowLeft, X } from '@lucide/vue';
+defineProps<{ title: string; locked?: boolean; back?: string }>();
+const emit = defineEmits<{ closed: []; back: [] }>();
 const modal = ref<HTMLDialogElement>();
 const body = ref<HTMLDivElement>();
 const actions = ref<HTMLDivElement>();
 const heading = useId();
+const titleElement = ref<HTMLHeadingElement>();
 function open() {
   if (!modal.value?.open) modal.value?.showModal();
 }
@@ -16,7 +17,11 @@ function close() {
 function top() {
   if (body.value) body.value.scrollTop = 0;
 }
-defineExpose({ open, close, top });
+function showPage() {
+  top();
+  titleElement.value?.focus({ preventScroll: true });
+}
+defineExpose({ open, close, top, showPage });
 </script>
 
 <template>
@@ -29,12 +34,21 @@ defineExpose({ open, close, top });
       @cancel="locked && $event.preventDefault()"
       @close="emit('closed')"
     >
-      <header
-        class="flex shrink-0 items-center justify-between gap-3 px-5 pt-4 pb-2 sm:px-6"
-      >
+      <header class="flex shrink-0 items-center gap-2 px-5 pt-4 pb-2 sm:px-6">
+        <button
+          v-if="back"
+          type="button"
+          :aria-label="back"
+          class="-ml-2 inline-flex size-10 shrink-0 items-center justify-center rounded-full text-zinc-300 hover:bg-white/10"
+          @click="emit('back')"
+        >
+          <ArrowLeft :size="20" aria-hidden="true" />
+        </button>
         <h2
           :id="heading"
-          class="text-[19px] leading-7 font-semibold tracking-tight"
+          ref="titleElement"
+          tabindex="-1"
+          class="mr-auto text-[19px] leading-7 font-semibold tracking-tight focus:outline-none"
         >
           {{ title }}
         </h2>
