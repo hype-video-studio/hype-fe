@@ -10,6 +10,7 @@ import {
 import { Clapperboard, Cpu, Cloud } from '@lucide/vue';
 import DeviceDialog from '~/components/device/DeviceDialog.vue';
 import DeviceWan from '~/components/device/DeviceWan.vue';
+import DeviceFraming from '~/components/device/DeviceFraming.vue';
 import DeviceDepth from '~/components/device/DeviceDepth.vue';
 import ExternalVideo from './ExternalVideo.vue';
 import GeneratedVideo from './GeneratedVideo.vue';
@@ -29,7 +30,7 @@ const emit = defineEmits<{ pause: [] }>();
 const modal = ref<InstanceType<typeof DeviceDialog>>();
 const visible = ref(false);
 const external = ref(false);
-const wan = ref(false);
+const local = ref<'depth' | 'wan' | 'framing'>('depth');
 const localTab =
   'grid min-h-12 content-center gap-0.5 border-b-2 border-transparent py-1.5 text-[13px] font-medium text-zinc-300 aria-pressed:border-[#8bc7ff] aria-pressed:text-[#9dd1ff] disabled:cursor-default';
 const tab =
@@ -84,7 +85,7 @@ function top() {
   void nextTick(() => modal.value?.top());
 }
 function open() {
-  if (task.value?.active || toast.value) wan.value = true;
+  if (task.value?.active || toast.value) local.value = 'wan';
   toast.value = false;
   clearTimeout(poll);
   external.value = false;
@@ -96,7 +97,7 @@ function open() {
 function closed() {
   visible.value = false;
   busy.value = false;
-  if (wan.value || task.value?.active) void statusCheck();
+  if (local.value === 'wan' || task.value?.active) void statusCheck();
 }
 </script>
 <template>
@@ -156,35 +157,54 @@ function closed() {
         v-if="!external"
         role="group"
         aria-label="로컬 영상 방식"
-        class="-mt-2 grid grid-cols-2 border-b border-white/10"
+        class="-mt-2 grid grid-cols-3 border-b border-white/10"
       >
         <button
           type="button"
           aria-description="Depth Anything V2"
-          :aria-pressed="!wan"
+          :aria-pressed="local === 'depth'"
           :disabled="busy"
           :class="localTab"
-          @click="wan = false"
+          @click="local = 'depth'"
         >
           빠른 입체 효과
           <span aria-hidden="true" class="text-xs font-normal"
-            >Depth Anything V2</span
+            ><span class="hidden sm:inline">Depth Anything V2</span
+            ><span class="sm:hidden">Depth V2</span></span
           >
         </button>
         <button
           type="button"
           aria-description="Wan"
-          :aria-pressed="wan"
+          :aria-pressed="local === 'wan'"
           :disabled="busy"
           :class="localTab"
-          @click="wan = true"
+          @click="local = 'wan'"
         >
           AI 동작 생성
           <span aria-hidden="true" class="text-xs font-normal">Wan</span>
         </button>
+        <button
+          type="button"
+          :aria-pressed="local === 'framing'"
+          :disabled="busy"
+          :class="localTab"
+          @click="local = 'framing'"
+        >
+          세로 구도
+          <span aria-hidden="true" class="text-xs font-normal">9:16 · FHD</span>
+        </button>
       </div>
       <component
-        :is="external ? ExternalVideo : wan ? DeviceWan : DeviceDepth"
+        :is="
+          external
+            ? ExternalVideo
+            : local === 'wan'
+              ? DeviceWan
+              : local === 'framing'
+                ? DeviceFraming
+                : DeviceDepth
+        "
         v-bind="external ? {} : { actions }"
         :endpoint="endpoint"
         :revision="revision"
