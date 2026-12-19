@@ -51,6 +51,19 @@ const job = shallowRef<NativeTask | null>();
 const picked = ref<number[]>([]);
 const motion = ref(0);
 const prompt = ref('');
+const separate = ref(false);
+const prompts = ref<Record<number, string>>({});
+const selectedCuts = computed(
+  () => menu.value?.cuts.filter((c) => picked.value.includes(c.index)) ?? []
+);
+const directions = computed(() =>
+  separate.value
+    ? selectedCuts.value.map((c) => ({
+        index: c.index,
+        motion: prompts.value[c.index]?.trim() ?? ''
+      }))
+    : undefined
+);
 const error = ref('');
 const reading = ref(false);
 const posting = ref(false);
@@ -80,7 +93,12 @@ const valid = computed(
   () =>
     !!profile.value &&
     picked.value.length > 0 &&
-    !!instruction.value &&
+    (directions.value
+      ? directions.value.length === picked.value.length &&
+        directions.value.every(
+          (d) => d.motion.length > 0 && d.motion.length <= 400
+        )
+      : !!instruction.value) &&
     !disabled.value &&
     !reading.value &&
     !posting.value &&
@@ -187,7 +205,8 @@ async function act(cancel = false) {
           revision: props.revision,
           profile: profile.value,
           cuts: [...picked.value].sort((a, b) => a - b),
-          motion: instruction.value,
+          motion: directions.value ? undefined : instruction.value,
+          directions: directions.value,
           enhance: enhance.value
         });
     visible.value = true;
@@ -453,30 +472,86 @@ onBeforeUnmount(() => {
             </label>
           </div>
         </fieldset>
-        <label class="grid gap-1.5 text-[13px]"
-          >원하는 동작
-          <select v-model="motion" :class="field">
-            <option v-for="(m, i) in motions" :key="m.name" :value="i">
-              {{ m.name }}
-            </option>
-          </select>
-        </label>
-        <label v-if="!motions[motion].prompt" class="grid gap-1.5 text-[13px]"
-          >동작 지시문 · 영어 권장
-          <span :class="note">
-            고정할 풍경과 위치를 먼저 쓰고, 움직일 대상과 방향을 적어 주세요.
-          </span>
-          <textarea
-            v-model="prompt"
-            maxlength="400"
-            :class="field"
-            class="min-h-20 py-2"
-            placeholder="A red lighthouse stands on the right. Two tourists slowly climb the steps below."
+        <label
+          v-if="picked.length > 1 || separate"
+          class="flex min-h-9 cursor-pointer items-center gap-2 text-[13px] font-semibold"
+        >
+          <input
+            type="checkbox"
+            v-model="separate"
+            class="size-4 shrink-0 accent-[#1e75c7]"
           />
+          컷마다 동작 따로 입력
         </label>
-        <p v-else class="text-xs leading-relaxed text-zinc-300">
-          {{ instruction }}
-        </p>
+        <div v-if="separate" class="grid min-w-0 gap-3">
+          <p :class="note">
+            각 사진에서 고정할 배경과 움직일 대상을 적어 주세요. 영어로 쓰면 더
+            잘 반영돼요.
+          </p>
+          <label
+            v-for="c in selectedCuts"
+            :key="c.index"
+            class="grid min-w-0 gap-1.5 text-[13px]"
+          >
+            <span class="truncate"
+              >{{ c.index + 1 }}번 · {{ c.title }}
+              <span class="text-xs text-zinc-300">{{ c.seconds }}초</span></span
+            >
+            <span class="grid min-w-0 grid-cols-[52px_1fr] items-start gap-2">
+              <img
+                :src="photoSource(c.index)"
+                alt=""
+                class="aspect-[9/16] w-full rounded-lg object-cover"
+              />
+              <textarea
+                v-model="prompts[c.index]"
+                maxlength="400"
+                rows="4"
+                :aria-label="c.index + 1 + '번 컷 동작 지시문'"
+                :class="field"
+                class="min-h-24 w-full py-2"
+                placeholder="사진 속 움직임을 구체적으로 적어 주세요."
+              />
+            </span>
+          </label>
+          <p
+            v-if="!selectedCuts.length || directions?.some((d) => !d.motion)"
+            class="text-xs text-zinc-300"
+            role="status"
+          >
+            {{
+              selectedCuts.length
+                ? '선택한 컷마다 지시문을 채워 주세요.'
+                : '위에서 동작을 생성할 컷을 선택해 주세요.'
+            }}
+          </p>
+        </div>
+        <template v-else>
+          <label class="grid gap-1.5 text-[13px]"
+            >원하는 동작
+            <select v-model="motion" :class="field">
+              <option v-for="(m, i) in motions" :key="m.name" :value="i">
+                {{ m.name }}
+              </option>
+            </select>
+          </label>
+          <label v-if="!motions[motion].prompt" class="grid gap-1.5 text-[13px]"
+            >동작 지시문 · 영어 권장
+            <span :class="note">
+              고정할 풍경과 위치를 먼저 쓰고, 움직일 대상과 방향을 적어 주세요.
+            </span>
+            <textarea
+              v-model="prompt"
+              maxlength="400"
+              :class="field"
+              class="min-h-20 py-2"
+              placeholder="A red lighthouse stands on the right. Two tourists slowly climb the steps below."
+            />
+          </label>
+          <p v-else class="text-xs leading-relaxed text-zinc-300">
+            {{ instruction }}
+          </p>
+        </template>
         <p
           class="flex items-start gap-2 text-xs leading-relaxed break-keep text-amber-100"
         >
