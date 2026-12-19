@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   capacityHint,
   chooseWan,
+  defaultEnhancement,
   duration,
   installedWanModels,
   type WanProfile
@@ -77,6 +78,13 @@ describe('local motion settings', () => {
     );
     expect(capacityHint({ ...state, load: 75 })).toContain('GPU 사용률');
     expect(capacityHint({ ...state, problem: null })).toBe('');
+  });
+  it('preselects extra processing only on the cinematic profiles', () => {
+    expect(defaultEnhancement()).toBe(false);
+    expect(defaultEnhancement('COMPACT')).toBe(false);
+    expect(defaultEnhancement('DETAIL')).toBe(false);
+    expect(defaultEnhancement('STAGED')).toBe(true);
+    expect(defaultEnhancement('CINEMA')).toBe(true);
   });
   it('shows total elapsed minutes for long local jobs', () => {
     expect(duration(0)).toBe('0:00');

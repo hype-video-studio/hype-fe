@@ -274,6 +274,13 @@ const modelName =
           <span class="text-zinc-100">{{ name }}</span>
           <span class="text-xs leading-5">NVIDIA GPU</span>
         </li>
+        <li
+          v-if="machine?.enhancement"
+          class="flex flex-wrap justify-between gap-x-2 py-1.5"
+        >
+          <span class="text-zinc-100">RIFE 4.25 · Real-ESRGAN x2plus</span>
+          <span class="text-xs leading-5">영상 후처리 · NVIDIA GPU</span>
+        </li>
       </ul>
       <p v-if="offline && settings.cpuOnly" class="mt-1 text-xs">
         CPU만 사용할 때는 Wan 설치 여부를 검사하지 않아요.

@@ -8,6 +8,7 @@ export type NativeMachine = {
   load?: number;
   profiles: WanProfile[];
   installedProfiles?: WanProfile[];
+  enhancement?: boolean;
   problem: string | null;
 };
 export type NativeTask = {
@@ -16,6 +17,8 @@ export type NativeTask = {
   profile: WanProfile;
   phase: string;
   finished: number;
+  enhancementRequested?: boolean;
+  enhanced?: number;
   cuts: number[];
   started: number;
   active: boolean;
@@ -87,6 +90,7 @@ export const stage: Record<string, string> = {
   COARSE: '큰 움직임 생성 중 · 1/2',
   REFINE: '질감과 세부 동작 생성 중 · 2/2',
   DECODE: '프레임 처리 중',
+  ENHANCE: 'RIFE로 동작 보간 · Real-ESRGAN으로 확대 중',
   TIMING: '대본 길이에 맞추는 중',
   ASSEMBLE: '30초 영상 합치는 중',
   STOPPING: '생성 중지 중',
@@ -114,6 +118,10 @@ export function capacityHint(machine: NativeMachine) {
 export function chooseWan(options: WanProfile[], quality: boolean) {
   return quality ? options.at(-1) : options[0];
 }
+export function defaultEnhancement(profile?: WanProfile) {
+  return profile === 'STAGED' || profile === 'CINEMA';
+}
+
 export function duration(seconds: number) {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 }

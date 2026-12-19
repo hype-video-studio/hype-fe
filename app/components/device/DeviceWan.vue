@@ -18,6 +18,7 @@ import { useDeviceAI } from '~/composables/useDeviceAI';
 import {
   capacityHint,
   chooseWan,
+  defaultEnhancement,
   duration,
   errors,
   installedWanModels,
@@ -57,6 +58,15 @@ const seconds = ref(0);
 const visible = ref(false);
 const machine = computed(() => menu.value?.machine);
 const installed = computed(() => installedWanModels(machine.value));
+const enhancementChoice = ref<boolean>();
+const enhance = computed({
+  get: () =>
+    !!machine.value?.enhancement &&
+    (enhancementChoice.value ?? defaultEnhancement(profile.value)),
+  set: (value: boolean) => {
+    enhancementChoice.value = value;
+  }
+});
 const disabled = computed(
   () => ai.settings.value.cpuOnly || ai.settings.value.mode === 'off'
 );
@@ -177,7 +187,8 @@ async function act(cancel = false) {
           revision: props.revision,
           profile: profile.value,
           cuts: [...picked.value].sort((a, b) => a - b),
-          motion: instruction.value
+          motion: instruction.value,
+          enhance: enhance.value
         });
     visible.value = true;
     track(result);
@@ -248,6 +259,16 @@ onBeforeUnmount(() => {
           <strong>{{ profiles[job.profile].name }} · GPU</strong>
         </p>
         <p :class="note">{{ job.finished }} / {{ job.cuts.length }}컷 완료</p>
+        <p v-if="job.enhancementRequested && job.finished" :class="note">
+          RIFE 4.25 · Real-ESRGAN x2plus 적용 {{ job.enhanced ?? 0 }}컷
+          <span
+            v-if="job.finished > (job.enhanced ?? 0)"
+            class="block text-amber-100"
+          >
+            후처리를 마치지 못한 {{ job.finished - (job.enhanced ?? 0) }}컷은
+            기본 보간으로 저장했어요.
+          </span>
+        </p>
         <p v-if="job.active" class="text-xs text-blue-200 tabular-nums">
           <template
             v-if="job.finished < job.cuts.length && job.phase !== 'ASSEMBLE'"
@@ -380,6 +401,23 @@ onBeforeUnmount(() => {
             다른 작업을 마친 후 GPU를 다시 확인해 주세요.
           </p>
         </div>
+        <label
+          v-if="machine.enhancement"
+          class="flex min-w-0 cursor-pointer items-start gap-2.5 rounded-xl bg-white/5 p-3"
+        >
+          <input
+            v-model="enhance"
+            type="checkbox"
+            class="mt-0.5 size-4 shrink-0 accent-[#1e75c7]"
+          />
+          <span class="grid min-w-0 gap-1 text-[13px] leading-5 break-keep">
+            <strong>AI 동작 보간과 선명도 보정</strong>
+            <span class="text-xs leading-5 text-zinc-300">
+              RIFE 4.25로 중간 프레임을 만들고 Real-ESRGAN x2plus로 확대해요. 컷
+              길이에 따라 몇 분 더 걸릴 수 있어요.
+            </span>
+          </span>
+        </label>
         <fieldset class="min-w-0">
           <legend class="mb-2 text-[13px] font-semibold">
             동작을 생성할 컷 · {{ picked.length }}개
