@@ -21,6 +21,7 @@ import {
 } from '~/utils/device/models';
 
 const storageKey = 'hype:device:v1';
+export type ModelRun = Pick<Completed, 'id' | 'elapsed' | 'attempts'>;
 
 function createDeviceAI() {
   const settings = shallowRef<Settings>({ ...defaults });
@@ -32,14 +33,11 @@ function createDeviceAI() {
   const profile = shallowRef<Hardware>();
   const loading = ref(false);
   const checking = ref(false);
-  const progress = shallowRef<Progress>();
   const error = ref('');
   const ephemeral = ref(false);
   const skipped = shallowRef<ModelId[]>([]);
   // Only timing and model metadata survive a dialog closing, never user data.
-  const last = shallowRef<
-    Pick<Completed, 'id' | 'elapsed' | 'attempts'> & { task: Task }
-  >();
+  const last = shallowRef<ModelRun & { task: Task }>();
   const client = new InferenceClient();
   let inventory: Promise<void> | undefined;
   let probe: Promise<void> | undefined;
@@ -163,7 +161,8 @@ function createDeviceAI() {
     task: Task,
     input: Payload,
     controller: AbortController,
-    quick = false
+    quick: boolean,
+    progress: (event: Progress) => void
   ) {
     if (!profile.value || !enabled.value || checking.value)
       throw Error('기기 검사를 먼저 완료해 주세요.');
@@ -185,9 +184,7 @@ function createDeviceAI() {
         profile: detected,
         choices: order,
         signal: controller.signal,
-        progress: (p) => {
-          progress.value = p;
-        },
+        progress,
         failed: (id) => {
           skipped.value = [...skipped.value, id];
         }
@@ -211,7 +208,6 @@ function createDeviceAI() {
       last.value = { task, id, elapsed, attempts };
       return result;
     } finally {
-      progress.value = undefined;
       busy.value = false;
       current = undefined;
       if (document.hidden) client.release();
@@ -232,7 +228,6 @@ function createDeviceAI() {
     installed,
     available,
     enabled,
-    progress,
     busy,
     error,
     skipped,
@@ -252,11 +247,14 @@ export function useDeviceTask(task: Task) {
   const ai = useDeviceAI();
   const active = ref(false);
   const message = ref('');
-  const result = shallowRef<Completed>();
+  const result = shallowRef<ModelRun>();
+  const progress = shallowRef<Progress>();
   const quick = ref<boolean>();
   const useQuick = computed(
     () =>
-      task === 'write' && (quick.value ?? ai.writing.value.initial === 'ideas')
+      task === 'write' &&
+      !!ai.writing.value.quick &&
+      (quick.value ?? ai.writing.value.initial === 'ideas')
   );
   const model = computed(() => ai.choices(task, useQuick.value)[0]);
   let owner: AbortController | undefined;
@@ -264,6 +262,7 @@ export function useDeviceTask(task: Task) {
     owner?.abort();
     owner = undefined;
     active.value = false;
+    progress.value = undefined;
   }
   function clear() {
     stop();
@@ -284,9 +283,18 @@ export function useDeviceTask(task: Task) {
     try {
       const input = await prepare(request.signal);
       if (request.signal.aborted) return;
-      const output = await ai.run(task, input, request, useQuick.value);
+      const output = await ai.run(
+        task,
+        input,
+        request,
+        useQuick.value,
+        (event) => {
+          if (owner === request) progress.value = event;
+        }
+      );
       if (request.signal.aborted) return;
-      result.value = output;
+      const { id, elapsed, attempts } = output;
+      result.value = { id, elapsed, attempts };
       return output.value;
     } catch (e) {
       if (!request.signal.aborted)
@@ -296,8 +304,20 @@ export function useDeviceTask(task: Task) {
       if (owner === request) {
         owner = undefined;
         active.value = false;
+        progress.value = undefined;
       }
     }
   }
-  return { ai, active, message, result, quick, model, stop, clear, run };
+  return {
+    ai,
+    active,
+    message,
+    progress,
+    result,
+    quick,
+    model,
+    stop,
+    clear,
+    run
+  };
 }

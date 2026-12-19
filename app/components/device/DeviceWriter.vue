@@ -63,13 +63,18 @@ async function generate() {
     context: reference.value
   };
   const n = variant.value;
+  // Keep the attribution of a draft that remains visible after a cancelled retry.
+  const previous = result.value;
   const output = await job.run(() => ({
     kind: 'copy',
     text: brief.source + ' ' + brief.context,
     prompt: copyPrompt(brief, n),
     variation: n
   }));
-  if (!output) return;
+  if (!output) {
+    if (draft.value) result.value = previous;
+    return;
+  }
   const idea = suggestions(brief, output, n);
   draft.value = idea.text;
   basic.value = idea.template;
@@ -140,7 +145,6 @@ function accept() {
           @click="
             quick = choice;
             variant = 0;
-            result = undefined;
             job.message.value = '';
           "
         >

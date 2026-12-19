@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { LoaderCircle, Square } from '@lucide/vue';
+import { Check, Cpu, LoaderCircle, Square } from '@lucide/vue';
 import type { useDeviceTask } from '~/composables/useDeviceAI';
 import { describe, sizeLabel } from '~/utils/device/models';
 
@@ -8,10 +8,12 @@ const props = defineProps<{
   job: ReturnType<typeof useDeviceTask>;
   hint?: string;
 }>();
-const { model, active, message, result, ai } = props.job;
-const { progress, checking, installed, error } = ai;
+const { model, active, message, progress, result, ai } = props.job;
+const { checking, installed, error, settings } = ai;
 const selected = computed(() =>
-  active.value && progress.value ? progress.value.id : model.value
+  active.value
+    ? (progress.value?.id ?? model.value)
+    : (result.value?.id ?? model.value)
 );
 const size = computed(() =>
   selected.value ? installed.value[selected.value] : 0
@@ -41,14 +43,20 @@ const state = computed(() => {
         aria-hidden="true"
       />기기 성능을 확인하고 있어요.
     </div>
+    <p
+      v-else-if="settings.mode === 'off'"
+      class="text-[13px] leading-5 text-zinc-300"
+    >
+      로컬 AI가 꺼져 있어요. 상단의 ‘내 PC AI 모델’에서 켤 수 있어요.
+    </p>
     <div
-      v-else-if="!!error || (!model && !active)"
+      v-else-if="!!error || (!selected && !active)"
       class="text-sm leading-6 text-amber-200"
       role="alert"
     >
       {{
         error ||
-        '지금 실행할 수 있는 모델이 없어요. 내 PC AI에서 설정을 바꿔 보세요.'
+        '지금 실행할 수 있는 모델이 없어요. ‘내 PC AI 모델’에서 설정을 확인해 주세요.'
       }}
       <button
         type="button"
@@ -58,8 +66,15 @@ const state = computed(() => {
         다시 검사
       </button>
     </div>
-    <div v-else-if="active" class="grid gap-2 rounded-xl bg-black/25 p-3">
-      <div class="flex items-center justify-between gap-3" role="status">
+    <div
+      v-else
+      class="grid gap-1.5 rounded-xl bg-black/20 px-3 py-2.5 text-xs leading-5 text-zinc-300"
+    >
+      <div
+        v-if="active"
+        class="flex items-center justify-between gap-3 text-sm text-zinc-100"
+        role="status"
+      >
         <span class="flex items-center gap-2"
           ><LoaderCircle
             class="shrink-0 motion-safe:animate-spin"
@@ -75,39 +90,55 @@ const state = computed(() => {
           <Square :size="11" fill="currentColor" aria-hidden="true" />중지
         </button>
       </div>
-      <p v-if="progress?.attempt" class="text-xs leading-5 text-amber-200">
-        앞선 모델을 실행하지 못해 다른 로컬 모델로 다시 시도하고 있어요.
-      </p>
       <progress
-        v-if="progress?.phase === 'loading'"
+        v-if="active && progress?.phase === 'loading'"
         :value="percent"
         max="100"
         aria-label="모델 읽기"
         class="h-1.5 w-full accent-[#3182f6]"
       />
-      <p v-if="selected" class="text-xs text-zinc-300">
-        {{ describe(selected) }} · {{ sizeLabel(size) }}
-        {{
-          progress?.phase === 'loading' && percent !== undefined
-            ? ' · ' + percent + '%'
-            : ''
-        }}
-      </p>
-    </div>
-    <p v-else-if="result" class="text-xs leading-5 text-zinc-300" role="status">
-      {{ describe(result.id) }} · {{ (result.elapsed / 1000).toFixed(1) }}초
-      <span v-if="result.attempts > 1" class="text-amber-200">
-        · 대체 모델로 완료</span
+      <p
+        v-if="selected"
+        role="status"
+        class="flex flex-wrap items-center gap-x-2 gap-y-0.5"
       >
-    </p>
-    <div
-      v-else-if="selected"
-      class="grid gap-1 text-xs leading-5 text-zinc-300"
-    >
-      <p class="font-medium text-zinc-100">
-        {{ describe(selected) }} · {{ sizeLabel(size) }}
+        <span class="inline-flex items-center gap-1.5 text-[#9dd1ff]">
+          <component :is="result ? Check : Cpu" :size="14" aria-hidden="true" />
+          {{
+            active && progress
+              ? '실행 모델'
+              : result
+                ? '사용한 모델'
+                : '사용할 모델'
+          }}
+        </span>
+        <strong class="text-[13px] font-semibold text-zinc-100">{{
+          describe(selected)
+        }}</strong>
+        <span class="tabular-nums">{{
+          result ? (result.elapsed / 1000).toFixed(1) + '초' : sizeLabel(size)
+        }}</span>
+        <span
+          v-if="
+            active && progress?.phase === 'loading' && percent !== undefined
+          "
+          aria-hidden="true"
+          class="tabular-nums"
+          >{{ percent }}%</span
+        >
       </p>
-      <p>
+      <p v-if="active && progress?.attempt" class="text-amber-200">
+        앞선 모델을 실행하지 못해 다른 로컬 모델로 다시 시도하고 있어요.
+      </p>
+      <p v-else-if="result && result.attempts > 1" class="text-amber-200">
+        처음 선택한 모델을 실행하지 못해 다른 로컬 모델로 마쳤어요.
+      </p>
+      <p v-if="result && model && result.id !== model">
+        다음 실행에는
+        <strong class="font-medium text-zinc-100">{{ describe(model) }}</strong>
+        모델을 써요.
+      </p>
+      <p v-else-if="!active && !result">
         이 기기에서 무료로 실행해요.
         {{ hint || '처음에는 모델을 읽는 시간이 필요해요.' }}
       </p>
