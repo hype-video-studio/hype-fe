@@ -19,6 +19,10 @@ const bundles = {
   }
 };
 const motion = {
+  'wan-finish': {
+    name: 'RIFE 4.25 · Real-ESRGAN x2plus',
+    note: 'Wan 영상 동작 보간과 선명도 보정 · Windows용 영상 실행기 필요'
+  },
   'wan-compact': {
     name: profiles.COMPACT.name,
     note: '사진에 움직임 추가 · NVIDIA GPU 8GB 이상 권장'
@@ -96,7 +100,7 @@ export const installProblems: Record<string, string> = {
   UNKNOWN:
     '저장공간을 확인할 수 없어 설치를 보류했어요. 드라이브 연결을 확인해 주세요.',
   NO_RUNNER:
-    'Wan을 설치하려면 먼저 로컬 작업실에 ComfyUI와 ComfyUI-GGUF가 준비된 영상 실행기를 연결해 주세요.'
+    '설치하려면 먼저 로컬 작업실에 ComfyUI와 ComfyUI-GGUF가 준비된 영상 실행기를 연결해 주세요.'
 };
 
 export function knownPackage(id: string): id is InstallId {
@@ -117,6 +121,7 @@ export function packageInfo(id: InstallId) {
   };
 }
 export function family(id: InstallId) {
+  if (id === 'wan-finish') return 'finish';
   return id in motion ? 'wan' : id in bundles ? 'bundle' : 'browser';
 }
 

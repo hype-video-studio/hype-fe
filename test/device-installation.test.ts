@@ -96,6 +96,16 @@ it('distinguishes browser bundles, installed variants and native model storage',
     },
     {
       ...plan,
+      id: 'wan-finish',
+      volume: { ...volume, name: 'G:', free: 17 * gb, virtual: false },
+      size: 91705668,
+      extra: 91705668,
+      peak: 91705668,
+      download: 91705668,
+      state: 'READY'
+    },
+    {
+      ...plan,
       id: 'wan-compact',
       volume: { ...volume, name: 'D:', free: 30 * gb, virtual: false },
       state: 'READY'
@@ -120,6 +130,9 @@ it('distinguishes browser bundles, installed variants and native model storage',
     expect(html).toContain('E 드라이브');
     expect(html).toContain('D 드라이브 · 30 GB 남음');
     expect(html).toContain('Wan 2.1 Fun 1.3B');
+    expect(html).toContain('AI 영상 후처리');
+    expect(html).toContain('RIFE 4.25 · Real-ESRGAN x2plus');
+    expect(html).toContain('G 드라이브 · 17 GB 남음');
   }
   expect(knownPackage('constructor')).toBe(false);
   expect(knownPackage('new-model')).toBe(false);

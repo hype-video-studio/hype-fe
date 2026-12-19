@@ -47,7 +47,7 @@ const needsMoreGpu = computed(
   () =>
     props.gpuMemory &&
     detail.value &&
-    family(detail.value.id) === 'wan' &&
+    (family(detail.value.id) === 'wan' || detail.value.id === 'wan-finish') &&
     props.gpuMemory < (detail.value.id === 'wan-cinema' ? 11200 : 7400)
 );
 const retry = () => {
@@ -228,7 +228,15 @@ const retry = () => {
           이 PC의 그래픽 메모리로는 해당 모델을 실행하기 어려워요.
         </template>
       </p>
-      <p v-if="detail.extra && detail.state !== 'NO_RUNNER'">
+      <p v-if="detail.id === 'wan-finish'">
+        Wan으로 만든 장면에 적용해요. 이 묶음에는 보정 모델 2개와 RIFE 실행용
+        Python 파일 2개가 들어 있어요. Wan 생성 모델은 따로 설치해 주세요.
+        <template v-if="detail.extra && detail.state !== 'NO_RUNNER'">
+          Hugging Face와 GitHub에서 필요한 파일만 받고, 저장하기 전에 크기와
+          해시를 확인해요.
+        </template>
+      </p>
+      <p v-else-if="detail.extra && detail.state !== 'NO_RUNNER'">
         Hugging Face{{ detail.engine ? '와 npm' : '' }}에서 필요한 파일만 받아
         검증해요. 기존 파일은 다시 받지 않아요.
       </p>

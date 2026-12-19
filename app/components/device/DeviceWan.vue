@@ -438,6 +438,11 @@ onBeforeUnmount(() => {
             </span>
           </span>
         </label>
+        <p v-else :class="note">
+          AI 보정을 사용하려면 ‘내 PC AI 모델 → 모델 설치 및 저장공간 → AI 영상
+          후처리’에서 RIFE와 Real-ESRGAN을 확인해 주세요. 호환되는 Windows 영상
+          실행기가 필요해요.
+        </p>
         <fieldset class="min-w-0">
           <legend class="mb-2 text-[13px] font-semibold">
             동작을 생성할 컷 · {{ picked.length }}개

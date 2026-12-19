@@ -15,21 +15,27 @@ import DeviceStorage from './DeviceStorage.vue';
 const props = defineProps<{ catalog: Catalog; pending: boolean }>();
 const emit = defineEmits<{ choose: [id: InstallId]; refresh: [] }>();
 const single = defineModel<boolean>('single', { required: true });
-const groups = computed(() =>
-  [single.value ? 'browser' : 'bundle', 'wan'].map((group) => ({
-    name:
-      group === 'wan'
-        ? 'AI 동작 생성'
-        : single.value
-          ? '브라우저 모델'
-          : '브라우저 모델 묶음',
-    items: props.catalog.plans
-      .filter((p) => family(p.id) === group)
-      .map((plan) => ({ plan, ...packageInfo(plan.id) }))
-  }))
+const groups = computed(() => {
+  const kinds = [
+    {
+      key: single.value ? 'browser' : 'bundle',
+      name: single.value ? '브라우저 모델' : '브라우저 모델 묶음'
+    },
+    { key: 'wan', name: 'AI 동작 생성' },
+    { key: 'finish', name: 'AI 영상 후처리' }
+  ];
+  return kinds
+    .map(({ key, name }) => {
+      const items = props.catalog.plans
+        .filter((p) => family(p.id) === key)
+        .map((plan) => ({ plan, ...packageInfo(plan.id) }));
+      return { key, name, items, volume: items[0]?.plan.volume };
+    })
+    .filter((group) => group.items.length);
+});
+const drive = computed(
+  () => props.catalog.plans.find((p) => family(p.id) === 'bundle')?.volume
 );
-const drive = computed(() => groups.value[0]?.items[0]?.plan.volume);
-const native = computed(() => groups.value[1]?.items[0]?.plan.volume);
 
 function label(p: InstallPlan) {
   switch (p.state) {
@@ -85,14 +91,16 @@ function label(p: InstallPlan) {
       {{ value ? '모델별 설치' : '묶음 설치' }}
     </button>
   </div>
-  <section v-for="(group, idx) in groups" :key="group.name" class="min-w-0">
+  <section v-for="group in groups" :key="group.name" class="min-w-0">
     <h3
       class="flex flex-wrap items-baseline justify-between gap-x-1.5 pb-1 text-[13px] font-semibold text-zinc-200"
     >
       {{ group.name }}
-      <span v-if="idx === 1 && native" class="text-xs font-normal text-zinc-300"
-        >{{ driveName(native) }} ·
-        {{ storageSize(native.free, 'available') }} 남음</span
+      <span
+        v-if="group.key !== 'browser' && group.key !== 'bundle' && group.volume"
+        class="text-xs font-normal text-zinc-300"
+        >{{ driveName(group.volume) }} ·
+        {{ storageSize(group.volume.free, 'available') }} 남음</span
       >
     </h3>
     <ul class="divide-y divide-white/10 border-y border-white/10">
