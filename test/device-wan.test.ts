@@ -55,7 +55,9 @@ describe('local motion settings', () => {
       problem: 'BUSY'
     };
     expect(capacityHint(state)).toContain('RAM 4.6');
-    expect(capacityHint({ ...state, free: 4300 })).toContain('VRAM 5.4');
+    expect(capacityHint({ ...state, free: 4300 })).toBe(
+      '여유 VRAM 5.4GB · 여유 RAM 4.6GB 필요'
+    );
     expect(capacityHint({ ...state, load: 75 })).toContain('GPU 사용률');
     expect(capacityHint({ ...state, problem: null })).toBe('');
   });

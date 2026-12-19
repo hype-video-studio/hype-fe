@@ -91,10 +91,13 @@ export const stage: Record<string, string> = {
 };
 export function capacityHint(machine: NativeMachine) {
   if (machine.problem !== 'BUSY') return '';
-  if ((machine.load ?? -1) >= 50) return 'GPU 사용률 50% 미만 필요';
-  if (machine.free < 5500) return '여유 VRAM 5.4GB 필요';
-  if (machine.available < 4650) return '여유 RAM 4.6GB 필요';
-  return '시스템 메모리 여유 필요';
+  const requirements = [];
+  if ((machine.load ?? -1) >= 50) requirements.push('GPU 사용률 50% 미만');
+  if (machine.free < 5500) requirements.push('여유 VRAM 5.4GB');
+  if (machine.available < 4650) requirements.push('여유 RAM 4.6GB');
+  return requirements.length
+    ? requirements.join(' · ') + ' 필요'
+    : '시스템 메모리 여유 필요';
 }
 export function chooseWan(options: WanProfile[], quality: boolean) {
   return quality ? options.at(-1) : options[0];

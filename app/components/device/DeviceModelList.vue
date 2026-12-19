@@ -82,7 +82,7 @@ const wan = computed(() =>
   chooseWan(props.machine?.profiles ?? [], settings.value.mode === 'quality')
 );
 const motionStatus = computed(() => {
-  if (settings.value.cpuOnly) return 'GPU 전용';
+  if (settings.value.cpuOnly) return 'Wan은 GPU 전용';
   if (props.probing) return 'GPU 확인 중';
   switch (props.machine?.problem) {
     case 'BUSY':
@@ -207,7 +207,7 @@ const modelName =
         <div
           v-else
           role="status"
-          class="col-span-2 col-start-2 text-[13px] sm:col-start-3 sm:text-right"
+          class="col-span-2 col-start-2 text-[13px] text-balance break-keep sm:col-start-3 sm:max-w-72 sm:text-right"
         >
           <p
             :class="
