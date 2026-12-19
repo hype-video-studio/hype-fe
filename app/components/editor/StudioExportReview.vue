@@ -213,7 +213,7 @@ function saveCredits() {
             <p class="mt-2 text-xs leading-5 text-zinc-300" aria-live="polite">
               {{
                 resolution === 'FHD'
-                  ? '영상을 확대하고 자막을 FHD로 그려요. HD보다 저장 시간이 길고 파일이 커질 수 있어요.'
+                  ? 'FHD 원본이 있으면 그대로 사용하고, HD 영상은 확대해요. 자막은 FHD로 그려요. 저장 시간과 파일 크기가 늘 수 있어요.'
                   : '편집 화면과 같은 해상도로 빠르게 저장해요.'
               }}
             </p>

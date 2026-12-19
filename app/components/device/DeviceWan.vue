@@ -413,8 +413,9 @@ onBeforeUnmount(() => {
           <span class="grid min-w-0 gap-1 text-[13px] leading-5 break-keep">
             <strong>AI 동작 보간과 선명도 보정</strong>
             <span class="text-xs leading-5 text-zinc-300">
-              RIFE 4.25로 중간 프레임을 만들고 Real-ESRGAN x2plus로 확대해요. 컷
-              길이에 따라 몇 분 더 걸릴 수 있어요.
+              RIFE 4.25로 중간 프레임을 만들고 Real-ESRGAN x2plus로 확대해요.
+              FHD 원본과 편집용 HD 사본을 함께 저장해요. 컷마다 몇 분 더 걸릴 수
+              있어요.
             </span>
           </span>
         </label>
