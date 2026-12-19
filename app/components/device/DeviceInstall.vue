@@ -220,7 +220,13 @@ const retry = () => {
     <div class="grid gap-2 text-xs leading-5 text-zinc-300">
       <p v-if="info.files">{{ info.files }}</p>
       <p v-if="needsMoreGpu" class="text-amber-200">
-        이 PC의 그래픽 메모리로는 해당 모델을 실행하기 어려워요.
+        <template v-if="detail.id === 'wan-cinema' && (gpuMemory ?? 0) >= 7400">
+          이 PC에서는 호환되는 Windows 실행기와 충분한 여유 메모리가 있을 때
+          단계별 모드로 실행할 수 있어요. 한 컷에 10분 이상 걸릴 수 있어요.
+        </template>
+        <template v-else>
+          이 PC의 그래픽 메모리로는 해당 모델을 실행하기 어려워요.
+        </template>
       </p>
       <p v-if="detail.extra && detail.state !== 'NO_RUNNER'">
         Hugging Face{{ detail.engine ? '와 npm' : '' }}에서 필요한 파일만 받아

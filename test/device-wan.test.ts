@@ -43,6 +43,23 @@ describe('local motion settings', () => {
     expect(chooseWan(choices, true)).toBe('CINEMA');
     expect(chooseWan(['COMPACT', 'DETAIL'], true)).toBe('DETAIL');
   });
+  it('offers staged Wan 2.2 for quality and counts its weights only once', () => {
+    const profiles: WanProfile[] = ['COMPACT', 'STAGED'];
+    expect(chooseWan(profiles, false)).toBe('COMPACT');
+    expect(chooseWan(profiles, true)).toBe('STAGED');
+    const state = {
+      gpu: 'RTX 2080',
+      memory: 8192,
+      free: 5950,
+      ram: 16000,
+      available: 5700,
+      profiles,
+      installedProfiles: ['CINEMA', 'STAGED'] as WanProfile[],
+      problem: 'BUSY'
+    };
+    expect(installedWanModels(state)).toEqual(['Wan 2.2 I2V A14B']);
+    expect(capacityHint(state)).toBe('여유 VRAM 5.9GB · 여유 RAM 5.9GB 필요');
+  });
   it('explains the blocking resource before running motion', () => {
     const state = {
       gpu: 'GPU',

@@ -25,7 +25,7 @@ const motion = {
   },
   'wan-cinema': {
     name: profiles.CINEMA.name,
-    note: '고화질 동작 생성 · 여유 VRAM 11GB 이상 필요'
+    note: '고화질 동작 생성 · 여유 VRAM 11GB 또는 호환되는 8GB GPU의 단계별 모드'
   }
 };
 const purposes = {

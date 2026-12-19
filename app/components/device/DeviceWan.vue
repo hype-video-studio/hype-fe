@@ -358,6 +358,27 @@ onBeforeUnmount(() => {
           <p class="text-xs text-zinc-300">
             {{ profiles[profile].detail }} · 컷 길이에 맞춰 보간
           </p>
+          <p
+            v-if="profile === 'STAGED'"
+            role="status"
+            class="rounded-lg bg-amber-300/10 p-2.5 text-xs leading-5 break-keep text-amber-100"
+          >
+            메모리를 아끼기 위해 모델을 나눠서 실행해요. RTX 2080 기준 한 컷에
+            약 10~15분이 걸려요. 다른 앱이 느려질 수 있어 한 컷씩 추천해요.
+          </p>
+          <p v-else-if="machine.profiles.includes('STAGED')" :class="note">
+            더 세밀한 움직임을 원하면 모델에서 Wan 2.2 단계별 모드를 선택하세요.
+          </p>
+          <p
+            v-else-if="
+              machine.installedProfiles?.includes('STAGED') &&
+              !machine.profiles.includes('CINEMA')
+            "
+            :class="note"
+          >
+            Wan 2.2 단계별 모드는 여유 VRAM과 RAM이 각각 5.9GB 이상 필요해요.
+            다른 작업을 마친 후 GPU를 다시 확인해 주세요.
+          </p>
         </div>
         <fieldset class="min-w-0">
           <legend class="mb-2 text-[13px] font-semibold">
@@ -403,12 +424,15 @@ onBeforeUnmount(() => {
         </label>
         <label v-if="!motions[motion].prompt" class="grid gap-1.5 text-[13px]"
           >동작 지시문 · 영어 권장
+          <span :class="note">
+            고정할 풍경과 위치를 먼저 쓰고, 움직일 대상과 방향을 적어 주세요.
+          </span>
           <textarea
             v-model="prompt"
             maxlength="400"
             :class="field"
             class="min-h-20 py-2"
-            placeholder="A light breeze moves the leaves."
+            placeholder="A red lighthouse stands on the right. Two tourists slowly climb the steps below."
           />
         </label>
         <p v-else class="text-xs leading-relaxed text-zinc-300">
@@ -421,8 +445,14 @@ onBeforeUnmount(() => {
             class="mt-0.5 shrink-0"
             :size="15"
             aria-hidden="true"
-          />컷마다 수 분이 걸리고 GPU 사용량이 높아져요. 얼굴과 글자가 달라질 수
-          있어요. 선택한 컷만 움직이는 새 작업으로 저장해요.
+          />
+          <span>
+            <template v-if="profile !== 'STAGED'">
+              컷마다 수 분이 걸리고 GPU 사용량이 높아져요.
+            </template>
+            얼굴과 글자가 달라질 수 있어요. 선택한 컷만 움직이는 새 작업으로
+            저장해요.
+          </span>
         </p>
         <Teleport v-if="actions" :to="actions">
           <button type="button" :class="blue" :disabled="!valid" @click="act()">

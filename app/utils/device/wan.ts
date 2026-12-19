@@ -1,4 +1,4 @@
-export type WanProfile = 'COMPACT' | 'DETAIL' | 'CINEMA';
+export type WanProfile = 'COMPACT' | 'DETAIL' | 'STAGED' | 'CINEMA';
 export type NativeMachine = {
   gpu: string;
   memory: number;
@@ -30,15 +30,20 @@ export type NativeMenu = {
 export const profiles = {
   COMPACT: { name: 'Wan 2.1 Fun 1.3B', detail: '288×512 · 49프레임' },
   DETAIL: { name: 'Wan 2.1 Fun 1.3B 정밀', detail: '384×672 · 65프레임' },
+  STAGED: { name: 'Wan 2.2 I2V A14B · 단계별', detail: '480×848 · 65프레임' },
   CINEMA: { name: 'Wan 2.2 I2V A14B', detail: '480×848 · 81프레임' }
 };
 
 export function installedWanModels(machine?: NativeMachine) {
   const installed = machine?.installedProfiles ?? machine?.profiles ?? [];
-  // The detail preset runs the same weights at a different frame size.
+  // Each model has two ways of running the same weights.
   return [
     ...new Set(
-      installed.map((id) => profiles[id === 'DETAIL' ? 'COMPACT' : id].name)
+      installed.map((id) =>
+        id === 'DETAIL' || id === 'COMPACT'
+          ? profiles.COMPACT.name
+          : profiles.CINEMA.name
+      )
     )
   ];
 }
@@ -79,6 +84,8 @@ export const stage: Record<string, string> = {
   TEXT: '지시문 분석 중',
   IMAGE: '참조 사진 분석 중',
   DENOISE: '움직임 생성 중',
+  COARSE: '큰 움직임 생성 중 · 1/2',
+  REFINE: '질감과 세부 동작 생성 중 · 2/2',
   DECODE: '프레임 처리 중',
   TIMING: '대본 길이에 맞추는 중',
   ASSEMBLE: '30초 영상 합치는 중',
@@ -91,10 +98,15 @@ export const stage: Record<string, string> = {
 };
 export function capacityHint(machine: NativeMachine) {
   if (machine.problem !== 'BUSY') return '';
+  const stagedOnly =
+    machine.installedProfiles?.includes('STAGED') &&
+    !machine.installedProfiles.includes('COMPACT');
   const requirements = [];
   if ((machine.load ?? -1) >= 50) requirements.push('GPU 사용률 50% 미만');
-  if (machine.free < 5500) requirements.push('여유 VRAM 5.4GB');
-  if (machine.available < 4650) requirements.push('여유 RAM 4.6GB');
+  if (machine.free < (stagedOnly ? 6000 : 5500))
+    requirements.push(stagedOnly ? '여유 VRAM 5.9GB' : '여유 VRAM 5.4GB');
+  if (machine.available < (stagedOnly ? 6000 : 4650))
+    requirements.push(stagedOnly ? '여유 RAM 5.9GB' : '여유 RAM 4.6GB');
   return requirements.length
     ? requirements.join(' · ') + ' 필요'
     : '시스템 메모리 여유 필요';
