@@ -10,11 +10,13 @@ import {
 import { LoaderCircle, ExternalLink, CheckCircle2, Play } from '@lucide/vue';
 import { studioEditorHref } from '#shared/studio';
 import { depthInput, encodeDepth } from '~/utils/device/depth';
-import { useDeviceTask } from '~/composables/useDeviceAI';
+import { useDeviceTask, type ModelRun } from '~/composables/useDeviceAI';
+import { describe, type ModelId } from '~/utils/device/models';
 import DeviceRun from './DeviceRun.vue';
 
 const props = defineProps<{
   endpoint: string;
+  actions?: HTMLElement;
   revision: string;
   photoSource: (index: number) => string;
 }>();
@@ -52,7 +54,8 @@ const disabled = computed(
     !plan.value
 );
 const lifetime = new AbortController();
-const maps = new Map<number, string>();
+const maps = new Map<number, { map: string; run: ModelRun }>();
+const usedModels = ref<ModelId[]>([]);
 const url = props.endpoint + '/motion';
 const field =
   'min-h-10 min-w-0 rounded-lg border border-white/15 bg-[#282830] px-2 text-sm text-white';
@@ -62,6 +65,7 @@ const blue =
 function release() {
   if (sample.value) URL.revokeObjectURL(sample.value);
   sample.value = '';
+  task.result.value = undefined;
 }
 onBeforeUnmount(() => {
   lifetime.abort();
@@ -108,6 +112,7 @@ async function render(preview: boolean) {
   emit('top');
   try {
     const grids = [];
+    const used = new Set<ModelId>();
     const targets = preview
       ? clips.value.filter((c) => c.index === previewIndex.value)
       : clips.value;
@@ -120,17 +125,20 @@ async function render(preview: boolean) {
         ' · ' +
         (c.index + 1) +
         '번 컷의 깊이 분석 중';
-      let map = maps.get(c.index);
-      if (!map) {
+      let depth = maps.get(c.index);
+      if (!depth) {
         const result = await task.run(async (signal) => ({
           kind: 'depth',
           rgb: await depthInput(props.photoSource(c.index), signal)
         }));
-        if (result?.kind !== 'depth' || signal.aborted) return;
-        map = encodeDepth(result.map);
-        maps.set(c.index, map);
+        if (result?.kind !== 'depth' || signal.aborted || !task.result.value)
+          return;
+        depth = { map: encodeDepth(result.map), run: task.result.value };
+        maps.set(c.index, depth);
       }
-      grids.push({ index: c.index, map });
+      used.add(depth.run.id);
+      if (preview) task.result.value = depth.run;
+      grids.push({ index: c.index, map: depth.map });
     }
     message.value = preview
       ? '4초 미리보기 준비 중'
@@ -167,7 +175,11 @@ async function render(preview: boolean) {
     if (preview) {
       const movie = await response.blob();
       if (!signal.aborted) sample.value = URL.createObjectURL(movie);
-    } else id.value = (await response.json()).id;
+    } else {
+      id.value = (await response.json()).id;
+      usedModels.value = [...used];
+      task.result.value = undefined;
+    }
   } catch {
     if (!signal.aborted)
       error.value = preview
@@ -195,6 +207,12 @@ async function render(preview: boolean) {
       <p class="leading-relaxed text-zinc-300">
         선택한 {{ clips.length }}컷에 움직임을 적용했어요. 원본은 이 창에 남아
         있어요.
+      </p>
+      <p class="flex flex-wrap items-center gap-x-2 text-[13px]">
+        <span class="text-xs text-[#9dd1ff]">사용한 모델</span>
+        <strong v-for="used in usedModels" :key="used">{{
+          describe(used)
+        }}</strong>
       </p>
       <slot name="result" :id="id" :index="clips[0]?.index ?? 0" />
       <a
@@ -348,7 +366,7 @@ async function render(preview: boolean) {
           선택한 컷의 사진을 세로로 맞춰요. 완성본의 다른 구간과 소리는
           유지해요. 타임라인 편집 내역은 원본에 남아요.
         </p>
-        <div class="sticky -bottom-px grid bg-[#202027] pt-1 pb-2">
+        <Teleport v-if="actions" :to="actions">
           <button
             type="button"
             :class="blue"
@@ -357,7 +375,7 @@ async function render(preview: boolean) {
           >
             30초 영상 만들기 · 무료
           </button>
-        </div>
+        </Teleport>
       </template>
       <p v-if="error" role="alert" class="text-[13px] text-amber-200">
         {{ error }}

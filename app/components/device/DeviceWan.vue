@@ -20,6 +20,7 @@ import {
   chooseWan,
   duration,
   errors,
+  installedWanModels,
   motions,
   profiles,
   stage,
@@ -30,6 +31,7 @@ import {
 
 const props = defineProps<{
   endpoint: string;
+  actions?: HTMLElement;
   revision: string;
   photoSource: (index: number) => string;
 }>();
@@ -54,6 +56,7 @@ const posting = ref(false);
 const seconds = ref(0);
 const visible = ref(false);
 const machine = computed(() => menu.value?.machine);
+const installed = computed(() => installedWanModels(machine.value));
 const disabled = computed(
   () => ai.settings.value.cpuOnly || ai.settings.value.mode === 'off'
 );
@@ -208,8 +211,8 @@ onBeforeUnmount(() => {
 <template>
   <div class="grid min-w-0 gap-3">
     <p v-if="disabled" :class="note">
-      이 기능은 NVIDIA GPU를 사용해요. 내 PC AI에서 CPU 전용을 끄고 모델 선택
-      방식을 확인해 주세요.
+      Wan으로 동작을 만들려면 NVIDIA GPU가 필요해요. ‘내 PC AI 모델’에서 로컬
+      AI를 켜고 ‘CPU만 사용’을 해제해 주세요.
     </p>
     <p
       v-else-if="reading"
@@ -238,10 +241,13 @@ onBeforeUnmount(() => {
             :size="17"
           />{{ stage[job.phase] || '준비 중' }}
         </h3>
-        <p :class="note">
-          {{ profiles[job.profile].name }} · {{ job.finished }} /
-          {{ job.cuts.length }}컷 완료
+        <p class="flex flex-wrap items-center gap-x-2 text-[13px]">
+          <span class="text-xs text-[#9dd1ff]">{{
+            job.active ? '실행 모델' : complete ? '사용한 모델' : '요청한 모델'
+          }}</span>
+          <strong>{{ profiles[job.profile].name }} · GPU</strong>
         </p>
+        <p :class="note">{{ job.finished }} / {{ job.cuts.length }}컷 완료</p>
         <p v-if="job.active" class="text-xs text-blue-200 tabular-nums">
           <template
             v-if="job.finished < job.cuts.length && job.phase !== 'ASSEMBLE'"
@@ -318,19 +324,31 @@ onBeforeUnmount(() => {
           <RotateCw :size="16" aria-hidden="true" />
         </button>
       </div>
-      <p v-if="machine.problem" :class="note">
-        <strong v-if="capacityHint(machine)" class="block text-zinc-100">{{
-          capacityHint(machine)
-        }}</strong>
+      <div v-if="machine.problem" :class="note">
+        <p v-if="installed.length" class="mb-2 text-zinc-100">
+          <span class="mr-1 text-xs text-[#9dd1ff]">설치된 모델</span>
+          <strong
+            v-for="(name, index) in installed"
+            :key="name"
+            class="inline-block"
+          >
+            {{ name }}{{ index < installed.length - 1 ? ',\u00a0' : '' }}
+          </strong>
+        </p>
+        <strong
+          v-if="capacityHint(machine)"
+          class="block text-balance text-zinc-100"
+          >{{ capacityHint(machine) }}</strong
+        >
         {{ errors[machine.problem] || errors.UNAVAILABLE }}
         <template v-if="machine.problem === 'BUSY'"
           >바로 만들려면 ‘빠른 입체 효과’를 선택해 주세요.</template
         >
-      </p>
+      </div>
       <template v-else-if="profile">
         <div class="grid gap-1">
           <label class="grid gap-1.5 text-[13px]"
-            >영상 모델
+            >사용할 영상 모델
             <select v-model="profile" :class="field">
               <option v-for="p in machine.profiles" :key="p" :value="p">
                 {{ profiles[p].name }}{{ p === suggestion ? ' · 추천' : '' }}
@@ -406,13 +424,13 @@ onBeforeUnmount(() => {
           />컷마다 수 분이 걸리고 GPU 사용량이 높아져요. 얼굴과 글자가 달라질 수
           있어요. 선택한 컷만 움직이는 새 작업으로 저장해요.
         </p>
-        <div class="sticky -bottom-px grid bg-[#202027] pt-1 pb-2">
+        <Teleport v-if="actions" :to="actions">
           <button type="button" :class="blue" :disabled="!valid" @click="act()">
             {{
               posting ? '실행 준비 중' : picked.length + '컷 동작 생성 · 무료'
             }}
           </button>
-        </div>
+        </Teleport>
       </template>
     </template>
   </div>

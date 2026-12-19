@@ -31,7 +31,7 @@ const visible = ref(false);
 const external = ref(false);
 const wan = ref(false);
 const localTab =
-  'min-h-9 cursor-pointer border-b-2 border-transparent text-[13px] font-medium text-zinc-300 aria-pressed:border-[#8bc7ff] aria-pressed:text-[#9dd1ff] disabled:cursor-default';
+  'grid min-h-12 content-center gap-0.5 border-b-2 border-transparent py-1.5 text-[13px] font-medium text-zinc-300 aria-pressed:border-[#8bc7ff] aria-pressed:text-[#9dd1ff] disabled:cursor-default';
 const tab =
   'inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold text-zinc-300 aria-pressed:bg-[#3a3b41] aria-pressed:text-white aria-pressed:shadow-sm disabled:cursor-default';
 const busy = ref(false);
@@ -121,7 +121,12 @@ function closed() {
       {{ banner }}
     </button>
   </Teleport>
-  <DeviceDialog ref="modal" title="AI 영상 만들기" @closed="closed">
+  <DeviceDialog
+    ref="modal"
+    v-slot="{ actions }"
+    title="AI 영상 만들기"
+    @closed="closed"
+  >
     <template v-if="visible">
       <div
         class="grid grid-cols-2 gap-1 rounded-xl bg-black/30 p-1"
@@ -151,29 +156,36 @@ function closed() {
         v-if="!external"
         role="group"
         aria-label="로컬 영상 방식"
-        class="-mt-2 flex items-center gap-5 border-b border-white/10"
+        class="-mt-2 grid grid-cols-2 border-b border-white/10"
       >
         <button
           type="button"
+          aria-description="Depth Anything V2"
           :aria-pressed="!wan"
           :disabled="busy"
           :class="localTab"
           @click="wan = false"
         >
           빠른 입체 효과
+          <span aria-hidden="true" class="text-xs font-normal"
+            >Depth Anything V2</span
+          >
         </button>
         <button
           type="button"
+          aria-description="Wan"
           :aria-pressed="wan"
           :disabled="busy"
           :class="localTab"
           @click="wan = true"
         >
           AI 동작 생성
+          <span aria-hidden="true" class="text-xs font-normal">Wan</span>
         </button>
       </div>
       <component
         :is="external ? ExternalVideo : wan ? DeviceWan : DeviceDepth"
+        v-bind="external ? {} : { actions }"
         :endpoint="endpoint"
         :revision="revision"
         :photo-source="photoSource"
