@@ -1,8 +1,14 @@
 <script setup lang="ts">
-import DeviceWriter from '~/components/device/DeviceWriter.vue';
-import { ref, computed, nextTick, onMounted, watch } from 'vue';
+import { ref, computed, nextTick, onMounted, watch, useId } from 'vue';
 import { PenLine, X } from '@lucide/vue';
-import { durationConflict, asThirtySeconds } from '#shared/prompt';
+import {
+  durationConflict,
+  asThirtySeconds,
+  travelNotice,
+  needsDestination,
+  destinationError
+} from '#shared/prompt';
+const notice = useId();
 
 const props = defineProps<{
   id: string;
@@ -64,6 +70,12 @@ async function submit() {
         body: JSON.stringify({ prompt, previous: props.prompt })
       }
     );
+    if (await needsDestination(result)) {
+      error.value = destinationError;
+      saving.value = false;
+      field.value?.focus();
+      return;
+    }
     if (!result.ok)
       throw Error(
         result.status === 409
@@ -124,11 +136,13 @@ async function submit() {
         </button>
       </div>
       <p class="text-sm text-zinc-300">
-        기존 작업에 새 기획안 세 가지를 저장해요. 지금 선택한 장소와 음악은
-        초기화돼요.
+        새 기획안 세 가지를 받으면 선택한 장소와 음악, 추가 지시가 초기화돼요.
       </p>
       <textarea
         ref="field"
+        :aria-describedby="notice"
+        :aria-invalid="error === destinationError || undefined"
+        :readonly="saving"
         v-model="value"
         class="w-full rounded-xl border border-white/30 p-3 leading-relaxed"
         aria-label="수정할 영상 주제"
@@ -136,12 +150,16 @@ async function submit() {
         required
         maxlength="2000"
       />
-      <DeviceWriter
-        kind="topic"
-        :source="value"
-        :disabled="saving"
-        @accept="value = $event"
-      />
+      <p
+        :id="notice"
+        :role="error === destinationError ? 'alert' : undefined"
+        class="text-[15px] leading-relaxed break-keep"
+        :class="
+          error === destinationError ? 'text-amber-200' : 'text-slate-300'
+        "
+      >
+        {{ error === destinationError ? error : travelNotice }}
+      </p>
       <p v-if="conflict" role="alert" class="text-sm text-amber-100">
         지금은 30초 영상만 만들 수 있어요.
         <button
@@ -152,7 +170,13 @@ async function submit() {
           30초로 변경
         </button>
       </p>
-      <p v-if="error" role="alert" class="text-sm text-rose-200">{{ error }}</p>
+      <p
+        v-if="error && error !== destinationError"
+        role="alert"
+        class="text-sm text-rose-200"
+      >
+        {{ error }}
+      </p>
       <div class="flex flex-wrap justify-end gap-2">
         <button
           type="button"

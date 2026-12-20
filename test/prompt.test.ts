@@ -1,5 +1,22 @@
 import { it, expect } from 'vitest';
-import { durationConflict, asThirtySeconds } from '#shared/prompt';
+import {
+  durationConflict,
+  asThirtySeconds,
+  needsDestination
+} from '#shared/prompt';
+it('recognizes only travel rejections and leaves other error responses to their own flow', async () => {
+  const body = { code: 'TRAVEL_DESTINATION_REQUIRED' };
+  expect(await needsDestination(Response.json(body, { status: 422 }))).toBe(
+    true
+  );
+  expect(await needsDestination(Response.json(body, { status: 401 }))).toBe(
+    false
+  );
+  expect(await needsDestination(new Response('', { status: 422 }))).toBe(false);
+  expect(
+    await needsDestination(Response.json({ code: 'BAD_PLAN' }, { status: 422 }))
+  ).toBe(false);
+});
 it('acknowledges incompatible requests before setting up a 30 second project', () => {
   expect(durationConflict('부산 15초 관광 홍보 영상')).toBe('15초');
   expect(durationConflict('여수 30초 영상')).toBeNull();

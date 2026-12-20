@@ -1,6 +1,7 @@
 import { createApp } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useStartFlow } from '~/composables/useStartFlow';
+import { destinationError } from '#shared/prompt';
 
 const push = vi.hoisted(() => vi.fn<(path: string) => Promise<unknown>>());
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
@@ -74,6 +75,15 @@ it('reports real save failures and does not navigate or discard the draft', asyn
   offline.post.mockRejectedValueOnce(new TypeError('Failed to fetch'));
   expect(await offline.submit()).toBeFalsy();
   expect(offline.error.value).toContain('주제를 저장하지 못했습니다');
+  expect(push).not.toHaveBeenCalled();
+});
+
+it('keeps a refused topic on the form without a login prompt or navigation', async () => {
+  const flow = composer({ error: destinationError });
+  expect(await flow.submit()).toBeFalsy();
+  expect(flow.error.value).toBe(destinationError);
+  expect(flow.needsEntry.value).toBe(false);
+  expect(flow.savedHref.value).toBe('');
   expect(push).not.toHaveBeenCalled();
 });
 

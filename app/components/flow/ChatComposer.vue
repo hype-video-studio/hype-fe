@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import DeviceWriter from '~/components/device/DeviceWriter.vue';
 import { computed, ref, onMounted, onBeforeUnmount, watch, useId } from 'vue';
 import { ArrowUp, LoaderCircle } from '@lucide/vue';
-import { durationConflict, asThirtySeconds } from '#shared/prompt';
+import {
+  durationConflict,
+  asThirtySeconds,
+  travelNotice,
+  destinationError
+} from '#shared/prompt';
 import { useStartFlow } from '~/composables/useStartFlow';
 const props = defineProps<{
   busy: boolean;
@@ -85,7 +89,7 @@ async function send(event: SubmitEvent) {
     try {
       sessionStorage.removeItem(key);
     } catch {}
-  }
+  } else if (error.value === destinationError) box.value?.focus();
 }
 function setTopic(text: string) {
   value.value = text;
@@ -110,6 +114,8 @@ defineExpose({ setTopic, useExample });
       <textarea
         ref="box"
         :id="field"
+        :aria-describedby="field + '-notice'"
+        :aria-invalid="error === destinationError || undefined"
         v-model="value"
         :readonly="pending"
         name="prompt"
@@ -119,18 +125,10 @@ defineExpose({ setTopic, useExample });
         @keydown="enter"
         :placeholder="
           compact
-            ? '영상 주제를 입력하세요'
-            : '만들고 싶은 영상의 주제를 입력하세요'
+            ? '여행지 이름을 입력하세요'
+            : '경주 월정교의 야경처럼 여행지와 분위기를 적어 주세요'
         "
         class="max-h-52 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-3 py-1.5 text-base leading-6 text-slate-100 field-sizing-content placeholder:text-[#9ba7b9] focus-visible:outline-none"
-      />
-      <DeviceWriter
-        v-if="!guest && value.trim()"
-        kind="topic"
-        :source="value"
-        :disabled="busy || pending"
-        compact
-        @accept="useExample"
       />
       <button
         type="submit"
@@ -154,6 +152,18 @@ defineExpose({ setTopic, useExample });
         <ArrowUp v-else class="size-4.5" :strokeWidth="2.5" />
       </button>
     </div>
+    <p
+      :id="field + '-notice'"
+      :role="error === destinationError ? 'alert' : undefined"
+      class="mt-2 px-2 text-center text-[15px] leading-relaxed break-keep"
+      :class="
+        error === destinationError
+          ? 'font-medium text-amber-200'
+          : 'text-slate-300'
+      "
+    >
+      {{ error === destinationError ? error : travelNotice }}
+    </p>
     <p v-if="conflict" role="alert" class="mt-2 text-sm text-amber-200">
       {{ conflict }}를 요청하셨어요. 지금은 30초 영상을 만들 수 있어요.
       <button
@@ -229,7 +239,11 @@ defineExpose({ setTopic, useExample });
         이전 주제로 되돌리기
       </button>
     </p>
-    <p v-if="error" role="alert" class="mt-2 text-sm text-red-300">
+    <p
+      v-if="error && error !== destinationError"
+      role="alert"
+      class="mt-2 text-sm text-red-300"
+    >
       {{ error }}
     </p>
   </form>

@@ -14,6 +14,7 @@ import IdeaChooser from '~/components/flow/IdeaChooser.vue';
 import StudioEditor from '~/components/editor/StudioEditor.vue';
 import { useVisiblePolling } from '~/composables/useVisiblePolling';
 import type { Idea } from '#shared/types/idea';
+import { destinationError, needsDestination } from '#shared/prompt';
 import {
   studioEditorHref,
   studioPending,
@@ -88,6 +89,10 @@ onMounted(() =>
           if (controller.signal.aborted) return;
           if (response.status === 202) {
             timer = setTimeout(load, 2000);
+            return;
+          }
+          if (await needsDestination(response)) {
+            if (!controller.signal.aborted) error.value = destinationError;
             return;
           }
           if (!response.ok) throw new Error();
@@ -174,6 +179,8 @@ async function request(
     } else if (response.status === 409 && action === 'script') {
       error.value =
         '다른 창에서 주제나 선택한 안을 바꿨어요. 새로고침해 확인해 주세요.';
+    } else if (action === 'script' && (await needsDestination(response))) {
+      error.value = destinationError;
     } else if (response.status === 422 && view.value.localMode) {
       error.value =
         action === 'video'
@@ -673,6 +680,7 @@ async function changeVideoVersion(
       ><div v-if="error" role="alert" class="py-10 text-center">
         <p>{{ error }}</p>
         <button
+          v-if="error !== destinationError"
           type="button"
           class="mt-3 rounded-lg bg-white/10 px-4 py-2"
           @click="
@@ -693,7 +701,9 @@ async function changeVideoVersion(
         @pick="idea = $event"
     /></template>
     <div class="mx-auto mt-auto w-full max-w-3xl pt-6">
-      <ChatComposer :busy="pending || waiting || !ideas" />
+      <ChatComposer
+        :busy="pending || waiting || (!ideas && error !== destinationError)"
+      />
     </div>
   </div>
 </template>

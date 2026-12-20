@@ -3,6 +3,7 @@ import { ref, computed, watch, onMounted, nextTick, onUnmounted } from 'vue';
 import { ArrowLeft, Plus, Music2, VolumeX } from '@lucide/vue';
 import type { Idea } from '#shared/types/idea';
 import type { Selection } from '#shared/studio';
+import { destinationError } from '#shared/prompt';
 import {
   describeRoute,
   initialPlan,
@@ -146,7 +147,13 @@ function submit() {
       class="grid justify-items-center gap-4 py-12"
     >
       <p>{{ error }}</p>
-      <button class="hype-secondary" @click="emit('retry')">다시 시도</button>
+      <button
+        v-if="error !== destinationError"
+        class="hype-secondary"
+        @click="emit('retry')"
+      >
+        다시 시도
+      </button>
     </div>
     <template v-else-if="!choice || !plan">
       <IdeaChooser
@@ -319,7 +326,7 @@ function submit() {
       <RevisePrompt
         :id="id"
         :prompt="prompt"
-        :busy="pending || !ideas"
+        :busy="pending || (!ideas && error !== destinationError)"
         :compact="!!choice"
       />
       <NuxtLink
