@@ -58,7 +58,7 @@ const description = useId();
       <template v-else>
         <span>고른 컷에 입체감이나 동작을 더해요.</span>
         <span class="mt-auto font-medium text-[#9dd1ff]"
-          >내 PC 무료 · 외부 유료</span
+          >내 PC 무료 · Google Gemini 유료</span
         >
       </template>
     </span>

@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { usd, validPrompt, type VideoCut } from '~/utils/external-video';
+import {
+  usd,
+  validPrompt,
+  videoMillis,
+  type VideoCut
+} from '~/utils/external-video';
 
 const props = defineProps<{
   cuts: VideoCut[];
   source: (index: number) => string;
-  unit?: number;
+  usdMicrosPerSecond?: number;
   readonly?: boolean;
   finished?: number;
 }>();
@@ -63,7 +68,7 @@ const all = computed(() => picked.value.length === props.cuts.length);
           >
           <span class="block text-xs text-zinc-300"
             >{{ cut.upload ? '내 자료 · ' : '' }}{{ cut.seconds }}초<template
-              v-if="unit && cut.billableSeconds !== cut.seconds"
+              v-if="usdMicrosPerSecond && cut.billableSeconds !== cut.seconds"
             >
               · {{ cut.billableSeconds }}초 생성 후
               {{
@@ -78,9 +83,9 @@ const all = computed(() => picked.value.length === props.cuts.length);
           >수신 완료</span
         >
         <span
-          v-else-if="unit"
+          v-else-if="usdMicrosPerSecond"
           class="shrink-0 text-[13px] tabular-nums text-zinc-200"
-          >{{ usd(unit * cut.billableSeconds) }}</span
+          >{{ usd(videoMillis(cut.billableSeconds, usdMicrosPerSecond)) }}</span
         >
       </component>
       <details class="min-w-0 text-xs" v-if="cut.prompt">

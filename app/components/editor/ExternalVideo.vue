@@ -9,9 +9,12 @@ import {
 import { studioEditorHref } from '#shared/studio';
 import { useExternalVideo } from '~/composables/useExternalVideo';
 import {
+  estimate,
+  isOmniTier,
   locked,
   nextVideoOperation,
   usd,
+  usdRate,
   usableKey,
   videoEndpoint,
   type VideoJob
@@ -68,13 +71,8 @@ const unavailable = computed(() => {
 const currentModel = computed(() =>
   quote.value?.models.find((item) => item.id === latest.value?.model)
 );
-const currentRate = computed(
-  () =>
-    currentModel.value?.usdMillisPerSecond ||
-    (latest.value
-      ? latest.value.usdMillis /
-        latest.value.cuts.reduce((s, c) => s + c.billableSeconds, 0)
-      : 0)
+const legacy = computed(() =>
+  Boolean(latest.value && !isOmniTier(latest.value.model))
 );
 const operation = computed(() =>
   pending.value ? nextVideoOperation(pending.value) : 'send'
@@ -86,14 +84,13 @@ const remaining = computed(
     ) ?? []
 );
 const remainingPrice = computed(() =>
-  remaining.value.reduce(
-    (sum, c) => sum + c.billableSeconds * currentRate.value,
-    0
-  )
+  estimate(remaining.value, currentModel.value)
 );
 const showKey = computed(() =>
   pending.value
-    ? ['poll', 'send'].includes(operation.value)
+    ? !legacy.value &&
+      ['poll', 'send'].includes(operation.value) &&
+      (remaining.value.length === 0 || Boolean(currentModel.value))
     : confirm.value && !previous.value && !unavailable.value
 );
 const amount = computed(() =>
@@ -118,11 +115,17 @@ const statuses: Record<VideoJob['phase'], string> = {
   CLOSED: '이전 작업을 종료했어요'
 };
 const errors: Record<string, string> = {
-  CHECK_KEY: 'fal 키가 거절됐어요. 계정과 키 권한을 확인해 주세요.',
-  POLL_FAILED: '영상을 받지 못했어요. 같은 요청 번호로 다시 확인할 수 있어요.',
-  REJECTED: '요청이 거절됐어요. fal 잔액과 입력 조건을 확인해 주세요.',
+  CHECK_KEY: 'Google에서 API 키를 거절했어요. 키와 사용 권한을 확인해 주세요.',
+  QUOTA:
+    'Google API 사용 한도에 도달했어요. Google AI Studio에서 한도와 결제 설정을 확인해 주세요.',
+  POLL_FAILED:
+    '영상을 받지 못했어요. 같은 요청으로 결과를 다시 확인할 수 있어요.',
+  REJECTED:
+    'Google이 영상 요청을 거절했어요. 자료와 지시문, 계정 상태를 확인해 주세요.',
   RESULT_REJECTED:
-    '제공자가 영상을 반환하지 않았어요. fal에서 처리 내역을 확인해 주세요.',
+    'Google이 사용할 수 있는 영상을 반환하지 않았어요. 과금 여부를 Google AI Studio에서 확인해 주세요.',
+  CONFIRM_RECEIPT:
+    '자동 재요청을 멈췄어요. Google AI Studio에서 접수와 과금 여부를 확인해 주세요.',
   RENDER_FAILED: '영상 합치기를 마치지 못했어요. 받은 컷은 보관 중이에요.'
 };
 function frozen(index: number) {
@@ -208,8 +211,11 @@ onMounted(load);
           <span>{{ pending.finished }} / {{ pending.cuts.length }}컷 받음</span
           ><span>예상 합계 {{ usd(pending.usdMillis) }}</span>
         </div>
-        <p v-if="pending.ticket" class="text-xs break-all text-zinc-400">
-          fal 요청 번호 {{ pending.ticket }}
+        <p
+          v-if="pending.ticket && !legacy"
+          class="text-xs break-all text-zinc-400"
+        >
+          Google 결과 파일 ID {{ pending.ticket }}
         </p>
       </template>
       <p :class="note">
@@ -231,15 +237,19 @@ onMounted(load);
           />{{ statuses[previous.phase] }}
         </h3>
         <p :class="note">
-          {{ currentModel?.name ?? previous.model }} · {{ previous.finished }} /
-          {{ previous.cuts.length }}컷 받음 · 요청 전 예상
+          {{ currentModel?.name ?? '이전 외부 영상 모델' }} ·
+          {{ previous.finished }} / {{ previous.cuts.length }}컷 받음 · 요청 전
+          예상
           {{ usd(previous.usdMillis) }}
         </p>
-        <p v-if="previous.ticket" class="text-xs break-all text-zinc-300">
-          fal 요청 번호 {{ previous.ticket }}
+        <p
+          v-if="previous.ticket && !legacy"
+          class="text-xs break-all text-zinc-300"
+        >
+          Google 결과 파일 ID {{ previous.ticket }}
         </p>
         <p
-          v-if="previous.error && previous.phase === 'FAILED'"
+          v-if="!legacy && previous.error && previous.phase === 'FAILED'"
           class="text-[13px] text-amber-200"
         >
           {{ errors[previous.error] }}
@@ -264,8 +274,11 @@ onMounted(load);
         /></a>
       </template>
       <p v-else :class="note">
-        접수된 컷의 실제 요금은 fal에서 확인해 주세요. 새로 생성하면 별도 요금이
-        발생할 수 있어요.
+        {{
+          legacy
+            ? '이전 작업은 종료됐어요. 새 작업에서는 Google Gemini Omni를 사용해요.'
+            : '실제 요금은 Google AI Studio에서 확인해 주세요. 새 작업에는 별도 요금이 발생할 수 있어요.'
+        }}
       </p>
       <button type="button" :class="secondary" @click="restart">
         새 외부 생성 준비
@@ -274,27 +287,35 @@ onMounted(load);
     <template v-else>
       <template v-if="pending">
         <div role="status" class="grid gap-2 rounded-xl bg-white/5 p-3.5">
-          <h3 class="font-semibold">{{ statuses[pending.phase] }}</h3>
+          <h3 class="font-semibold">
+            {{ legacy ? '이전 외부 영상 작업' : statuses[pending.phase] }}
+          </h3>
           <p :class="note">
-            {{ currentModel?.name ?? pending.model }} · {{ pending.finished }} /
-            {{ pending.cuts.length }}컷 받음 · 최초 예상
+            {{ currentModel?.name ?? '이전 외부 영상 모델' }} ·
+            {{ pending.finished }} / {{ pending.cuts.length }}컷 받음 · 최초
+            예상
             {{ usd(pending.usdMillis) }}
           </p>
-          <p v-if="pending.ticket" class="text-xs break-all text-zinc-300">
-            fal 요청 번호 {{ pending.ticket }}
+          <p
+            v-if="pending.ticket && !legacy"
+            class="text-xs break-all text-zinc-300"
+          >
+            Google 결과 파일 ID {{ pending.ticket }}
+          </p>
+          <p v-if="legacy" :class="note">
+            이전 모델 작업은 이 PC에서 종료할 수 있어요.
           </p>
           <p
-            v-if="pending.phase === 'UNKNOWN'"
-            class="text-[13px] leading-relaxed text-amber-200"
+            v-else-if="pending.phase === 'UNKNOWN' || pending.error"
+            class="text-[13px] text-amber-200"
           >
-            응답을 받지 못해 자동 재요청을 막았어요. fal에서 접수와 과금 여부를
-            먼저 확인해 주세요.
-          </p>
-          <p v-else-if="pending.error" class="text-[13px] text-amber-200">
-            {{ errors[pending.error] }}
+            {{
+              errors[pending.error ?? 'CONFIRM_RECEIPT'] ??
+              errors.CONFIRM_RECEIPT
+            }}
           </p>
         </div>
-        <template v-if="locked(pending)">
+        <template v-if="!legacy && locked(pending)">
           <p :class="note">
             다른 창이나 서버에서 처리 중이에요. 잠시 뒤 새로 확인해 주세요.
           </p>
@@ -302,7 +323,7 @@ onMounted(load);
             진행 상태 새로 확인
           </button>
         </template>
-        <template v-else>
+        <template v-else-if="!legacy">
           <details>
             <summary class="cursor-pointer py-1 text-[13px] text-[#9acfff]">
               승인한 컷과 전송 내용
@@ -311,7 +332,7 @@ onMounted(load);
               v-model="selected"
               :cuts="pending.cuts"
               :source="frozen"
-              :unit="currentRate"
+              :usd-micros-per-second="currentModel?.usdMicrosPerSecond"
               :finished="pending.finished"
               readonly
             />
@@ -323,6 +344,18 @@ onMounted(load);
             @click="run()"
           >
             받은 컷으로 영상 완성 · 무료
+          </button>
+          <p v-if="remaining.length && !currentModel" :class="note">
+            저장된 모델의 현재 요금을 확인할 수 없어요. 진행 상태를 다시 확인해
+            주세요.
+          </p>
+          <button
+            v-if="remaining.length && !currentModel"
+            type="button"
+            :class="secondary"
+            @click="load"
+          >
+            진행 상태 새로 확인
           </button>
           <p v-if="operation === 'poll'" :class="note">
             이미 접수한 컷은 같은 계정의 키로 결과만 조회해요.
@@ -339,7 +372,8 @@ onMounted(load);
         <template v-if="!confirm">
           <div>
             <h3 class="font-semibold">
-              Kling 3.0 <span class="font-normal text-zinc-400">· fal</span>
+              Gemini Omni 1.2 Flash
+              <span class="font-normal text-zinc-400">· Google</span>
             </h3>
             <p :class="note">
               선택한 사진과 지시문을 외부 모델에 보내 움직임을 만들어요. 전송
@@ -366,18 +400,19 @@ onMounted(load);
                   :value="model.id"
                   :aria-label="model.name"
                   class="accent-[#2682d9]"
-                />{{ model.name.replace('Kling 3.0 ', '') }}</span
+                />{{ model.id === 'OMNI_1080P' ? '1080p' : '720p' }}</span
               >
               <span class="text-[13px] text-zinc-300"
-                >{{ usd(model.usdMillisPerSecond) }} / 초</span
+                >{{ usdRate(model.usdMicrosPerSecond) }} / 초</span
               >
             </label>
           </fieldset>
+          <p :class="note">1080p는 Google이 업스케일한 결과예요.</p>
           <VideoCutList
             v-model="selected"
             v-model:prompts="prompts"
             :cuts="quote.cuts"
-            :unit="rate.usdMillisPerSecond"
+            :usd-micros-per-second="rate.usdMicrosPerSecond"
             :source="photoSource"
           />
           <div class="sticky -bottom-px grid gap-2 bg-[#202027] pt-2 pb-1">
@@ -386,10 +421,8 @@ onMounted(load);
               aria-live="polite"
             >
               <span v-if="!selectedCuts.length">만들 컷을 골라 주세요</span>
-              <span v-else>{{ selectedCuts.length }}컷 · 무음 생성</span
-              ><strong class="text-base tabular-nums"
-                >예상 {{ usd(price) }}</strong
-              >
+              <span v-else>{{ selectedCuts.length }}컷 · 영상 출력 예상</span
+              ><strong class="text-base tabular-nums">{{ usd(price) }}</strong>
             </p>
             <p v-if="invalidCut" class="text-xs text-amber-200" role="alert">
               {{ invalidCut.index + 1 }}번 컷의 지시문을 1~1,500자로 입력해
@@ -418,11 +451,11 @@ onMounted(load);
               {{ rate.name }} · {{ selectedCuts.length }}컷
             </p>
             <p class="text-xl font-semibold tabular-nums">
-              예상 {{ usd(price) }}
+              영상 출력 예상 {{ usd(price) }}
             </p>
             <p :class="note">
               {{ selectedCuts.reduce((s, c) => s + c.billableSeconds, 0) }}초 ×
-              {{ usd(rate.usdMillisPerSecond) }} · 소리 제외
+              {{ usdRate(rate.usdMicrosPerSecond) }} · 영상 출력 기준
             </p>
             <details>
               <summary class="cursor-pointer py-1 text-[13px] text-[#9acfff]">
@@ -431,25 +464,27 @@ onMounted(load);
               <VideoCutList
                 v-model="selected"
                 :cuts="selectedCuts"
-                :unit="rate.usdMillisPerSecond"
+                :usd-micros-per-second="rate.usdMicrosPerSecond"
                 :source="photoSource"
                 readonly
               />
             </details>
           </div>
           <p :class="note">
-            선택한 컷의 세로 참조 이미지와 위 지시문을 fal에 보내요. 전송할
-            권한이 있는 자료만 사용해 주세요.
-          </p>
-          <p :class="note">
-            결과는 새 작업에 저장해요. 음악과 자막은 로컬에서 처리하고, 타임라인
-            수정 내역은 원본에 남아요.
+            생성된 소리는 버리고 이 PC에서 30초 영상으로 합쳐요. 음악과 자막도
+            이 PC에서 처리하며 결과는 새 작업에 저장해요.
           </p>
         </template>
       </template>
       <template v-if="showKey">
+        <p v-if="amount" :class="note">
+          선택한 컷의 참조 이미지와 지시문을 Google에 보내요. 전송할 권한이 있는
+          자료만 사용해 주세요. Google에 요청 기록을 저장하지 않도록 설정해요.
+          생성된 영상은 Google Files에 임시로 보관돼요.
+        </p>
         <p :class="note">
-          실제 요금은 요청 시점의 fal 가격에 따라 달라져요.
+          표시된 금액은 영상 출력 예상 요금이에요. 입력 이미지와 지시문, 모델이
+          출력하는 텍스트 토큰에는 별도 요금이 발생할 수 있어요.
           <a
             v-if="(currentModel ?? rate)?.pricingPage"
             :href="(currentModel ?? rate)?.pricingPage"
@@ -460,7 +495,7 @@ onMounted(load);
           >
           <span class="mx-1" aria-hidden="true">·</span
           ><a
-            href="https://fal.ai/docs/documentation/model-apis/media-expiration"
+            href="https://aistudio.google.com/docs/files"
             target="_blank"
             rel="noopener noreferrer"
             class="text-[#9acfff] underline underline-offset-2"
@@ -469,7 +504,7 @@ onMounted(load);
         </p>
         <div class="grid gap-1.5">
           <label class="grid gap-2 font-medium"
-            >fal API 키
+            >Google Gemini API 키
             <input
               v-model="key"
               type="password"
@@ -485,7 +520,7 @@ onMounted(load);
             키는 저장하지 않아요. 창을 닫으면 다시 입력해야 해요.
           </p>
           <p v-if="key && !usableKey(key)" class="text-xs text-amber-200">
-            접두사 없이 fal 키만 입력해 주세요.
+            Google AI Studio에서 발급한 키를 공백 없이 입력해 주세요.
           </p>
         </div>
         <label
@@ -497,11 +532,13 @@ onMounted(load);
             class="mt-0.5 size-4 shrink-0 accent-[#2682d9]"
           />
           <span v-if="amount"
-            >선택한 자료를 fal로 전송하고 내 계정에
-            {{ pending ? '추가 ' : '' }}요금이 발생하는 데 동의해요. (예상
-            {{ usd(amount) }})</span
+            >선택한 자료를 Google에 전송하고 내 Google 계정에
+            {{ pending ? '추가 ' : '' }}요금이 발생하는 데 동의해요. (영상 출력
+            예상 {{ usd(amount) }})</span
           >
-          <span v-else>내 fal 계정으로 접수된 영상의 결과를 조회할게요.</span>
+          <span v-else
+            >내 Google 계정으로 접수된 영상의 결과를 조회할게요.</span
+          >
         </label>
         <button
           type="button"
@@ -513,7 +550,7 @@ onMounted(load);
         >
           {{
             amount
-              ? (pending ? '이어서 생성' : '외부 영상 생성') +
+              ? (pending ? '이어서 생성' : 'Google 영상 생성') +
                 ' · 약 ' +
                 usd(amount)
               : '접수한 영상 받기'
@@ -521,7 +558,7 @@ onMounted(load);
         </button>
       </template>
       <details
-        v-if="pending && !locked(pending)"
+        v-if="pending && (legacy || !locked(pending))"
         class="border-t border-white/10 pt-2"
       >
         <summary class="cursor-pointer py-1 text-[13px] text-zinc-300">
@@ -539,6 +576,7 @@ onMounted(load);
           </label>
           <button
             v-if="
+              !legacy &&
               pending.finished > 0 &&
               pending.finished < pending.cuts.length &&
               pending.phase !== 'ASSEMBLE'

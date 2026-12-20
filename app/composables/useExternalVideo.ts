@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import {
   estimate,
+  isOmniTier,
   locked,
   nextVideoOperation,
   ongoing,
@@ -23,7 +24,8 @@ function interruption(error: unknown) {
     if (error.status === 429)
       return '이 PC가 다른 영상을 합치고 있어요. 잠시 후 진행 상태를 확인해 주세요.';
     if (error.status === 422) return '저장된 사진과 음악 파일을 확인해 주세요.';
-    if (error.status === 400) return '요청 주소와 fal 키 형식을 확인해 주세요.';
+    if (error.status === 400)
+      return '요청 주소와 Google Gemini API 키 형식을 확인해 주세요.';
   }
   return '연결이 끊겼어요. 중복 결제를 막기 위해 멈췄어요. 진행 상태를 먼저 확인해 주세요.';
 }
@@ -33,7 +35,7 @@ export function useExternalVideo(endpoint: string, revision: string) {
   const latest = shallowRef<VideoJob | null>(null);
   const pending = computed(() => (ongoing(latest.value) ? latest.value : null));
   const selected = ref<number[]>([]);
-  const tier = ref<Tier>('STANDARD');
+  const tier = ref<Tier>('OMNI_1080P');
   const rate = computed(() =>
     quote.value?.models.find((item) => item.id === tier.value)
   );
@@ -64,6 +66,7 @@ export function useExternalVideo(endpoint: string, revision: string) {
       !loading.value &&
       !message.value &&
       !!quote.value?.revision &&
+      !quote.value.unavailable &&
       quote.value.scriptRevision === revision &&
       !!rate.value &&
       !invalidCut.value &&
@@ -100,11 +103,14 @@ export function useExternalVideo(endpoint: string, revision: string) {
       const menu = await videoRequest<VideoMenu>(endpoint, signal);
       if (signal.aborted) return;
       csrf = menu.csrf;
-      quote.value = menu.quote;
+      quote.value = {
+        ...menu.quote,
+        models: menu.quote.models.filter((model) => isOmniTier(model.id))
+      };
       latest.value = menu.latest;
       selected.value = [];
       prompts.value = menu.quote.cuts.map((cut) => cut.prompt);
-      tier.value = 'STANDARD';
+      tier.value = 'OMNI_1080P';
     } catch (err) {
       if (!signal.aborted) message.value = interruption(err);
     } finally {
@@ -140,11 +146,19 @@ export function useExternalVideo(endpoint: string, revision: string) {
     let job = pending.value;
     if (job) {
       const op = nextVideoOperation(job);
-      if (locked(job)) return;
+      if (isOmniTier(job.model) ? locked(job) : mode !== 'close') return;
       if (mode === 'step') {
-        if (op === 'stop') return;
-        if (op !== 'compose' && (!agreed.value || !usableKey(key.value)))
-          return;
+        if (op === 'stop' || abandon.value) return;
+        if (op !== 'compose') {
+          if (!agreed.value || !usableKey(key.value)) return;
+          const hasNewCuts =
+            job.finished + (op === 'poll' ? 1 : 0) < job.cuts.length;
+          if (
+            hasNewCuts &&
+            !quote.value?.models.some((model) => model.id === job?.model)
+          )
+            return;
+        }
       } else if (!abandon.value || (mode === 'partial' && !job.finished))
         return;
     } else if (mode !== 'step' || !canStart.value) return;

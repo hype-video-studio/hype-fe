@@ -6,6 +6,8 @@ import {
   ongoing,
   sameCuts,
   validPrompt,
+  usableKey,
+  usdRate,
   usd,
   videoRequest,
   type VideoJob
@@ -30,23 +32,49 @@ const step = {
 };
 afterEach(() => vi.unstubAllGlobals());
 describe('explicit paid generation', () => {
-  it('keeps three decimal places where a single short clip needs them', () => {
+  it('rounds the whole batch up once and displays fractional Google rates', () => {
+    const rate = {
+      id: 'OMNI_1080P',
+      name: 'Gemini Omni 1.2 Flash · 1080p',
+      usdMicrosPerSecond: 104256,
+      pricingPage: ''
+    } as const;
+    expect(usdRate(rate.usdMicrosPerSecond)).toBe('$0.104256');
+    expect(usd(estimate([cut], rate))).toBe('$0.313');
+    expect(usd(estimate([cut, cut], rate))).toBe('$0.626');
+    expect(estimate([{ ...cut, billableSeconds: 15 }], rate)).toBe(1564);
     expect(
-      usd(
-        estimate([cut], {
-          id: 'PRO',
-          name: 'Pro',
-          usdMillisPerSecond: 112,
-          pricingPage: ''
-        })
-      )
-    ).toBe('$0.336');
-    expect(usd(84 * 30)).toBe('$2.52');
-    expect(usd(112 * 30)).toBe('$3.36');
+      estimate([{ ...cut, billableSeconds: 15 }], {
+        ...rate,
+        id: 'OMNI_720P',
+        usdMicrosPerSecond: 69504
+      })
+    ).toBe(1043);
     expect(usd(0)).toBe('$0.00');
   });
+
+  it('accepts only the Google key alphabet and exact length limits', () => {
+    expect(usableKey('aB0_-'.repeat(3))).toBe(true);
+    expect(usableKey('AQ.offline-test-only')).toBe(true);
+    expect(usableKey('AQ.offline-test-only\n')).toBe(false);
+    expect(usableKey('A'.repeat(12))).toBe(true);
+    expect(usableKey('A'.repeat(350))).toBe(true);
+    for (const key of [
+      'A'.repeat(11),
+      'A'.repeat(351),
+      'former-key:token',
+      'former.key.token',
+      ' Googlekey_123',
+      'Googlekey_123\n'
+    ])
+      expect(usableKey(key)).toBe(false);
+  });
+
   it('stops at uncertain, partial or finished jobs and only reads received tickets', () => {
-    const job = (phase: VideoJob['phase']) => ({ phase }) as VideoJob;
+    const job = (
+      phase: VideoJob['phase'],
+      model: VideoJob['model'] = 'OMNI_1080P'
+    ) => ({ phase, model }) as VideoJob;
     expect(nextVideoOperation(job('READY'))).toBe('send');
     expect(nextVideoOperation(job('WAITING'))).toBe('poll');
     expect(nextVideoOperation(job('ASSEMBLE'))).toBe('compose');
@@ -61,6 +89,11 @@ describe('explicit paid generation', () => {
       'COMPLETE'
     ] as const) {
       expect(nextVideoOperation(job(phase))).toBe('stop');
+    }
+    for (const model of ['STANDARD', 'PRO'] as const) {
+      expect(nextVideoOperation(job('READY', model))).toBe('stop');
+      expect(nextVideoOperation(job('WAITING', model))).toBe('stop');
+      expect(nextVideoOperation(job('ASSEMBLE', model))).toBe('stop');
     }
     expect(ongoing(job('UNKNOWN'))).toBe(true);
     expect(locked(job('SUBMITTING'))).toBe(true);
@@ -111,6 +144,9 @@ describe('explicit paid generation', () => {
         ...step,
         path: '/jobs/' + id + '/close'
       })
+    ).rejects.toThrow('Video request failed');
+    await expect(
+      videoRequest(endpoint, signal, { ...step, body: { confirmed: false } })
     ).rejects.toThrow('Video request failed');
     expect(send).not.toHaveBeenCalled();
     await videoRequest(endpoint, signal);

@@ -1,4 +1,8 @@
-export type Tier = 'STANDARD' | 'PRO';
+export type Tier = 'OMNI_1080P' | 'OMNI_720P';
+export type JobTier = Tier | 'STANDARD' | 'PRO';
+export function isOmniTier(tier: JobTier): tier is Tier {
+  return tier === 'OMNI_1080P' || tier === 'OMNI_720P';
+}
 export type VideoCut = {
   index: number;
   title: string;
@@ -11,7 +15,7 @@ export type ModelRate = {
   id: Tier;
   name: string;
   pricingPage: string;
-  usdMillisPerSecond: number;
+  usdMicrosPerSecond: number;
 };
 export type VideoQuote = {
   scriptRevision: string | null;
@@ -38,7 +42,7 @@ export type VideoJob = {
   finished: number;
   ticket: string | null;
   error: string | null;
-  model: Tier;
+  model: JobTier;
   cuts: VideoCut[];
   usdMillis: number;
   approval: string;
@@ -51,10 +55,16 @@ export type VideoMenu = {
 export function usd(millis: number) {
   return '$' + (millis / 1000).toFixed(millis % 10 === 0 ? 2 : 3);
 }
+export function usdRate(micros: number) {
+  return '$' + (micros / 1_000_000).toFixed(6);
+}
+export function videoMillis(seconds: number, micros: number) {
+  return Math.ceil((seconds * micros) / 1000);
+}
 export function estimate(cuts: VideoCut[], rate?: ModelRate) {
-  return (
-    cuts.reduce((sum, cut) => sum + cut.billableSeconds, 0) *
-    (rate?.usdMillisPerSecond ?? 0)
+  return videoMillis(
+    cuts.reduce((sum, cut) => sum + cut.billableSeconds, 0),
+    rate?.usdMicrosPerSecond ?? 0
   );
 }
 // Compare the server snapshot with exactly what was on the approval screen
@@ -86,7 +96,11 @@ export function validPrompt(text: string) {
   );
 }
 export function usableKey(value: string) {
-  return /^[a-zA-Z0-9._:-]{12,350}$/.test(value.trim());
+  return (
+    value.length >= 12 &&
+    value.length <= 350 &&
+    !/[^a-zA-Z0-9_-]/.test(value.startsWith('AQ.') ? value.slice(3) : value)
+  );
 }
 export function ongoing(job?: VideoJob | null): job is VideoJob {
   return Boolean(job && !['COMPLETE', 'FAILED', 'CLOSED'].includes(job.phase));
@@ -95,6 +109,7 @@ export function locked(job: VideoJob) {
   return ['SUBMITTING', 'POLLING', 'COMPOSING'].includes(job.phase);
 }
 export function nextVideoOperation(job: VideoJob) {
+  if (!isOmniTier(job.model)) return 'stop';
   switch (job.phase) {
     case 'READY':
       return 'send';
@@ -143,9 +158,14 @@ export async function videoRequest<T>(
     headers.set('Content-Type', 'application/json');
     headers.set('X-CSRF-TOKEN', action.csrf);
     if (action.key) {
-      if (!action.path.endsWith('/step') || !usableKey(action.key))
+      if (
+        !action.path.endsWith('/step') ||
+        !usableKey(action.key) ||
+        !('confirmed' in action.body) ||
+        action.body.confirmed !== true
+      )
         throw new RequestError(400);
-      headers.set('X-Hype-Video-Key', action.key.trim());
+      headers.set('X-Hype-Video-Key', action.key);
     }
   }
   const res = await fetch(url + (action?.path ?? ''), {

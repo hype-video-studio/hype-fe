@@ -180,7 +180,7 @@ function closed() {
           :disabled="busy"
           @click="external = true"
         >
-          <Cloud :size="15" aria-hidden="true" />외부 API · 유료
+          <Cloud :size="15" aria-hidden="true" />Google Gemini · 유료
         </button>
       </div>
       <div

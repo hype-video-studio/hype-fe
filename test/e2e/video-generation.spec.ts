@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { StudioView } from '../../shared/studio';
+import type { VideoJob } from '../../app/utils/external-video';
 import type { NativeTask } from '../../app/utils/device/wan';
 
 const id = '00000000-0000-4000-8000-000000000042';
@@ -59,21 +60,23 @@ test('free video is default and only reviewed, explicitly selected shots can rea
     cuts: offered,
     models: [
       {
-        id: 'STANDARD',
-        name: 'Kling 3.0 Standard',
-        usdMillisPerSecond: 84,
-        pricingPage: ''
+        id: 'OMNI_1080P',
+        name: 'Gemini Omni 1.2 Flash · 1080p',
+        usdMicrosPerSecond: 104256,
+        pricingPage:
+          'https://aistudio.google.com/docs/pricing#gemini-omni-1.2-flash'
       },
       {
-        id: 'PRO',
-        name: 'Kling 3.0 Pro',
-        usdMillisPerSecond: 112,
-        pricingPage: ''
+        id: 'OMNI_720P',
+        name: 'Gemini Omni 1.2 Flash · 720p',
+        usdMicrosPerSecond: 69504,
+        pricingPage:
+          'https://aistudio.google.com/docs/pricing#gemini-omni-1.2-flash'
       }
     ]
   };
   const prompt = 'A gentle breeze moves the leaves.';
-  const key = 'offline-test-only';
+  const key = 'AQ.offline-test-only';
   const photoRender = Promise.withResolvers<void>();
   const finishPoll = Promise.withResolvers<void>();
   let polls = 0;
@@ -90,7 +93,8 @@ test('free video is default and only reviewed, explicitly selected shots can rea
       }
     });
   });
-  const klingRender = Promise.withResolvers<void>();
+  const googleRender = Promise.withResolvers<void>();
+  let latest: VideoJob | null = null;
   const requests: { name: string; key?: string; text: string }[] = [];
   await page.route('**/api/start', (route) => route.fulfill({ json: { id } }));
   await page.route('**/api/workspace?*', (route) =>
@@ -140,7 +144,7 @@ test('free video is default and only reviewed, explicitly selected shots can rea
       key: req.headers()['x-hype-video-key'],
       text: req.postData() ?? ''
     });
-    if (name === 'external') return data({ quote, latest: null, csrf: 'test' });
+    if (name === 'external') return data({ quote, latest, csrf: 'test' });
     const job = {
       id: jobId,
       phase: 'READY',
@@ -148,14 +152,18 @@ test('free video is default and only reviewed, explicitly selected shots can rea
       finished: 0,
       ticket: null,
       error: null,
-      model: 'PRO',
+      model: 'OMNI_720P',
       cuts: [{ ...offered[1], prompt }],
-      usdMillis: 1680,
+      usdMillis: 1043,
       approval: 'immutable'
     };
     if (name === 'external/jobs') return data(job);
+    if (name === 'external/jobs/' + jobId + '/close') {
+      expect(req.headers()['x-hype-video-key']).toBeUndefined();
+      return data({ ...latest, phase: 'CLOSED', ticket: null });
+    }
     if (name === 'external/jobs/' + jobId + '/step') {
-      await klingRender.promise;
+      await googleRender.promise;
       return data({
         ...job,
         phase: 'UNKNOWN',
@@ -176,7 +184,7 @@ test('free video is default and only reviewed, explicitly selected shots can rea
     /사진을 한 장씩 천천히 확대.*무료/
   );
   await expect(effects).toHaveAccessibleDescription(
-    /고른 컷에 입체감이나 동작.*내 PC 무료.*외부 유료/
+    /고른 컷에 입체감이나 동작.*내 PC 무료.*Google Gemini 유료/
   );
   await expect(effects).toHaveAttribute('aria-haspopup', 'dialog');
   await photos.click();
@@ -203,10 +211,15 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   await expect(button('내 PC · 무료')).toHaveAttribute('aria-pressed', 'true');
   await expect(button('AI 동작 생성')).toBeVisible();
   expect(requests).toHaveLength(0);
-  await button('외부 API · 유료').click();
+  await button('Google Gemini · 유료').click();
   const next = button('전송 내용과 요금 확인');
   await expect(next).toBeDisabled();
-  await page.getByRole('radio', { name: 'Kling 3.0 Pro' }).check();
+  await expect(
+    page.getByRole('radio', { name: 'Gemini Omni 1.2 Flash · 1080p' })
+  ).toBeChecked();
+  await page
+    .getByRole('radio', { name: 'Gemini Omni 1.2 Flash · 720p' })
+    .check();
   await page.getByRole('checkbox', { name: '2번 컷 선택' }).check();
   await page.getByText('사진 확인 · 지시문 편집').nth(1).click();
   const edit = page.getByRole('textbox', { name: '2번 컷 지시문' });
@@ -214,8 +227,8 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   await expect(next).toBeDisabled();
   await edit.fill(prompt);
   await next.click();
-  const pay = button(/외부 영상 생성 · 약 \$1\.68/);
-  const password = page.getByLabel('fal API 키');
+  const pay = button(/Google 영상 생성 · 약 \$1\.043/);
+  const password = page.getByLabel('Google Gemini API 키');
   const consent = page.getByRole('checkbox', { name: /요금이 발생/ });
   await expect(pay).toBeDisabled();
   await password.fill(key);
@@ -234,7 +247,7 @@ test('free video is default and only reviewed, explicitly selected shots can rea
     .getByRole('status')
     .filter({ hasText: '2번 컷 요청 중' });
   await expect(rendering.locator('svg')).toHaveClass(/animate-spin/);
-  klingRender.resolve();
+  googleRender.resolve();
   await expect(rendering).toHaveCount(0);
   await expect(page.getByText('접수 내역 확인이 필요해요')).toBeVisible();
   expect(requests.map((r) => r.name)).toEqual([
@@ -245,8 +258,8 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   expect(JSON.parse(requests[1].text)).toMatchObject({
     cuts: [1],
     prompts: [prompt],
-    model: 'PRO',
-    usdMillis: 1680,
+    model: 'OMNI_720P',
+    usdMillis: 1043,
     confirmed: true
   });
   expect(requests.map((r) => r.key)).toEqual([undefined, undefined, key]);
@@ -255,6 +268,38 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   expect(
     await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))
   ).not.toContain(key);
+
+  latest = {
+    id: jobId,
+    approval: 'legacy',
+    version: 3,
+    phase: 'POLLING',
+    model: 'STANDARD',
+    finished: 0,
+    ticket: 'offline-legacy-receipt',
+    error: null,
+    usdMillis: 1260,
+    cuts: [offered[1]]
+  };
+  await effects.click();
+  await button('Google Gemini · 유료').click();
+  await expect(
+    page.getByText('이전 외부 영상 작업', { exact: true })
+  ).toBeVisible();
+  await expect(password).toHaveCount(0);
+  await expect(
+    page.getByText('offline-legacy-receipt', { exact: false })
+  ).toHaveCount(0);
+  await page.getByText('남은 컷 중단 또는 작업 종료').click();
+  const close = button('임시 파일 삭제하고 종료');
+  await expect(close).toBeDisabled();
+  await page.getByRole('checkbox', { name: /중단 후에는/ }).check();
+  await close.click();
+  await expect(page.getByText('이전 작업을 종료했어요')).toBeVisible();
+  expect(requests.slice(3).map((r) => r.name)).toEqual([
+    'external',
+    'external/jobs/' + jobId + '/close'
+  ]);
 });
 
 for (const { name, width, height, phase, terminal } of [
