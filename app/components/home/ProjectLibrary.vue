@@ -8,6 +8,8 @@ import {
   Copy,
   Undo2,
   History,
+  Check,
+  ListChecks,
   ChevronLeft,
   ChevronRight,
   X
@@ -20,6 +22,7 @@ import {
   type StudioView
 } from '#shared/studio';
 import HypeCardLogo from './HypeCardLogo.vue';
+import TrashReview from './TrashReview.vue';
 import { useVisiblePolling } from '~/composables/useVisiblePolling';
 const emit = defineEmits<{ changed: [] }>();
 const props = defineProps<{ initial: RecentResult; initialTrash: boolean }>();
@@ -53,6 +56,48 @@ const data = ref(props.initial),
 const items = computed(() =>
   data.value.kind === 'ready' ? data.value.items : []
 );
+const selectionMode = ref(false);
+const selected = ref(new Map<string, RecentFlow>());
+const review = ref<InstanceType<typeof TrashReview>>();
+const selectable = computed(() =>
+  items.value.filter(
+    (item) => !studioPending(item.status) && item.status !== 'VIDEO_UNCERTAIN'
+  )
+);
+const pageSelected = computed(
+  () =>
+    selectable.value.length > 0 &&
+    selectable.value.every((item) => selected.value.has(item.id))
+);
+function toggleSelection(item: RecentFlow) {
+  if (loading.value || !selectable.value.includes(item)) return;
+  if (selected.value.has(item.id)) selected.value.delete(item.id);
+  else selected.value.set(item.id, item);
+}
+function togglePage() {
+  const remove = pageSelected.value;
+  for (const item of selectable.value) {
+    if (remove) selected.value.delete(item.id);
+    else selected.value.set(item.id, item);
+  }
+}
+function stopSelecting() {
+  selected.value.clear();
+  selectionMode.value = false;
+}
+async function batchChanged(status?: string) {
+  stopSelecting();
+  if (status) {
+    message.value = status;
+    emit('changed');
+    page.value = 1;
+    if (trash.value) {
+      clearTimeout(timer);
+      search.value = term.value = '';
+    }
+  }
+  await refresh();
+}
 const dialog = ref<HTMLDialogElement>(),
   current = ref<RecentFlow>(),
   name = ref('');
@@ -149,6 +194,7 @@ useVisiblePolling(
   }
 );
 function changeList() {
+  stopSelecting();
   trash.value = !trash.value;
   page.value = 1;
   message.value = '';
@@ -237,9 +283,11 @@ onMounted(() => {
           trash ? '삭제한 순서' : '수정한 순서'
         }}</span>
       </div>
-      <div class="flex min-w-0 items-center gap-3 max-sm:w-full">
+      <div
+        class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 max-sm:w-full max-sm:justify-between"
+      >
         <label
-          class="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-[#1e2127] px-3 text-zinc-300 focus-within:ring-2 focus-within:ring-sky-300"
+          class="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-[#1e2127] px-3 text-zinc-300 focus-within:ring-2 focus-within:ring-sky-300 max-sm:basis-full"
         >
           <Search :size="16" aria-hidden="true" /><input
             v-model="search"
@@ -251,6 +299,30 @@ onMounted(() => {
           />
         </label>
         <button
+          v-if="trash"
+          type="button"
+          class="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-rose-200 hover:text-rose-100 disabled:text-zinc-500"
+          :disabled="
+            loading || data.kind !== 'ready' || (!items.length && !term)
+          "
+          aria-haspopup="dialog"
+          @click="review?.empty()"
+        >
+          <Trash2 :size="16" />휴지통 비우기
+        </button>
+        <button
+          v-else
+          type="button"
+          class="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-sky-200 hover:text-white disabled:text-zinc-500"
+          :disabled="!selectionMode && (loading || !items.length)"
+          :aria-pressed="selectionMode"
+          @click="selectionMode ? stopSelecting() : (selectionMode = true)"
+        >
+          <ListChecks :size="17" />{{
+            selectionMode ? '선택 취소' : '여러 개 선택'
+          }}
+        </button>
+        <button
           type="button"
           class="flex min-h-10 items-center gap-2 text-sm font-medium text-zinc-300 hover:text-white"
           @click="changeList"
@@ -261,6 +333,53 @@ onMounted(() => {
         </button>
       </div>
     </div>
+    <div
+      v-if="selectionMode"
+      class="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-sky-300/25 bg-sky-300/5 px-4 py-2"
+    >
+      <p
+        role="status"
+        class="text-[15px] font-semibold text-sky-100 tabular-nums"
+      >
+        {{ selected.size }}개 선택
+      </p>
+      <button
+        type="button"
+        class="min-h-10 text-sm font-medium text-zinc-100 underline-offset-4 hover:underline disabled:opacity-50"
+        :disabled="loading || !selectable.length"
+        @click="togglePage"
+      >
+        {{ pageSelected ? '이 페이지 선택 해제' : '이 페이지 전체 선택' }}
+      </button>
+      <button
+        v-if="selected.size"
+        type="button"
+        class="min-h-10 text-sm text-zinc-300 hover:text-white"
+        @click="selected.clear()"
+      >
+        모두 해제
+      </button>
+      <button
+        type="button"
+        class="hype-secondary ml-auto"
+        :disabled="loading || !selected.size"
+        aria-haspopup="dialog"
+        @click="review?.move(Array.from(selected.values()))"
+      >
+        <Trash2 :size="16" />선택한 작업 휴지통으로 이동
+      </button>
+      <p
+        v-if="selectable.length !== items.length"
+        class="basis-full pb-1 text-sm text-zinc-300"
+      >
+        진행 상태를 확인해야 하는 작업은 선택에서 제외돼요.
+      </p>
+    </div>
+    <TrashReview
+      ref="review"
+      @changed="batchChanged"
+      @refresh="batchChanged()"
+    />
     <p v-if="message" class="mb-4 text-sm text-[#8bc7ff]" role="status">
       {{ message }}
     </p>
@@ -290,12 +409,32 @@ onMounted(() => {
     >
       <li v-for="item in items" :key="item.id" class="relative min-w-0">
         <component
-          :is="trash ? 'button' : 'a'"
-          :href="trash ? undefined : target(item)"
+          :is="trash || selectionMode ? 'button' : 'a'"
+          :type="trash || selectionMode ? 'button' : undefined"
+          :href="trash || selectionMode ? undefined : target(item)"
+          :disabled="selectionMode && (loading || !selectable.includes(item))"
+          :aria-pressed="selectionMode ? selected.has(item.id) : undefined"
+          :aria-label="
+            selectionMode
+              ? item.title + ' #' + item.id.slice(0, 8) + ' 선택'
+              : undefined
+          "
           :title="item.title + ' · ' + modified(item)"
           class="group relative isolate flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl bg-black p-4 text-left focus-visible:outline-offset-2 sm:p-6"
-          :class="trash ? 'grayscale' : ''"
-          @click="trash && manage(item, 'restore')"
+          :class="
+            trash
+              ? 'grayscale'
+              : selectionMode
+                ? selected.has(item.id)
+                  ? 'ring-2 ring-sky-300 ring-offset-2 ring-offset-[#17171c]'
+                  : 'disabled:opacity-45'
+                : ''
+          "
+          @click="
+            selectionMode
+              ? toggleSelection(item)
+              : trash && manage(item, 'restore')
+          "
         >
           <HypeCardLogo />
           <img
@@ -331,9 +470,21 @@ onMounted(() => {
               >{{ item.title }}</span
             >
           </div>
+          <span
+            v-if="selectionMode"
+            aria-hidden="true"
+            class="absolute top-3 right-3 grid size-7 place-items-center rounded-lg border-2"
+            :class="
+              selected.has(item.id)
+                ? 'border-sky-200 bg-sky-200 text-zinc-950'
+                : 'border-white bg-black/60'
+            "
+          >
+            <Check v-if="selected.has(item.id)" :size="19" :stroke-width="3" />
+          </span>
         </component>
         <button
-          v-if="!trash"
+          v-if="!trash && !selectionMode"
           type="button"
           class="absolute top-1 right-1 grid size-9 place-items-center rounded-lg bg-black/70 text-white shadow-sm hover:bg-black/90 sm:top-2 sm:right-2 sm:size-10"
           :aria-label="
