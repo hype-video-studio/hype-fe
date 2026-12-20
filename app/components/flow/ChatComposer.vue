@@ -10,7 +10,7 @@ const props = defineProps<{
   seed?: string;
   label?: string;
 }>();
-const { error, pending, submit, needsEntry, offline, entry } =
+const { error, pending, submit, needsEntry, offline, entry, savedHref } =
   useStartFlow('composer');
 const field = useId(),
   box = ref<HTMLTextAreaElement>();
@@ -53,6 +53,7 @@ onMounted(() => {
     value,
     () => {
       loginPrompt.value = false;
+      savedHref.value = '';
       error.value = '';
       remember();
     },
@@ -69,16 +70,22 @@ function enter(e: KeyboardEvent) {
 async function send(event: SubmitEvent) {
   if (!value.value.trim() || props.busy || pending.value || conflict.value)
     return;
+  if (savedHref.value) {
+    window.location.assign(savedHref.value);
+    return;
+  }
   remember();
   if (props.guest) {
     loginPrompt.value = true;
     accessLink.value?.focus();
     return;
   }
-  if (await submit(event))
+  if (await submit(event)) {
+    restored.value = false;
     try {
       sessionStorage.removeItem(key);
     } catch {}
+  }
 }
 function setTopic(text: string) {
   value.value = text;
@@ -104,6 +111,7 @@ defineExpose({ setTopic, useExample });
         ref="box"
         :id="field"
         v-model="value"
+        :readonly="pending"
         name="prompt"
         rows="1"
         required
@@ -126,8 +134,16 @@ defineExpose({ setTopic, useExample });
       />
       <button
         type="submit"
-        :aria-label="pending ? '저장 중' : (label ?? '아이디어 발굴하기')"
-        :title="label ?? '아이디어 발굴하기'"
+        :aria-label="
+          pending
+            ? '저장 중'
+            : savedHref
+              ? '저장한 기획안 열기'
+              : (label ?? '아이디어 발굴하기')
+        "
+        :title="
+          savedHref ? '저장한 기획안 열기' : (label ?? '아이디어 발굴하기')
+        "
         :disabled="!value.trim() || busy || pending || !!conflict"
         class="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-black transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#1e2127] disabled:opacity-25"
       >
@@ -179,6 +195,12 @@ defineExpose({ setTopic, useExample });
         >{{
           offline ? '작업실에서 이어서 만들기' : '로그인하고 이어서 만들기'
         }}</a
+      >
+    </p>
+    <p v-else-if="savedHref" role="status" class="mt-2 text-sm text-sky-200">
+      주제를 저장했어요.
+      <a :href="savedHref" class="font-semibold underline underline-offset-4"
+        >저장한 기획안 열기</a
       >
     </p>
     <p v-else-if="restored" class="mt-2 text-sm text-sky-200">

@@ -10,6 +10,7 @@ export function useStartFlow(source: 'composer' | 'example') {
   const error = ref(result?.source === source ? result.error : '');
   const pending = ref(false);
   const needsEntry = ref(false);
+  const savedHref = ref('');
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (pending.value) return;
@@ -20,31 +21,44 @@ export function useStartFlow(source: 'composer' | 'example') {
     pending.value = true;
     error.value = '';
     needsEntry.value = false;
+    savedHref.value = '';
+    let href: string;
     try {
-      const access = await prepareSave();
-      if (access !== 'ready') {
-        if (access === 'signed-out') needsEntry.value = true;
-        else error.value = connectionError;
+      try {
+        const access = await prepareSave();
+        if (access !== 'ready') {
+          if (access === 'signed-out') needsEntry.value = true;
+          else error.value = connectionError;
+          return;
+        }
+        const result = await $fetch('/api/start', {
+          method: 'POST',
+          body: { prompt }
+        });
+        if ('error' in result) {
+          if ('sessionRequired' in result && result.sessionRequired && offline)
+            needsEntry.value = true;
+          else error.value = result.error ?? '';
+          return;
+        }
+        if (typeof result.id !== 'string' || !result.id.trim())
+          throw new Error();
+        href = '/flow/' + encodeURIComponent(result.id);
+      } catch {
+        error.value = '주제를 저장하지 못했습니다. 다시 시도해 주세요.';
         return;
       }
-      const result = await $fetch('/api/start', {
-        method: 'POST',
-        body: { prompt }
-      });
-      if ('sessionRequired' in result && result.sessionRequired && offline)
-        needsEntry.value = true;
-      else if ('error' in result) error.value = result.error ?? '';
-      else {
-        const failure = await router.push(
-          '/flow/' + encodeURIComponent(result.id)
-        );
-        return !failure;
+      // A stale route bundle can reject while Nuxt reloads the saved URL.
+      // A failed navigation must never trigger another create request.
+      try {
+        if (await router.push(href)) savedHref.value = href;
+      } catch {
+        savedHref.value = href;
       }
-    } catch {
-      error.value = '주제를 저장하지 못했습니다. 다시 시도해 주세요.';
+      return true;
     } finally {
       pending.value = false;
     }
   }
-  return { error, pending, submit, needsEntry, offline, entry };
+  return { error, pending, submit, needsEntry, offline, entry, savedHref };
 }
