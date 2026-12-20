@@ -1,0 +1,162 @@
+import { expect, test } from '@playwright/test';
+import type { Selection, StudioView, Script } from '../../shared/studio';
+import { IDEA_KINDS } from '../../shared/types/idea';
+
+test('one selection opens the editor and only a confirmed place change writes a script', async ({
+  page
+}) => {
+  const id = '00000000-0000-4000-8000-000000000513';
+  const endpoint = '/api/flows/' + id + '/studio';
+  const places = ['월정교', '경주 첨성대', '경주 계림', '경주 교촌마을'];
+  const ideas = IDEA_KINDS.map((kind, i) => ({
+    kind,
+    title: ['경주의 달빛', '경주를 걷다', '경주의 오후'][i],
+    hook: '월정교의 달빛',
+    itinerary: places,
+    treatment: {
+      style: '야경',
+      transition: '푸른 밤',
+      reason: '야경',
+      choices: places,
+      photos: {},
+      placeholders: true
+    }
+  }));
+  const view: StudioView = {
+    prompt: '경주 여행',
+    localMode: true,
+    status: null,
+    selection: null,
+    script: null,
+    scriptRevision: null,
+    scriptEditable: false,
+    videoPlan: null,
+    readyAssets: 0,
+    totalAssets: 0,
+    uploadedAudio: false,
+    errorCode: null
+  };
+  const creates: Selection[] = [];
+  const updates: Script[] = [];
+  const unexpected: string[] = [];
+  await page.route('**/api/**', async (route) => {
+    const req = route.request();
+    const { pathname, searchParams } = new URL(req.url());
+    const method = req.method();
+    const headers = {
+      'Access-Control-Allow-Origin': new URL(page.url()).origin,
+      'Access-Control-Allow-Credentials': 'true',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type'
+    };
+    const json = (json: unknown) => route.fulfill({ headers, json });
+    if (method === 'OPTIONS') return route.fulfill({ headers, status: 204 });
+    if (pathname === '/api/start') return json({ id });
+    if (pathname === '/api/workspace')
+      return json({ view, ideas: view.selection ? null : ideas });
+    if (pathname === endpoint + '/script' && method === 'POST') {
+      const input = req.postDataJSON() as Selection;
+      creates.push(input);
+      view.selection = input;
+      view.status = 'REVIEW';
+      view.scriptRevision = 'initial';
+      view.scriptEditable = true;
+      view.script = {
+        title: input.title,
+        musicStyle: null,
+        cuts: places.map((place, i) => ({
+          place,
+          title: place,
+          scene: place + '의 야경',
+          motion: '천천히',
+          startSecond: [0, 6, 14, 22][i],
+          endSecond: [6, 14, 22, 30][i],
+          photo: null,
+          lyric: null,
+          continuePrevious: false
+        }))
+      };
+      return json(view);
+    }
+    if (pathname === endpoint + '/wan/status' && method === 'GET')
+      return json({ latest: null });
+    if (pathname === endpoint + '/audio-edit' && method === 'GET')
+      return json({
+        media: [],
+        arrangement: { revision: 0, keepOriginal: true, clips: [] }
+      });
+    if (pathname === endpoint + '/places' && method === 'GET') {
+      const q = searchParams.get('q');
+      if (!q)
+        return json(
+          places.map((name) => ({ name, area: '경주', photoId: null }))
+        );
+      return json(
+        q === '영도'
+          ? [{ name: '영도대교', area: '부산광역시 영도구', photoId: null }]
+          : []
+      );
+    }
+    if (pathname === endpoint + '/script' && method === 'PUT') {
+      const edited = req.postDataJSON();
+      expect(edited.revision).toBe('initial');
+      updates.push(edited);
+      view.script!.cuts.forEach((cut, i) => Object.assign(cut, edited.cuts[i]));
+      view.scriptRevision = 'saved';
+      return json(view);
+    }
+    if (method === 'GET' && !pathname.startsWith(endpoint))
+      return route.continue();
+    unexpected.push(method + ' ' + pathname);
+    return route.abort();
+  });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
+  await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
+  await page
+    .getByRole('textbox', { name: '추가 지시' })
+    .fill('첫 장면은 천천히');
+  const cards = page.getByRole('list', { name: '기획안 비교' });
+  await cards.getByRole('button', { name: '선택', exact: true }).last().click();
+  await expect(page).toHaveURL(new RegExp('/edit\\?flow=' + id));
+  const open = page.getByRole('button', { name: '컷 1 장소 교체' });
+  await open.click();
+  expect(creates).toMatchObject([
+    { kind: 'kind3', direction: '첫 장면은 천천히', audioMode: 'SILENT' }
+  ]);
+  const dialog = page.getByRole('dialog');
+  const field = dialog.getByRole('textbox', {
+    name: '장소 검색 또는 직접 입력'
+  });
+  await field.fill('우리 동네 한옥길');
+  await expect(dialog.getByText(/검색 결과가 없어요/)).toBeVisible();
+  await dialog.getByRole('button', { name: /직접 사용/ }).click();
+  await expect(dialog.getByRole('status')).toContainText(
+    '우리 동네 한옥길 · 글자 카드'
+  );
+  await dialog.getByRole('button', { name: '취소', exact: true }).click();
+  expect(updates).toEqual([]);
+  await open.click();
+  await field.fill('영도');
+  await dialog.getByRole('button', { name: /영도대교/ }).click();
+  await dialog.getByRole('button', { name: /2컷/ }).click();
+  await field.fill('나만 아는 언덕');
+  await field.press('Enter');
+  await dialog.getByRole('button', { name: '되돌리기' }).click();
+  await field.fill('우리 동네 한옥길');
+  await dialog.getByRole('button', { name: /직접 사용/ }).click();
+  expect(updates).toEqual([]);
+  await dialog.getByRole('button', { name: '변경 저장' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(updates).toHaveLength(1);
+  expect(updates[0].cuts.map((c) => c.place)).toEqual([
+    '영도대교',
+    '우리 동네 한옥길',
+    ...places.slice(2)
+  ]);
+  expect(updates[0].cuts[0].scene).toBe('영도대교의 야경');
+  await expect(
+    page.getByRole('list', { name: '전체 영상 대본' })
+  ).toContainText('우리 동네 한옥길');
+  expect(unexpected).toEqual([]);
+});

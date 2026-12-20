@@ -1160,6 +1160,7 @@ async function saveCurrentScript(
     failedPhotos.value = new Set();
     notice.value = '대본을 저장했어요.';
   }
+  return failure;
 }
 function editDraft(next: ScriptDraft | null) {
   notice.value = '';
@@ -2334,6 +2335,7 @@ async function dropMediaFiles(event: DragEvent) {
             v-if="script && !conflicts.length"
             :order="storyboardDirty ? storyboardOrder : undefined"
             ref="scriptPanel"
+            :studio-url="url"
             :script="script"
             :direction="view.selection?.direction"
             :segments="scriptSegments"

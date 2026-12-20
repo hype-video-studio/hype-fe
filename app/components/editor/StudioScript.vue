@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import DeviceWriter from '~/components/device/DeviceWriter.vue';
+import StudioPlaces from './StudioPlaces.vue';
 import ScriptEditActions from './ScriptEditActions.vue';
 import { shallowRef, useId, watch, onMounted, computed } from 'vue';
-import { ArrowUpRight, LoaderCircle, Upload } from '@lucide/vue';
+import {
+  ArrowLeftRight,
+  ArrowUpRight,
+  LoaderCircle,
+  Upload
+} from '@lucide/vue';
 import { timecode, type Script, type ScriptCut } from '#shared/studio';
 import StudioPhotoChoices from '~/components/editor/StudioPhotoChoices.vue';
 import type { ScriptDraft } from '#shared/studio';
@@ -29,6 +35,7 @@ type Props = {
   lyrics: boolean;
   music: boolean;
   local?: boolean;
+  studioUrl: string;
   photoSource: (index: number) => string | null;
   onPhotoError: (index: number) => void;
   optionsUrl?: string;
@@ -44,10 +51,11 @@ type Props = {
   ) => Promise<string | null>;
   onSelect: (seconds: number) => void;
   onEdit: (draft: ScriptDraft | null) => void;
-  onSave: (script: Script, revision: string | null) => Promise<void>;
+  onSave: (script: Script, revision: string | null) => Promise<string | null>;
 };
 const props = defineProps<Props>();
 const id = useId();
+const places = shallowRef<InstanceType<typeof StudioPlaces>>();
 defineExpose({
   finishEdit,
   focusCut: (index: number) => {
@@ -182,7 +190,9 @@ const scriptCuts = computed(() =>
       const fetchingPhoto =
         (replaceReference && props.saving) || (props.preparing && !saved.photo);
       const photoStatus = replaceReference
-        ? '저장 후 검색'
+        ? props.local
+          ? '저장 후 반영'
+          : '저장 후 검색'
         : saved.photo
           ? '사진 불러오기 실패'
           : '사용 가능한 사진 없음';
@@ -507,9 +517,29 @@ function checkPhoto(image: unknown, index: number) {
         />
       </fieldset>
       <template v-else
-        ><p class="mt-1 text-xs text-(--edit-secondary) break-keep">
-          {{ saved.place }}
-        </p>
+        ><div class="mt-1 flex flex-wrap items-center justify-between gap-x-2">
+          <p class="text-xs text-(--edit-secondary) break-keep wrap-anywhere">
+            {{ saved.place }}
+          </p>
+          <button
+            v-if="local && editable && revision"
+            type="button"
+            :class="
+              editButton +
+              ' inline-flex items-center gap-1.5 bg-sky-400/10 hover:bg-sky-400/20'
+            "
+            :aria-label="`컷 ${index + 1} 장소 교체`"
+            :disabled="editLocked"
+            aria-haspopup="dialog"
+            @click="
+              photoCut = null;
+              onSelect(targetSeconds);
+              places?.open(index);
+            "
+          >
+            <ArrowLeftRight :size="14" aria-hidden="true" /> 장소 교체
+          </button>
+        </div>
         <p class="mt-1 text-sm leading-relaxed whitespace-pre-wrap break-keep">
           {{ saved.scene }}
         </p>
@@ -651,4 +681,14 @@ function checkPhoto(image: unknown, index: number) {
       </div>
     </li>
   </ol>
+  <StudioPlaces
+    v-if="local && revision"
+    ref="places"
+    :key="studioUrl"
+    :url="studioUrl"
+    :script="script"
+    :revision="revision"
+    :busy="editLocked"
+    :on-save="onSave"
+  />
 </template>

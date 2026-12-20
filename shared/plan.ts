@@ -48,8 +48,8 @@ function cueIndex(text: string, length: number) {
   return /첫|시작|오프닝/u.test(text) ? 0 : -1;
 }
 
-// Use the same allowed choices as PlanStops. A deliberate manual edit wins over
-// an unchanged note. A place can never displace a locked stop or appear twice.
+// Keep edits from a plan saved before place selection moved into the editor.
+// A saved manual edit wins over an unchanged note. Never displace locked stops.
 export function directedRoute(plan: PlanDraft, idea: Idea, direction: string) {
   const note = direction.trim();
   const choices = idea.treatment?.choices;
