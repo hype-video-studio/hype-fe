@@ -1,3 +1,5 @@
+import { checkLocalSession } from '~/utils/localSession';
+
 // Only the loopback launcher supplies this hint. Access always goes through the server.
 export function useWorkspaceAccess() {
   const {
@@ -18,6 +20,12 @@ export function useWorkspaceAccess() {
     }).value;
   return {
     offline,
+    async prepareSave() {
+      if (!offline) return 'ready' as const;
+      return window.location.origin === new URL(appUrl).origin
+        ? checkLocalSession()
+        : ('unavailable' as const);
+    },
     screening: gallery
       ? {
           poster: '/screening/review/reel-03.jpg',

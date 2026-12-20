@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import DeviceWriter from '~/components/device/DeviceWriter.vue';
-import { useWorkspaceAccess } from '~/composables/useWorkspaceAccess';
 import { computed, ref, onMounted, onBeforeUnmount, watch, useId } from 'vue';
 import { ArrowUp, LoaderCircle } from '@lucide/vue';
 import { durationConflict, asThirtySeconds } from '#shared/prompt';
@@ -11,8 +10,8 @@ const props = defineProps<{
   seed?: string;
   label?: string;
 }>();
-const { offline, entry } = useWorkspaceAccess();
-const { error, pending, submit } = useStartFlow('composer');
+const { error, pending, submit, needsEntry, offline, entry } =
+  useStartFlow('composer');
 const field = useId(),
   box = ref<HTMLTextAreaElement>();
 const key = 'hype-prompt:v2';
@@ -150,9 +149,9 @@ defineExpose({ setTopic, useExample });
       </button>
     </p>
     <p
-      v-if="guest"
+      v-if="guest || needsEntry"
       class="mt-2 text-sm text-slate-300"
-      :role="loginPrompt ? 'status' : undefined"
+      :role="loginPrompt || needsEntry ? 'status' : undefined"
     >
       <span v-if="storageFailed" class="text-amber-200"
         >이 탭에서 임시 저장을 쓸 수 없어요. 이동하기 전에 주제를 따로 보관해

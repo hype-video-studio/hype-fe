@@ -12,8 +12,11 @@ export async function createFlow(event: H3Event, value: unknown) {
   if (durationConflict(prompt))
     return { error: '현재 영상 길이는 30초예요. 길이를 확인해 주세요.' };
   const cookie = sessionHeader(event);
-  const loginError = '로그인 후 주제를 저장할 수 있습니다.';
-  if (!cookie) return { error: loginError };
+  const loginError = {
+    error: '로그인 후 주제를 저장할 수 있습니다.',
+    sessionRequired: true
+  };
+  if (!cookie) return loginError;
 
   let id: string;
   try {
@@ -22,7 +25,7 @@ export async function createFlow(event: H3Event, value: unknown) {
       headers: { Cookie: cookie, 'Content-Type': 'application/json' },
       body: JSON.stringify({ prompt })
     });
-    if (response.status === 401) return { error: loginError };
+    if (response.status === 401) return loginError;
     if (!response.ok) throw new Error();
 
     const result = await response.json();

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useWorkspaceAccess } from '~/composables/useWorkspaceAccess';
+import { connectionError } from '~/utils/localSession';
 import { ref, computed, onUnmounted, watch } from 'vue';
 import {
   FileImage,
@@ -24,7 +25,8 @@ const {
   public: { apiBaseUrl }
 } = useRuntimeConfig();
 const composer = ref<InstanceType<typeof ChatComposer>>();
-const { offline, entry } = useWorkspaceAccess();
+const { offline, entry, prepareSave } = useWorkspaceAccess();
+const needsEntry = ref(false);
 const dialog = ref<HTMLDialogElement>(),
   input = ref<HTMLInputElement>();
 const project = ref(''),
@@ -84,6 +86,7 @@ function add(files: FileList | null) {
 }
 function setup(next: typeof mode.value) {
   mode.value = next;
+  needsEntry.value = false;
   error.value = '';
   if (next === 'sample' && !props.guest) {
     void create();
@@ -106,7 +109,14 @@ async function create() {
   if (!sample) for (const clip of clips.value) form.append('files', clip.file);
   working.value = true;
   error.value = '';
+  needsEntry.value = false;
   try {
+    const access = await prepareSave();
+    if (access !== 'ready') {
+      if (access === 'signed-out') needsEntry.value = true;
+      else error.value = connectionError;
+      return;
+    }
     const response = await fetch(apiBaseUrl + '/api/flows/local-project', {
       method: 'POST',
       credentials: 'include',
@@ -114,21 +124,32 @@ async function create() {
       headers: { 'X-Hype-Import': '1' }
     });
     if (!response.ok) {
+      if (response.status === 401) {
+        needsEntry.value = true;
+        return;
+      }
       const reason = await response.json().catch(() => null);
       throw Error(
         reason?.detail ??
           (response.status === 429
             ? '다른 영상을 처리하고 있어요. 잠시 후 다시 시도해 주세요.'
-            : response.status === 413
-              ? '파일 합계가 120MB를 넘었어요.'
-              : '영상을 준비하지 못했어요. 파일 형식과 크기를 확인해 주세요.')
+            : sample
+              ? '경주 샘플을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'
+              : response.status === 413
+                ? '파일 합계가 120MB를 넘었어요.'
+                : '영상을 준비하지 못했어요. 파일 형식과 크기를 확인해 주세요.')
       );
     }
     const { id } = await response.json();
     dialog.value?.close();
     await navigateTo(studioEditorHref(id));
   } catch (e) {
-    error.value = e instanceof Error ? e.message : '준비 중 오류가 발생했어요.';
+    error.value =
+      offline && e instanceof TypeError
+        ? connectionError
+        : e instanceof Error
+          ? e.message
+          : '준비 중 오류가 발생했어요.';
   } finally {
     working.value = false;
   }
@@ -342,6 +363,16 @@ async function create() {
       </p>
       <p v-if="error" role="alert" class="my-3 text-sm text-rose-200">
         {{ error }}
+      </p>
+      <p v-if="needsEntry" role="alert" class="my-3 text-sm text-amber-200">
+        <a
+          :href="entry"
+          target="_blank"
+          rel="noopener"
+          class="underline underline-offset-4"
+          >{{ offline ? '새 탭에서 작업실 열기' : '새 탭에서 로그인' }}</a
+        >
+        후 이 창에서 다시 시도해 주세요.
       </p>
       <div class="mt-5 flex justify-end gap-3">
         <button
