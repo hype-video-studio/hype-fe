@@ -145,6 +145,29 @@ describe('studio script photos', async () => {
     expect(html).toContain('aria-label="컷 2 사진 후보 보기"');
   });
 
+  it.each(['실제 장소 사진 검색 중', 'AI 이미지 생성 중'])(
+    'keeps a pending cut spinner labeled %s and shows ready photos',
+    async (photoStage) => {
+      const html = await renderToString(
+        h(StudioScript, {
+          ...props,
+          preparing: true,
+          photoStage,
+          script: {
+            ...script,
+            cuts: [script.cuts[0], { ...script.cuts[1], photo: null }]
+          },
+          photoSource: (index: number) =>
+            index === 0 ? '/studio/photos/0' : null
+        })
+      );
+      expect(html).toContain(`aria-label="${photoStage}"`);
+      expect(html).toContain('animate-spin');
+      expect(html).toContain('src="/studio/photos/0"');
+      expect(html).not.toContain('사용 가능한 사진 없음');
+    }
+  );
+
   it('hides the old reference on the edited cut before its new place is saved', async () => {
     const html = await renderToString(
       h(StudioScript, {

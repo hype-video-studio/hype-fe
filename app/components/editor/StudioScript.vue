@@ -30,6 +30,7 @@ type Props = {
   draft: ScriptDraft | null;
   editable: boolean;
   preparing: boolean;
+  photoStage?: string;
   saving: boolean;
   error: string;
   lyrics: boolean;
@@ -373,7 +374,8 @@ function checkPhoto(image: unknown, index: number) {
               ><LoaderCircle
                 v-if="fetchingPhoto"
                 :size="15"
-                aria-hidden="true"
+                :aria-label="photoStage || undefined"
+                :aria-hidden="photoStage ? undefined : true"
                 class="animate-spin text-(--edit-secondary) motion-reduce:animate-none"
               /><span
                 v-else
@@ -437,8 +439,20 @@ function checkPhoto(image: unknown, index: number) {
                 editCut({
                   place: (event.currentTarget as HTMLInputElement).value
                 })
-            " /></label
-        ><label :class="label"
+            "
+        /></label>
+        <p
+          v-if="
+            local &&
+            cut.place.trim() !== saved.place &&
+            saved.photo?.origin !== 'UPLOAD'
+          "
+          class="text-xs leading-relaxed text-(--edit-secondary)"
+        >
+          장소를 바꾸면 실제 사진을 먼저 찾아요. 등록 장소에 사용할 사진이
+          없으면 OpenAI 이미지 생성 비용이 발생할 수 있어요.
+        </p>
+        <label :class="label"
           >장면 설명<textarea
             :class="field"
             :maxlength="350"

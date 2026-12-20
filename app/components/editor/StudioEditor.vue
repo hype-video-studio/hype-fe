@@ -236,7 +236,7 @@ type Props = {
     file: File,
     revision: string
   ) => Promise<string | null>;
-  onRetryPhotos: () => void;
+  onRetryPhotos: (includeCards?: boolean) => void;
   onRedo: (
     id: string,
     clipIndex: number | undefined,
@@ -916,9 +916,17 @@ const readyCards = computed(
     ).length
 );
 const materials = computed(() => {
-  const photos = readyPhotos.value - readyCards.value;
+  const ai = cuts.value.filter(
+    (cut, index) => cut.photo?.origin === 'AI' && hasPhoto(index)
+  ).length;
+  const uploads = cuts.value.filter(
+    (cut, index) => cut.photo?.origin === 'UPLOAD' && hasPhoto(index)
+  ).length;
+  const actual = readyPhotos.value - readyCards.value - ai - uploads;
   const labels = [];
-  if (photos > 0) labels.push(`사진 ${photos}장`);
+  if (actual > 0) labels.push(`실제 장소 사진 ${actual}장`);
+  if (uploads > 0) labels.push(`내 사진 ${uploads}장`);
+  if (ai > 0) labels.push(`AI 생성 이미지 ${ai}장`);
   if (readyCards.value > 0) labels.push(`글자 카드 ${readyCards.value}장`);
   return labels.join(' · ') || '사진 준비 전';
 });
@@ -931,10 +939,76 @@ const preparationPercent = computed(() =>
     ? Math.floor(((1 + readyPhotos.value) * 100) / (1 + cuts.value.length))
     : 0
 );
-const preparationLabel = computed(() =>
-  props.script
-    ? `참조 이미지 ${readyPhotos.value}/${cuts.value.length}`
-    : '대본 준비'
+const photoStage = computed(() => {
+  if (!props.view.localMode || !preparing.value || !props.script) return '';
+  if (props.view.errorCode === 'IMAGE_SUBMITTING') return 'AI 이미지 생성 중';
+  if (props.view.errorCode === 'PHOTO_LOOKUP') return '실제 장소 사진 검색 중';
+  return '';
+});
+const preparationLabel = computed(() => {
+  if (!props.script) return '대본 준비';
+  const count = `참조 이미지 ${readyPhotos.value}/${cuts.value.length}`;
+  return photoStage.value ? `${photoStage.value} · ${count}` : count;
+});
+const photoRecovery = computed(() => {
+  if (
+    !props.view.localMode ||
+    props.view.status !== 'REVIEW' ||
+    !unassignedPhotos.value
+  )
+    return null;
+  switch (props.view.errorCode) {
+    case 'PHOTO_LOOKUP_FAILED':
+      return {
+        message:
+          '실제 사진 검색에 문제가 생겼어요. 다시 검색하거나 내 사진을 올려 주세요.',
+        retry: true
+      };
+    case 'PHOTO_UNVERIFIED':
+      return {
+        message:
+          '등록되지 않은 장소가 있어요. 컷의 장소를 목록에서 선택하거나 내 사진을 올려 주세요.',
+        retry: false
+      };
+    case 'IMAGE_NOT_CONFIGURED':
+      return {
+        message:
+          '이 서버에서 OpenAI 이미지 생성이 설정되지 않았어요. 컷에 내 사진을 올릴 수 있어요.',
+        retry: false
+      };
+    case 'IMAGE_REQUEST_FAILED':
+      return {
+        message:
+          'OpenAI 이미지 생성 요청을 완료하지 못했어요. 다시 시도하거나 내 사진을 올려 주세요.',
+        retry: true
+      };
+    case 'IMAGE_RESPONSE_UNCERTAIN':
+      return {
+        message:
+          '이전 OpenAI 요청 결과를 확인할 수 없어요. 다시 시도하면 비용이 드는 새 요청이 전송될 수 있어요.',
+        retry: true
+      };
+    case 'IMAGE_LIMIT_REACHED':
+      return {
+        message:
+          '오늘 AI 이미지 준비 한도 20회를 모두 사용했어요. 내 사진을 올리거나 한국 시간 오전 9시 이후 다시 시도해 주세요.',
+        retry: false
+      };
+    default:
+      return null;
+  }
+});
+const retryCards = computed(
+  () =>
+    props.view.localMode &&
+    props.view.status === 'REVIEW' &&
+    editable.value &&
+    !preparing.value &&
+    !draft.value &&
+    !storyboardDirty.value &&
+    Boolean(props.view.scriptRevision) &&
+    unassignedPhotos.value === 0 &&
+    cuts.value.some((cut) => cut.photo?.url.startsWith('urn:hype:card:'))
 );
 const unsupportedLocalPhotos = computed(
   () =>
@@ -2088,7 +2162,8 @@ async function dropMediaFiles(event: DragEvent) {
                     ><LoaderCircle
                       v-if="preparing"
                       :size="17"
-                      aria-hidden="true"
+                      :aria-label="photoStage || undefined"
+                      :aria-hidden="photoStage ? undefined : true"
                       class="animate-spin text-(--edit-secondary) motion-reduce:animate-none"
                     /><span
                       v-else
@@ -2356,6 +2431,7 @@ async function dropMediaFiles(event: DragEvent) {
             :draft="draft"
             :editable="editable && !storyboardDirty"
             :preparing="preparing"
+            :photo-stage="photoStage"
             :saving="saving"
             :error="saveError"
             :local="view.localMode"
@@ -2451,23 +2527,58 @@ async function dropMediaFiles(event: DragEvent) {
             >변경 사항 저장 중…</output
           ><template v-else
             ><div
-              v-if="unassignedPhotos > 0 && editable"
+              v-if="unassignedPhotos > 0 && editable && !preparing"
               class="flex flex-wrap items-baseline justify-between gap-1 text-xs"
             >
               <output
                 >참조 이미지가 필요한 컷
                 <span>{{ unassignedPhotos }}</span>개</output
               ><button
-                v-if="!draft && script"
+                v-if="!draft && !storyboardDirty && script"
                 type="button"
-                class="cursor-pointer text-(--edit-accent) underline underline-offset-4"
+                :disabled="photoRecovery?.retry === false"
+                class="cursor-pointer text-(--edit-accent) underline underline-offset-4 disabled:cursor-default disabled:opacity-50"
                 @click="
-                  view.localPhotoVideo === undefined && script
+                  !view.localMode &&
+                  view.localPhotoVideo === undefined &&
+                  script
                     ? saveCurrentScript(script)
                     : onRetryPhotos()
                 "
               >
                 이미지 다시 준비
+              </button>
+              <p
+                v-if="photoRecovery"
+                role="status"
+                class="w-full text-(--edit-secondary)"
+              >
+                {{ photoRecovery.message }}
+              </p>
+              <p
+                v-if="
+                  view.localMode &&
+                  photoRecovery?.retry !== false &&
+                  view.errorCode !== 'IMAGE_RESPONSE_UNCERTAIN'
+                "
+                class="w-full text-(--edit-secondary)"
+              >
+                실제 사진을 찾지 못하면 OpenAI 생성 비용이 발생할 수 있어요.
+              </p>
+            </div>
+            <div
+              v-else-if="retryCards"
+              class="flex flex-wrap items-baseline justify-between gap-1 text-xs"
+            >
+              <p class="text-(--edit-secondary)">
+                실제 사진을 찾지 못하면 OpenAI 생성 비용이 발생할 수 있어요.
+              </p>
+              <button
+                type="button"
+                class="cursor-pointer text-(--edit-accent) underline underline-offset-4"
+                @click="onRetryPhotos(true)"
+              >
+                글자 카드 대신 사진 찾기
               </button>
             </div>
             <template v-else
@@ -2532,7 +2643,7 @@ async function dropMediaFiles(event: DragEvent) {
             요청이 나뉘어요.
           </p>
           <output v-if="photoVideoPending" class="block text-sm text-[#8bc7ff]"
-            >이 PC에서 사진을 영상으로 합치고 있어요…</output
+            >이 PC에서 사진을 FHD 영상으로 합치고 있어요…</output
           >
           <output v-else-if="busy" class="block text-xs text-(--edit-secondary)"
             ><span
@@ -2622,8 +2733,11 @@ async function dropMediaFiles(event: DragEvent) {
               v-if="view.status === 'VIDEO_FAILED'"
               class="mb-1 block text-[#8bc7ff]"
             >
-              이전 생성이 중단됐어요. 저장된 사진을 사용해 이 PC에서 이어서 만들
-              수 있어요.
+              {{
+                view.errorCode === 'LOCAL_COMPOSE_FAILED'
+                  ? '영상을 합치지 못했어요. 사진과 음원, 저장 공간을 확인한 뒤 다시 시도해 주세요.'
+                  : '이전 생성이 중단됐어요. 저장된 사진을 사용해 이 PC에서 이어서 만들 수 있어요.'
+              }}
             </span>
             {{ materials }} · 30초 ·
             {{ view.uploadedAudio ? '내 MP3' : '원본 무음'
@@ -2917,14 +3031,17 @@ async function dropMediaFiles(event: DragEvent) {
               ><LoaderCircle
                 v-if="preparing"
                 :size="26"
-                aria-hidden="true"
+                :aria-label="photoStage || undefined"
+                :aria-hidden="photoStage ? undefined : true"
                 class="animate-spin text-(--edit-secondary) motion-reduce:animate-none" /><template
                 v-else
                 ><p v-if="current" class="text-sm text-(--edit-secondary)">
                   {{
                     current.photo
                       ? '실제 사진을 불러오지 못했어요'
-                      : '사용 가능한 실제 사진을 찾지 못했어요'
+                      : view.localMode
+                        ? '참조 이미지가 아직 없어요'
+                        : '사용 가능한 실제 사진을 찾지 못했어요'
                   }}
                 </p>
                 <Film

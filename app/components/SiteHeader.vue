@@ -55,8 +55,8 @@ defineProps<{ email: string | null }>();
           class="px-2.5 py-2 text-sm leading-relaxed text-zinc-300"
         >
           <strong class="mb-1 block text-slate-100">로컬 작업실</strong>이 PC에
-          작업을 저장해요. 기본 편집은 무료예요. 외부 영상은 요금 확인 후 직접
-          요청할 때만 생성해요.
+          작업을 저장해요. 장소 사진을 찾지 못하면 OpenAI 이미지 생성 비용이
+          발생할 수 있어요. 유료 영상은 요금 확인 후 직접 요청할 때만 만들어요.
         </p>
         <p v-else class="truncate px-2.5 py-2 text-sm text-zinc-300">
           {{ email }}

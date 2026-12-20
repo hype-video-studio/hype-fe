@@ -39,6 +39,8 @@ test('one selection opens the editor and only a confirmed place change writes a 
   const creates: Selection[] = [];
   const updates: Script[] = [];
   const unexpected: string[] = [];
+  let photoPhase: StudioView['errorCode'] = 'PHOTO_LOOKUP';
+  const photoRetries: unknown[] = [];
   await page.route('**/api/**', async (route) => {
     const req = route.request();
     const { pathname, searchParams } = new URL(req.url());
@@ -58,9 +60,9 @@ test('one selection opens the editor and only a confirmed place change writes a 
       const input = req.postDataJSON() as Selection;
       creates.push(input);
       view.selection = input;
-      view.status = 'REVIEW';
+      view.status = 'SCRIPT_PENDING';
+      view.errorCode = photoPhase;
       view.scriptRevision = 'initial';
-      view.scriptEditable = true;
       view.script = {
         title: input.title,
         musicStyle: null,
@@ -77,6 +79,25 @@ test('one selection opens the editor and only a confirmed place change writes a 
         }))
       };
       return json(view);
+    }
+    if (pathname === endpoint && method === 'GET') {
+      view.errorCode = photoPhase;
+      if (photoPhase === 'PHOTO_UNVERIFIED') {
+        view.status = 'REVIEW';
+        view.scriptEditable = true;
+      }
+      return json(view);
+    }
+    if (pathname === endpoint + '/photos/retry' && method === 'POST') {
+      photoRetries.push(req.postDataJSON());
+      return json(view);
+    }
+    if (pathname.startsWith(endpoint + '/photos/') && method === 'GET') {
+      return route.fulfill({
+        headers,
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="45"><rect width="80" height="45" /></svg>'
+      });
     }
     if (pathname === endpoint + '/wan/status' && method === 'GET')
       return json({ latest: null });
@@ -119,6 +140,19 @@ test('one selection opens the editor and only a confirmed place change writes a 
   const cards = page.getByRole('list', { name: '기획안 비교' });
   await cards.getByRole('button', { name: '선택', exact: true }).last().click();
   await expect(page).toHaveURL(new RegExp('/edit\\?flow=' + id));
+  const progress = page.getByRole('progressbar', { name: '대본과 사진 준비' });
+  await expect(progress).toHaveAttribute(
+    'aria-valuetext',
+    /실제 장소 사진 검색 중/
+  );
+  photoPhase = 'IMAGE_SUBMITTING';
+  await expect(progress).toHaveAttribute('aria-valuetext', /AI 이미지 생성 중/);
+  photoPhase = 'PHOTO_UNVERIFIED';
+  await expect(
+    page.getByRole('button', { name: '이미지 다시 준비' })
+  ).toBeDisabled();
+  await expect(page.getByText(/등록되지 않은 장소가 있어요/)).toBeVisible();
+
   const open = page.getByRole('button', { name: '컷 1 장소 교체' });
   await open.click();
   expect(creates).toMatchObject([
@@ -132,7 +166,7 @@ test('one selection opens the editor and only a confirmed place change writes a 
   await expect(dialog.getByText(/검색 결과가 없어요/)).toBeVisible();
   await dialog.getByRole('button', { name: /직접 사용/ }).click();
   await expect(dialog.getByRole('status')).toContainText(
-    '우리 동네 한옥길 · 글자 카드'
+    '우리 동네 한옥길 · 저장 후 등록 여부 확인'
   );
   await dialog.getByRole('button', { name: '취소', exact: true }).click();
   expect(updates).toEqual([]);
@@ -158,5 +192,28 @@ test('one selection opens the editor and only a confirmed place change writes a 
   await expect(
     page.getByRole('list', { name: '전체 영상 대본' })
   ).toContainText('우리 동네 한옥길');
+  photoPhase = null;
+  view.errorCode = null;
+  view.script!.cuts.forEach((cut, i) => {
+    cut.photo = {
+      url: i === 0 ? 'urn:hype:card:old' : 'urn:hype:reference:' + i,
+      credit: i === 1 ? 'OpenAI' : '제공자',
+      origin: i === 1 ? 'AI' : null,
+      license: '',
+      sourceUrl: null
+    };
+  });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
+  await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
+  const retryOldCards = page.getByRole('button', {
+    name: '글자 카드 대신 사진 찾기'
+  });
+  await expect(retryOldCards).toBeVisible();
+  expect(photoRetries).toEqual([]);
+  await retryOldCards.click();
+  await expect
+    .poll(() => photoRetries)
+    .toEqual([{ revision: 'saved', includeCards: true }]);
   expect(unexpected).toEqual([]);
 });

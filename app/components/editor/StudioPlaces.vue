@@ -157,8 +157,8 @@ function undo() {
 function artwork(name: string, i: number) {
   const cut = props.script.cuts[i];
   if (cut?.photo?.origin === 'UPLOAD') return '내 사진 유지';
-  if (name === cut?.place)
-    return cut.photo?.url.startsWith('urn:hype:card:')
+  if (name === cut?.place && cut.photo)
+    return cut.photo.url.startsWith('urn:hype:card:')
       ? '글자 카드'
       : '현재 사진';
   if (
@@ -166,7 +166,7 @@ function artwork(name: string, i: number) {
     !plan.value.route.slice(0, i).includes(name)
   )
     return '내장 사진';
-  return '글자 카드';
+  return known.value.has(name) ? '저장 후 사진 검색' : '저장 후 등록 여부 확인';
 }
 async function save() {
   if (!changed.value || disabled.value || term.value) return;
@@ -395,8 +395,9 @@ async function save() {
         <p
           class="w-full text-xs leading-relaxed break-keep text-slate-300 sm:min-w-0 sm:flex-1"
         >
-          내장 사진이 없으면 글자 카드로 시작해요. 저장 후 내 사진을 올릴 수
-          있어요.
+          저장된 사진이 없으면 실제 사진을 검색해요. 사용할 사진이 없는 등록
+          장소는 OpenAI로 이미지를 생성하며 비용이 발생할 수 있어요. 미등록
+          장소는 직접 사진을 올려 주세요.
         </p>
         <button
           type="button"

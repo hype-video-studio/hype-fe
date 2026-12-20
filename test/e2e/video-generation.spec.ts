@@ -75,6 +75,21 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   const prompt = 'A gentle breeze moves the leaves.';
   const key = 'offline-test-only';
   const photoRender = Promise.withResolvers<void>();
+  const finishPoll = Promise.withResolvers<void>();
+  let polls = 0;
+  let localPosts = 0;
+  await page.route('**/api/flows/' + id + '/studio', async (route) => {
+    expect(route.request().method()).toBe('GET');
+    polls++;
+    await finishPoll.promise;
+    return route.fulfill({
+      json: {
+        ...view,
+        status: 'VIDEO_FAILED',
+        errorCode: 'LOCAL_COMPOSE_FAILED'
+      }
+    });
+  });
   const klingRender = Promise.withResolvers<void>();
   const requests: { name: string; key?: string; text: string }[] = [];
   await page.route('**/api/start', (route) => route.fulfill({ json: { id } }));
@@ -107,8 +122,17 @@ test('free video is default and only reviewed, explicitly selected shots can rea
       });
     }
     if (name === 'video' && req.method() === 'POST') {
+      localPosts++;
       await photoRender.promise;
-      return route.fulfill({ status: 422, json: {} });
+      return route.fulfill({
+        status: 202,
+        json: {
+          ...view,
+          status: 'VIDEO_PENDING',
+          scriptEditable: false,
+          errorCode: 'LOCAL_COMPOSE'
+        }
+      });
     }
     if (!name.startsWith('external')) return route.abort();
     requests.push({
@@ -153,7 +177,13 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   const timeline = page.getByRole('list', { name: '대본 장면 타임라인' });
   await expect(timeline.getByText('영상 합성 중')).toHaveCount(cuts.length);
   photoRender.resolve();
+  await expect.poll(() => polls).toBe(1);
+  await expect(composing.locator('svg')).toHaveClass(/animate-spin/);
+  await expect(timeline.getByText('영상 합성 중')).toHaveCount(cuts.length);
+  finishPoll.resolve();
   await expect(button('사진으로 영상 만들기')).toBeEnabled();
+  await expect(page.getByText(/영상을 합치지 못했어요/)).toBeVisible();
+  expect(localPosts).toBe(1);
   await expect(timeline.getByText('영상 합성 중')).toHaveCount(0);
   await button('AI 영상 만들기').click();
   await expect(button('내 PC · 무료')).toHaveAttribute('aria-pressed', 'true');

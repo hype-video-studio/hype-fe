@@ -514,13 +514,27 @@ async function uploadPhoto(index: number, file: File, revision: string) {
     saving.value = false;
   }
 }
-async function retryPhotos() {
+async function retryPhotos(includeCards = false) {
+  const current = view.value;
+  const revision = current.scriptRevision;
+  if (
+    includeCards &&
+    (!current.localMode ||
+      current.status !== 'REVIEW' ||
+      !current.scriptEditable ||
+      !current.script?.cuts.some((cut) =>
+        cut.photo?.url.startsWith('urn:hype:card:')
+      ) ||
+      current.script.cuts.some((cut) => !cut.photo))
+  )
+    return;
   if (
     saving.value ||
     uploading.value ||
     pending.value ||
     recovering.value ||
-    !view.value.scriptRevision
+    !revision ||
+    (current.localMode && !current.scriptEditable)
   )
     return;
   saving.value = true;
@@ -530,7 +544,9 @@ async function retryPhotos() {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ revision: view.value.scriptRevision })
+      body: JSON.stringify(
+        includeCards ? { revision, includeCards: true } : { revision }
+      )
     });
     const issue = await travelIssue(result);
     if (issue) {

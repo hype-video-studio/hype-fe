@@ -54,13 +54,13 @@ const noteExample = computed(() => {
     ? `첫 장면은 ${stops[0]}, 마지막은 ${stops.at(-1)}`
     : '첫 장면은 넓게, 마지막은 천천히 줌인';
 });
-const missingPhotos = computed(() => [
-  ...new Set(
-    cards.value.flatMap((idea) =>
-      (idea.itinerary ?? []).filter((stop) => !idea.treatment?.photos[stop])
-    )
+const needsPhotoLookup = computed(() =>
+  cards.value.some(
+    (idea) =>
+      (idea.itinerary ?? []).some((stop) => !idea.treatment?.photos[stop]) ||
+      (idea.treatment?.sequence?.length ?? 0) > (idea.itinerary?.length ?? 0)
   )
-]);
+);
 const sceneTimes = ['0–6초', '6–14초', '14–22초', '22–30초'];
 const signature = computed(() =>
   JSON.stringify([props.prompt, props.ideas?.map((i) => i.title)])
@@ -248,17 +248,11 @@ function pick(idea: Idea) {
         </p>
       </details>
       <p
-        v-if="missingPhotos.length"
+        v-if="needsPhotoLookup"
         class="mx-auto mt-2 max-w-[824px] text-center text-sm leading-relaxed break-keep wrap-anywhere text-zinc-300"
       >
-        <template v-if="missingPhotos.length === 1"
-          >‘{{ missingPhotos[0] }}’ 장면은 내장 사진이 없어 글자 카드로
-          시작해요.</template
-        >
-        <template v-else
-          >내장 사진이 없는 장소는 글자 카드로 시작해요.</template
-        >
-        대본에서 컷별로 내 사진을 올릴 수 있어요.
+        저장된 사진이 없으면 실제 장소 사진을 검색해요. 사용할 사진을 찾지 못한
+        컷만 OpenAI로 이미지를 생성하며 API 비용이 발생할 수 있어요.
       </p>
       <p
         v-if="pending"
