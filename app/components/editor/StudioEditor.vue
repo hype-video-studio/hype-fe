@@ -86,6 +86,10 @@ import { useVisualMedia } from '~/composables/useVisualMedia';
 import { isAudioFile } from '~/utils/mediaUpload';
 import { useStoryboardDraft } from '~/composables/useStoryboardDraft';
 import { useEditorShortcuts } from '~/composables/useEditorShortcuts';
+import {
+  timelineFrameAt,
+  useTimelineDrag
+} from '~/composables/useTimelineDrag';
 import type { SoundSource } from '~/utils/device/audio';
 import {
   type ExportResolution,
@@ -104,7 +108,6 @@ import {
   timelineScriptSegments,
   normalizeCaptionTrack,
   CAPTION_MEDIA_DRAG,
-  snapPictureFrame,
   PICTURE_MEDIA_DRAG,
   STORYBOARD_MEDIA_DRAG,
   type PictureMediaDrag,
@@ -664,10 +667,20 @@ const caption = computed(() => {
 });
 const zoom = shallowRef(1);
 const timelineViewport = shallowRef<HTMLDivElement | null>(null);
+const timelineRuler = shallowRef<HTMLInputElement | null>(null);
+const draggingTimelineMedia = shallowRef(false);
+const {
+  dragging: pointerScrub,
+  start: startScrub,
+  cancel: cancelScrub
+} = useTimelineDrag();
+watch([storyboardScope, timelineEndpoint, mobileTool, zoom], cancelScrub);
 const timelineToolbar = shallowRef<HTMLDivElement | null>(null);
 const snap = shallowRef(true);
 const snapTargets = computed(() => [
-  ...pictureTimeline.positions.map(({ startFrame }) => startFrame),
+  ...(pictureTimeline.view
+    ? pictureTimeline.positions.map(({ startFrame }) => startFrame)
+    : cuts.value.map((cut) => Math.round(previewTime(cut.startSecond) * fps))),
   ...(pictureTimeline.draft?.markers.map((marker) => marker.frame) ?? []),
   TOTAL_FRAMES
 ]);
@@ -1574,22 +1587,36 @@ async function setTimelineZoom(step: number) {
   );
 }
 function seekRuler(event: Event) {
-  const input = event.currentTarget as HTMLInputElement;
-  const frame = Math.round(input.valueAsNumber * fps);
-  const width = input.getBoundingClientRect().width;
-  const drag = pointerScrub.value && width > 0;
+  // Native range keyboard events must advance one frame even near a snap point.
+  if (pointerScrub.value) return;
+  stopPlayback();
   seek(
-    (snap.value && drag
-      ? snapPictureFrame(
-          frame,
-          snapTargets.value,
-          Math.ceil((7 * TOTAL_FRAMES) / width)
-        )
-      : frame) / fps
+    Math.round((event.currentTarget as HTMLInputElement).valueAsNumber * fps) /
+      fps
   );
 }
 
-const pointerScrub = shallowRef(false);
+function grabPlayhead(event: PointerEvent, handle: boolean) {
+  const ruler = timelineRuler.value;
+  if (!ruler) return;
+  const bounds = ruler.getBoundingClientRect();
+  const offset = handle
+    ? event.clientX - bounds.left - (time.value / TOTAL_SECONDS) * bounds.width
+    : 0;
+  const move = (x: number) => {
+    const frame = timelineFrameAt(
+      x - offset,
+      ruler.getBoundingClientRect(),
+      snap.value ? snapTargets.value : []
+    );
+    if (frame !== null && frame / fps !== time.value) seek(frame / fps);
+  };
+  if (!startScrub(event, { move })) return;
+  stopPlayback();
+  ruler.focus({ preventScroll: true });
+  if (!handle) move(event.clientX);
+}
+
 watch(
   audioFrame,
   (frame, previous) => {
@@ -1624,6 +1651,7 @@ watch(
 function refreshTime(event: Event) {
   const player = event.currentTarget as HTMLVideoElement;
   if (
+    pointerScrub.value ||
     mappedLive.value ||
     player.currentSrc !== pictureUrl.value ||
     player.seeking ||
@@ -1893,6 +1921,9 @@ async function dropMediaFiles(event: DragEvent) {
     :data-mobile-cell="desktop ? undefined : mobileCell"
     :data-script-edit="draft?.kind"
     aria-label="영상 편집기"
+    @dragstart.capture="draggingTimelineMedia = true"
+    @dragend.capture="draggingTimelineMedia = false"
+    @drop.capture="draggingTimelineMedia = false"
     @dragover="keepFileDropInWorkspace"
     @drop="keepFileDropInWorkspace"
     class="relative flex min-h-[680px] flex-1 flex-col overflow-hidden text-[CanvasText] [--edit-panel:#2c2c2e] [--edit-accent:#0a84ff] [--edit-secondary:color-mix(in_srgb,CanvasText_68%,transparent)] [--edit-separator:color-mix(in_srgb,CanvasText_18%,transparent)] supports-[color:AccentColor]:[--edit-accent:AccentColor] contrast-more:[--edit-panel:#3a3a3c] contrast-more:[--edit-secondary:CanvasText] contrast-more:[--edit-separator:GrayText] md:min-h-[560px]"
@@ -3555,18 +3586,17 @@ async function dropMediaFiles(event: DragEvent) {
                   :key="s"
                   class="first:pl-2"
                   >{{ timecode(s) }}</span><input
+                  ref="timelineRuler"
                   aria-label="타임라인 재생 위치"
+                  :aria-valuetext="frameTimecode(time)"
                   type="range"
                   :min="0"
                   :max="TOTAL_SECONDS"
                   :step="1 / fps"
                   :value="Math.min(time, TOTAL_SECONDS)"
-                  @pointerdown="pointerScrub = true"
-                  @pointerup="pointerScrub = false"
-                  @pointercancel="pointerScrub = false"
-                  @blur="pointerScrub = false"
+                  @pointerdown="grabPlayhead($event, false)"
                   @input="seekRuler"
-                  class="absolute inset-0 size-full cursor-crosshair opacity-0 focus-visible:opacity-100"
+                  class="absolute inset-0 size-full cursor-crosshair touch-pan-y opacity-0 focus-visible:opacity-100"
                 />
               </div>
               <StudioVisualLane
@@ -3808,21 +3838,33 @@ async function dropMediaFiles(event: DragEvent) {
                 </li>
               </ol>
               <div
-                class="pointer-events-none absolute top-0 w-px bg-current"
-                :class="
-                  pictureTimeline.view
-                    ? pictureTimeline.draft?.markers.length
-                      ? 'h-[104px]'
-                      : 'h-[84px]'
-                    : 'bottom-0'
-                "
+                data-timeline-playhead
                 aria-hidden="true"
+                title="끌어서 재생 위치 이동"
+                class="absolute top-0 z-20 flex w-4 max-h-full -translate-x-1/2 cursor-ew-resize touch-none justify-center text-white select-none hover:text-(--edit-accent) pointer-coarse:w-5"
+                :class="{
+                  'pointer-events-none': draggingTimelineMedia,
+                  'text-(--edit-accent)': pointerScrub
+                }"
                 :style="{
                   left:
-                    (Math.min(time, TOTAL_SECONDS) / TOTAL_SECONDS) * 100 + '%'
+                    (Math.min(time, TOTAL_SECONDS) / TOTAL_SECONDS) * 100 + '%',
+                  height:
+                    84 +
+                    (pictureTimeline.draft?.markers.length ? 20 : 0) +
+                    (pictureTimeline.view && (overlays.length || draggingVisual)
+                      ? 32
+                      : 0) +
+                    'px'
                 }"
+                @pointerdown="grabPlayhead($event, true)"
               >
-                <div class="size-2 -translate-x-1/2 rotate-45 bg-current" />
+                <div
+                  class="pointer-events-none h-full w-px bg-current shadow-[0_0_2px_black]"
+                />
+                <div
+                  class="pointer-events-none absolute top-0 h-3.5 w-3 rounded-t-sm bg-current [clip-path:polygon(0_0,100%_0,100%_60%,50%_100%,0_60%)]"
+                />
               </div>
             </div>
             <Teleport

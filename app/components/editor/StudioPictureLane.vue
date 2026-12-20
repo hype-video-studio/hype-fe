@@ -1,13 +1,7 @@
 <script setup lang="ts">
 import { hasVisualDrag, visualDropFrame } from '#shared/studio-visual';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Bookmark,
-  Scissors,
-  SlidersHorizontal,
-  X
-} from '@lucide/vue';
+import { useTimelineCutDrag } from '~/composables/useTimelineDrag';
+import { Bookmark, Scissors, SlidersHorizontal, X } from '@lucide/vue';
 import {
   computed,
   nextTick,
@@ -51,7 +45,6 @@ const emit = defineEmits<{
 }>();
 const selected = defineModel<string | null>('selected', { required: true });
 const movementAnnouncement = shallowRef('');
-const slot = shallowRef<number | null>(null);
 const markerText = shallowRef<string | null>(null);
 const markerFrame = shallowRef(0);
 const markerInput = shallowRef<HTMLInputElement | null>(null);
@@ -77,6 +70,11 @@ const disabled = computed(
     props.timeline.saving ||
     props.timeline.loading ||
     props.timeline.conflict
+);
+const { slot, grab } = useTimelineCutDrag(
+  () => props.scope,
+  () => disabled.value,
+  move
 );
 const clips = computed(() => props.timeline.draft?.clips ?? []);
 const markers = computed(() => props.timeline.draft?.markers ?? []);
@@ -178,6 +176,7 @@ function displayFrame(frame: number) {
   return '00:' + seconds + ':' + String(frame % EDITOR_FPS).padStart(2, '0');
 }
 function move(id: string, targetSlot: number) {
+  if (disabled.value) return;
   const next = movePicture(clips.value, id, targetSlot);
   applyMove(next, id);
 }
@@ -431,8 +430,9 @@ function removeMarker() {
               currentPosition?.clip.id === clip.id ? 'true' : undefined
             "
             :aria-label="`${index + 1}번째 컷 · ${timeline.view?.sourceCuts[clip.cutIndex]?.title ?? ''} · ${displayFrame(startFrame)}`"
-            :title="timeline.view?.sourceCuts[clip.cutIndex]?.title"
-            class="relative flex h-full w-full cursor-grab items-end overflow-hidden rounded-sm border border-(--edit-separator) bg-[#34343a] bg-cover bg-center text-left aria-current:border-(--edit-accent)/70 aria-pressed:border-(--edit-accent) aria-pressed:ring-1 aria-pressed:ring-(--edit-accent) focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
+            :title="`${timeline.view?.sourceCuts[clip.cutIndex]?.title ?? '컷'} · 끌어서 순서 변경 (Alt + ←/→)`"
+            aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+            class="relative flex h-full w-full cursor-grab touch-pan-y select-none items-end overflow-hidden rounded-sm border border-(--edit-separator) bg-[#34343a] bg-cover bg-center text-left aria-current:border-(--edit-accent)/70 aria-pressed:border-(--edit-accent) aria-pressed:ring-1 aria-pressed:ring-(--edit-accent) focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
             :style="
               thumbnail(clip.cutIndex)
                 ? { backgroundImage: `url(${thumbnail(clip.cutIndex)})` }
@@ -442,6 +442,7 @@ function removeMarker() {
               selected = clip.id;
               emit('seek', startFrame);
             "
+            @pointerdown="grab($event, clip.id)"
             @dragstart="startDrag($event, clip.id)"
             @dragend="endDrag"
             @keydown.alt.left.prevent="move(clip.id, index - 1)"
@@ -536,26 +537,6 @@ function removeMarker() {
             {{ timeline.view?.sourceCuts[clip.cutIndex]?.title }}
           </option>
         </select>
-        <button
-          v-if="selectedPosition"
-          type="button"
-          :class="action"
-          :disabled="disabled || selectedIndex <= 0"
-          aria-label="선택한 컷 앞으로 이동"
-          @click="selected && move(selected, selectedIndex - 1)"
-        >
-          <ArrowLeft :size="13" aria-hidden="true" /> 앞으로
-        </button>
-        <button
-          v-if="selectedPosition"
-          type="button"
-          :class="action"
-          :disabled="disabled || selectedIndex >= clips.length - 1"
-          aria-label="선택한 컷 뒤로 이동"
-          @click="selected && move(selected, selectedIndex + 2)"
-        >
-          뒤로 <ArrowRight :size="13" aria-hidden="true" />
-        </button>
       </div>
       <div
         v-if="selectedPosition"
