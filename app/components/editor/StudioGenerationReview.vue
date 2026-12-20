@@ -27,6 +27,7 @@ const quote = shallowRef<{
   sound: string;
 } | null>(null);
 const quotedPlan = computed(() => quote.value?.plan);
+const local = computed(() => quotedPlan.value?.provider === 'local-photo');
 const usd = new Intl.NumberFormat('en-US', {
   style: 'currency',
   currency: 'USD',
@@ -67,6 +68,7 @@ defineExpose({ open });
 <template>
   <dialog
     ref="dialog"
+    @close="!dialog?.open && (quote = null)"
     :aria-labelledby="title"
     class="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-xl border border-white/15 bg-[#26262a] px-5 py-4 text-sm text-white backdrop:bg-black/70"
   >
@@ -74,7 +76,8 @@ defineExpose({ open });
     <p class="text-white/75">
       {{ videoProviderName(quotedPlan?.provider) }} · {{ quote?.sound }}
     </p>
-    <p v-if="requests.length" class="mt-2">
+    <p v-if="local" class="mt-2">{{ requests.length }}컷 · 30초 · 세로 FHD</p>
+    <p v-else-if="requests.length" class="mt-2">
       새 영상 요청 {{ requests.length }}건 ·
       {{
         quotedPlan?.newWork?.seconds ??
@@ -107,7 +110,14 @@ defineExpose({ open });
         </button>
       </li>
     </ol>
-    <p v-if="quotedPlan?.estimatedTotalUsd != null" class="mt-2">
+    <p v-if="local" class="mt-2 text-[13px] leading-relaxed text-zinc-300">
+      각 컷을 순서대로 천천히 확대해요.
+      <span v-if="quotedPlan?.newAudio"
+        >ACE-Step으로 30초 연주곡도 함께 만들어요.</span
+      >
+      이 작업은 무료예요.
+    </p>
+    <p v-else-if="quotedPlan?.estimatedTotalUsd != null" class="mt-2">
       이번 요청 예상 정가 {{ usd.format(quotedPlan.estimatedTotalUsd) }}
       <span v-if="quotedPlan.newAudio" class="text-xs text-white/70">
         · 새 음원 1건 포함

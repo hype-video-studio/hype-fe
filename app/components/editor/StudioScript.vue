@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { scores } from '~/utils/device/presets';
 import StudioPlaces from './StudioPlaces.vue';
 import ScriptEditActions from './ScriptEditActions.vue';
 import { shallowRef, useId, watch, onMounted, computed } from 'vue';
@@ -253,7 +254,29 @@ function checkPhoto(image: unknown, index: number) {
         "
     /></label>
     <label v-if="music" :class="label"
-      >음악 스타일<input
+      >음악 스타일<select
+        v-if="local"
+        :class="field"
+        :value="draft.values.musicStyle"
+        @keydown="closeOnEscape"
+        @change="
+          editDetails(
+            'musicStyle',
+            ($event.currentTarget as HTMLSelectElement).value
+          )
+        "
+      >
+        <option
+          v-for="score in scores"
+          :key="score.name"
+          :value="score.name"
+          class="bg-[#26262a] text-white"
+        >
+          {{ score.name }} · {{ score.bpm }} BPM
+        </option>
+      </select>
+      <input
+        v-else
         :class="field"
         :maxlength="180"
         :value="draft.values.musicStyle ?? ''"

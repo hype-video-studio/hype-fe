@@ -33,7 +33,20 @@ const view: StudioView = {
   },
   scriptRevision: 'saved',
   scriptEditable: true,
-  videoPlan: null,
+  videoPlan: {
+    provider: 'local-photo',
+    readySegments: 0,
+    maximumSeconds: null,
+    maximumReferences: null,
+    segments: cuts.map(({ startSecond, endSecond }, cutIndex) => ({
+      startSecond,
+      endSecond,
+      renderSeconds: endSecond - startSecond,
+      shots: [{ startSecond, endSecond, cutIndex }]
+    })),
+    newWork: { seconds: 30, estimatedUsd: 0 },
+    estimatedTotalUsd: 0
+  },
   readyAssets: 0,
   totalAssets: 0,
   uploadedAudio: false,
@@ -196,7 +209,7 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   const button = (name: string | RegExp) =>
     page.getByRole('button', { name, exact: true });
-  const photos = button('사진 바로 합치기');
+  const photos = button('영상 생성');
   const effects = button('컷별 AI 효과 설정');
   await expect(photos).toHaveAccessibleDescription(
     /사진을 한 장씩 천천히 확대.*예상 15~40초.*무료/
@@ -206,12 +219,21 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   );
   await expect(effects).toHaveAttribute('aria-haspopup', 'dialog');
   await photos.click();
+  const review = page.getByRole('dialog', { name: '영상 생성 계획' });
+  await expect(review.getByText(/내 PC에서 사진 합성 · 무음/)).toBeVisible();
+  await expect(review.getByText('2컷 · 30초 · 세로 FHD')).toBeVisible();
+  await expect(review.getByText('예상 소요 시간 약 15~40초')).toBeVisible();
+  await expect(
+    review.getByRole('button', { name: /대본과 참조 사진 확인/ })
+  ).toHaveCount(2);
+  await review.getByRole('button', { name: '취소' }).click();
+  expect(localPosts).toBe(0);
+  await photos.click();
+  await review.getByRole('button', { name: '생성 시작' }).click();
   const composing = button('영상 만드는 중');
   await expect(composing).toBeDisabled();
   await expect(page.getByText(/남은 시간 약/)).toBeVisible();
-  await expect(
-    page.getByRole('dialog', { name: '영상 생성 계획' })
-  ).toHaveCount(0);
+  await expect(review).toBeHidden();
   await expect(composing.locator('svg')).toHaveClass(/animate-spin/);
   const timeline = page.getByRole('list', { name: '대본 장면 타임라인' });
   await expect(timeline.getByText('영상 합성 중')).toHaveCount(cuts.length);
@@ -220,7 +242,7 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   await expect(composing.locator('svg')).toHaveClass(/animate-spin/);
   await expect(timeline.getByText('영상 합성 중')).toHaveCount(cuts.length);
   finishPoll.resolve();
-  await expect(button('사진 바로 합치기')).toBeEnabled();
+  await expect(button('영상 다시 시도')).toBeEnabled();
   await expect(page.getByText(/영상을 합치지 못했어요/)).toBeVisible();
   await expect(page.getByText(/남은 시간 약/)).toHaveCount(0);
   expect(localPosts).toBe(1);
@@ -238,7 +260,9 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   await expect(page.getByText(/컷 적용 예상/)).toHaveCount(0);
   await button('AI 동작 생성').click();
   await expect(page.getByText(/1컷 · AI 후처리 포함/)).toBeVisible();
-  const total = page.getByText(/예상 소요 시간/);
+  const total = page
+    .getByRole('dialog', { name: '컷별 AI 효과 설정' })
+    .getByText(/예상 소요 시간/);
   const single = await total.innerText();
   await page.getByRole('checkbox', { name: '2번 컷 첨성대' }).check();
   await expect(page.getByText(/2컷 · AI 후처리 포함/)).toBeVisible();
@@ -533,4 +557,141 @@ test('the original provider flow keeps the plan, cancellation, revision and one 
   ).toBeVisible();
   await expect(page.getByText(/예상보다 오래 걸리고 있어요/)).toHaveCount(0);
   expect(writes).toHaveLength(1);
+});
+
+test('local music stays editable and the plan counts one score before any work', async ({
+  page
+}) => {
+  const scored: StudioView = {
+    ...view,
+    selection: { ...view.selection!, audioMode: 'INSTRUMENTAL' },
+    script: { ...view.script!, musicStyle: '해 질 무렵' },
+    videoPlan: {
+      ...view.videoPlan!,
+      newAudio: { provider: 'ace-step-local', estimatedUsd: 0 }
+    }
+  };
+  const writes: string[] = [];
+  await page.route('**/api/start', (route) => route.fulfill({ json: { id } }));
+  await page.route('**/api/workspace?*', (route) =>
+    route.fulfill({ json: { view: scored } })
+  );
+  await page.route('**/api/flows/**', (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (req.method() !== 'GET') {
+      writes.push(path);
+      return route.abort();
+    }
+    if (path.includes('/photos/'))
+      return route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="40"/>'
+      });
+    if (path.endsWith('/wan/status'))
+      return route.fulfill({ json: { latest: null } });
+    if (path.endsWith('/audio-edit'))
+      return route.fulfill({
+        json: {
+          media: [],
+          arrangement: { revision: 0, clips: [], keepOriginal: true }
+        }
+      });
+    return route.abort();
+  });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
+  await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
+  const generate = page.getByRole('button', { name: '영상 생성', exact: true });
+  await expect(generate).toHaveAccessibleDescription(/예상 2~4분/);
+  await generate.click();
+  const plan = page.getByRole('dialog', { name: '영상 생성 계획' });
+  await expect(
+    plan.getByText(/내 PC에서 사진 합성 · AI 배경음악/)
+  ).toBeVisible();
+  await expect(plan.getByText('예상 소요 시간 약 2~4분')).toBeVisible();
+  await plan.getByRole('button', { name: '취소' }).click();
+  await page.getByRole('button', { name: '제목·음악 수정' }).click();
+  const style = page.getByRole('combobox', { name: '음악 스타일' });
+  await expect(style).toHaveValue('해 질 무렵');
+  await style.selectOption('기와 너머');
+  await expect(generate).toBeDisabled();
+  await style.press('Escape');
+  expect(writes).toEqual([]);
+});
+
+test('previewing a new effect version keeps the published edit and updates only the preview URL', async ({
+  page
+}) => {
+  const first = '00000000-0000-4000-8000-000000000091';
+  const effect = '00000000-0000-4000-8000-000000000092';
+  const completed: StudioView = {
+    ...view,
+    status: 'COMPLETE',
+    scriptEditable: false,
+    videoPlan: null,
+    canCopyStoryboard: true,
+    generationRevision: 'published-revision',
+    renders: {
+      published: first,
+      attempt: null,
+      plan: null,
+      replacedSegments: [],
+      versions: [first, effect].map((id, i) => ({
+        id,
+        legacy: i === 0,
+        segments: [],
+        replacedSegments: []
+      }))
+    }
+  };
+  const mutations: string[] = [];
+  const timelines: string[] = [];
+  await page.route('**/api/start', (route) => route.fulfill({ json: { id } }));
+  await page.route('**/api/workspace?*', (route) =>
+    route.fulfill({ json: { view: completed } })
+  );
+  await page.route('**/api/flows/**', (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (req.method() !== 'GET') {
+      mutations.push(url.pathname);
+      return route.abort();
+    }
+    if (url.pathname.endsWith('/timeline'))
+      timelines.push(url.searchParams.get('version') ?? '');
+    if (url.pathname.endsWith('/wan/status'))
+      return route.fulfill({ json: { latest: null } });
+    if (url.pathname.endsWith('/audio-edit'))
+      return route.fulfill({
+        json: {
+          media: [],
+          arrangement: { revision: 0, clips: [], keepOriginal: true }
+        }
+      });
+    return route.fulfill({ status: 404 });
+  });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
+  await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
+  const versions = page.getByRole('combobox', { name: '영상 버전' });
+  await expect(versions).toHaveValue(first);
+  const copy = page.getByRole('button', { name: '대본 사본 만들기' });
+  await expect(copy).toBeVisible();
+  await versions.selectOption(effect);
+  await expect(copy).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp('flow=' + id + '&version=' + effect));
+  await expect(versions).toHaveValue(effect);
+  await expect(versions.locator('option').first()).toHaveText('버전 1 · 기본');
+  await expect(
+    page.getByRole('button', { name: '이 버전을 기본으로' })
+  ).toBeVisible();
+  await expect.poll(() => timelines.includes(effect)).toBe(true);
+  await versions.selectOption(first);
+  await expect(versions).toHaveValue(first);
+  await expect(
+    page.getByRole('button', { name: '이 버전을 기본으로' })
+  ).toHaveCount(0);
+  await expect(copy).toBeVisible();
+  expect(mutations).toEqual([]);
 });

@@ -78,6 +78,16 @@ export function musicEstimate(
   return { low: 120, high: 180 };
 }
 
+export function photoMovieEstimate(score: boolean): TimeEstimate {
+  if (!score) return photoEstimate;
+  const music = musicEstimate(true, false);
+  return {
+    low: photoEstimate.low + music.low,
+    high: photoEstimate.high + music.high,
+    note: 'ACE-Step 연주곡 생성과 사진 합성을 포함해요.'
+  };
+}
+
 export function exportEstimate(fhd: boolean): TimeEstimate {
   return fhd ? { low: 10, high: 40 } : { low: 3, high: 15 };
 }
@@ -192,6 +202,8 @@ export function planEstimate(
   plan?: VideoPlan | null
 ): TimeEstimate | undefined {
   if (!plan) return;
+  if (plan.provider === 'local-photo')
+    return photoMovieEstimate(!!plan.newAudio);
   const remaining = plan.segmentStatuses?.length
     ? plan.segments.filter((_, i) => plan.segmentStatuses?.[i] !== 'READY')
         .length

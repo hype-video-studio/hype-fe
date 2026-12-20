@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { useId } from 'vue';
-import { photoEstimate, rangeLabel } from '~/utils/generation-time';
+import { photoMovieEstimate, rangeLabel } from '~/utils/generation-time';
 import { ChevronRight, Images, WandSparkles } from '@lucide/vue';
 
 defineProps<{
   mode: 'photos' | 'effects';
   hint?: string;
+  score?: boolean;
+  retry?: boolean;
 }>();
 const label = useId();
 const description = useId();
@@ -16,7 +18,7 @@ const description = useId();
     type="button"
     :aria-labelledby="label"
     :aria-describedby="[description, hint].filter(Boolean).join(' ')"
-    :aria-haspopup="mode === 'effects' ? 'dialog' : undefined"
+    aria-haspopup="dialog"
     class="@container flex min-w-0 flex-1 basis-[136px] cursor-pointer flex-col items-start gap-1 rounded-lg border px-2.5 py-2 text-left break-keep hover:brightness-110 disabled:cursor-default disabled:opacity-50"
     :class="
       mode === 'photos'
@@ -40,7 +42,13 @@ const description = useId();
         class="hidden shrink-0 text-[#9dd1ff] @min-[134px]:block"
         aria-hidden="true"
       />
-      {{ mode === 'photos' ? '사진 바로 합치기' : '컷별 AI 효과 설정' }}
+      {{
+        mode === 'photos'
+          ? retry
+            ? '영상 다시 시도'
+            : '영상 생성'
+          : '컷별 AI 효과 설정'
+      }}
       <ChevronRight
         v-if="mode === 'effects'"
         :size="14"
@@ -55,7 +63,7 @@ const description = useId();
       <template v-if="mode === 'photos'">
         <span>사진을 한 장씩 천천히 확대해요.</span>
         <span class="mt-auto font-medium"
-          >예상 {{ rangeLabel(photoEstimate) }} · 무료</span
+          >예상 {{ rangeLabel(photoMovieEstimate(!!score)) }} · 무료</span
         >
       </template>
       <template v-else>

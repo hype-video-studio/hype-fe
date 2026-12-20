@@ -38,7 +38,7 @@ import StudioVideoAction from './StudioVideoAction.vue';
 import GenerationTime from './GenerationTime.vue';
 import { useGenerationTimer } from '~/composables/useGenerationTimer';
 import {
-  photoEstimate,
+  photoMovieEstimate,
   planEstimate,
   providerEstimate,
   type TimeEstimate
@@ -227,7 +227,10 @@ type Props = {
   generating: boolean;
   error: string;
   onGenerate: (revision: string) => void;
-  onRetryScript: () => void;
+  onRetryScript: (basic?: boolean) => void;
+  initialVersion?: string;
+  onVersionReady?: (version: string) => void;
+  onVersionPick?: (version: string) => void;
   saving: boolean;
   onSave: (script: Script, revision: string | null) => Promise<string | null>;
   onSaveOrder: (order: number[], revision: string) => Promise<string | null>;
@@ -318,7 +321,10 @@ const desktop = shallowRef(true);
 const mobileTool = shallowRef<MobileTool>(
   props.view.status === 'COMPLETE' ? 'viewer' : 'script'
 );
-const preview = shallowRef<string | null>(null);
+const preview = shallowRef<string | null>(
+  props.view.renders?.versions.find((v) => v.id === props.initialVersion)?.id ??
+    null
+);
 const chosenMedia = shallowRef<number | null>(null);
 const redo = shallowRef<{
   choice: 'full' | ClipRedo;
@@ -479,7 +485,9 @@ const originalLabel = computed(() =>
     : props.view.uploadedAudio
       ? '업로드한 MP3'
       : generatedMusic.value
-        ? '원본 배경음악'
+        ? complete.value
+          ? '원본 배경음악'
+          : 'AI 배경음악 생성 예정'
         : null
 );
 const mappedLive = computed(
@@ -987,7 +995,10 @@ const photoStage = computed(() => {
   return '';
 });
 const preparationLabel = computed(() => {
-  if (!props.script) return '대본 준비';
+  if (!props.script)
+    return props.view.creation?.scriptSource === 'openai'
+      ? 'OpenAI 대본 작성 중'
+      : '대본 준비';
   const count = `참조 이미지 ${readyPhotos.value}/${cuts.value.length}`;
   return photoStage.value ? `${photoStage.value} · ${count}` : count;
 });
@@ -1068,7 +1079,11 @@ const videoPlan = computed(() =>
   props.view.scriptEditable && missing.value > 0 ? null : props.view.videoPlan
 );
 const mediaSegments = computed(
-  () => displayedVersion.value?.segments ?? videoPlan.value?.segments
+  () =>
+    displayedVersion.value?.segments ??
+    (videoPlan.value?.provider === 'local-photo'
+      ? undefined
+      : videoPlan.value?.segments)
 );
 const segmentProgress = computed(() =>
   mediaSegments.value?.map((_, index) => {
@@ -1223,7 +1238,10 @@ watch(
     runningEstimate.value = !running
       ? undefined
       : photoVideoPending.value
-        ? photoEstimate
+        ? photoMovieEstimate(
+            !props.view.uploadedAudio &&
+              props.selection.audioMode === 'INSTRUMENTAL'
+          )
         : redo.value
           ? redoEstimate.value
           : planEstimate(videoPlan.value);
@@ -1268,6 +1286,7 @@ function selectVersion(version: string) {
   if (savingTimeline.value) return;
   video.value?.pause();
   preview.value = version;
+  props.onVersionPick?.(version);
   chosenMedia.value = null;
   redo.value = null;
 }
@@ -1336,10 +1355,7 @@ const generationPercent = computed(() => {
   return Math.floor(total / indices.length);
 });
 const generatedMusic = computed(
-  () =>
-    !props.view.uploadedAudio &&
-    props.selection.audioMode !== 'SILENT' &&
-    (!props.view.localMode || complete.value)
+  () => !props.view.uploadedAudio && props.selection.audioMode !== 'SILENT'
 );
 const lyrics = computed(
   () => props.selection.audioMode === 'VOCAL' && generatedMusic.value
@@ -1390,10 +1406,22 @@ const canGenerate = computed(
 );
 function showGenerationReview() {
   if (!canGenerate.value || !generationRevision.value) return;
-  if (props.view.localMode) {
-    stopPlayback();
-    props.onGenerate(generationRevision.value);
-  } else generationReview.value?.open(generationRevision.value);
+  stopPlayback();
+  generationReview.value?.open(generationRevision.value);
+}
+function versionReady(version: string) {
+  if (versions.value.some((entry) => entry.id === version)) return;
+  if (
+    draft.value ||
+    storyboardDirty.value ||
+    pictureTimeline.dirty ||
+    savingTimeline.value
+  ) {
+    notice.value =
+      '새 영상 버전이 준비됐어요. 편집 내용을 저장한 뒤 새로고침해 주세요.';
+    return;
+  }
+  props.onVersionReady?.(version);
 }
 async function inspectGenerationCut(index: number) {
   const cut = cuts.value[index];
@@ -2436,9 +2464,18 @@ async function dropMediaFiles(event: DragEvent) {
             영상 대본
           </h2>
           <CopyStoryboard
-            v-if="view.canCopyStoryboard && view.scriptRevision && script"
+            v-if="
+              displayDefault &&
+              view.canCopyStoryboard &&
+              view.scriptRevision &&
+              script
+            "
             :endpoint="url"
-            :revision="view.scriptRevision"
+            :revision="
+              published
+                ? (view.generationRevision ?? view.scriptRevision)
+                : view.scriptRevision
+            "
             :title="script.title"
             :dirty="
               pictureTimeline.dirty || audioEditor.dirty || captionChanged
@@ -2452,6 +2489,7 @@ async function dropMediaFiles(event: DragEvent) {
         >
           <p
             v-if="
+              displayDefault &&
               view.canCopyStoryboard &&
               !view.scriptEditable &&
               view.scriptRevision &&
@@ -2521,7 +2559,10 @@ async function dropMediaFiles(event: DragEvent) {
             :saving="saving"
             :error="saveError"
             :local="view.localMode"
-            :music="generatedMusic && !view.localMode"
+            :music="
+              generatedMusic &&
+              (!view.localMode || !complete || !!script?.musicStyle)
+            "
             :lyrics="lyrics"
             :photoSource="(index) => (hasPhoto(index) ? photoSrc(index) : null)"
             :onPhotoError="markPhotoFailed"
@@ -2736,8 +2777,14 @@ async function dropMediaFiles(event: DragEvent) {
             "
             :elapsed="generationElapsed"
           />
-          <output v-if="photoVideoPending" class="block text-sm text-[#8bc7ff]"
-            >이 PC에서 사진을 FHD 영상으로 합치고 있어요…</output
+          <output
+            v-if="photoVideoPending"
+            class="block text-sm text-[#8bc7ff]"
+            >{{
+              generatedMusic
+                ? '이 PC에서 연주곡과 FHD 영상을 만들고 있어요…'
+                : '이 PC에서 사진을 FHD 영상으로 합치고 있어요…'
+            }}</output
           >
           <output v-else-if="busy" class="block text-xs text-(--edit-secondary)"
             ><span
@@ -2830,11 +2877,21 @@ async function dropMediaFiles(event: DragEvent) {
               {{
                 view.errorCode === 'LOCAL_COMPOSE_FAILED'
                   ? '영상을 합치지 못했어요. 사진과 음원, 저장 공간을 확인한 뒤 다시 시도해 주세요.'
-                  : '이전 생성이 중단됐어요. 저장된 사진을 사용해 이 PC에서 이어서 만들 수 있어요.'
+                  : view.errorCode === 'MUSIC_FAILED'
+                    ? '연주곡을 만들지 못했어요. 메모리를 확인하거나 무음 또는 내 MP3로 바꿔 주세요.'
+                    : '이전 생성이 중단됐어요. 저장된 사진을 사용해 이 PC에서 이어서 만들 수 있어요.'
               }}
             </span>
+            <span v-if="view.creation?.scriptSource === 'openai'"
+              >OpenAI 대본 ·
+            </span>
             {{ materials }} · 30초 ·
-            {{ view.uploadedAudio ? '내 MP3' : '원본 무음'
+            {{
+              view.uploadedAudio
+                ? '내 MP3'
+                : generatedMusic
+                  ? 'AI 연주곡 생성 예정'
+                  : '원본 무음'
             }}<span v-if="audioEditor.draft.clips.length">
               · 음악 트랙은 편집본에 포함돼요.</span
             ><span v-if="readyCards && editable" class="block"
@@ -2846,9 +2903,29 @@ async function dropMediaFiles(event: DragEvent) {
               v-if="view.status === 'SCRIPT_FAILED' && !preparing"
               :class="action"
               type="button"
-              @click="onRetryScript"
+              :disabled="
+                view.creation?.scriptSource === 'openai' &&
+                !view.creation.openAiScript
+              "
+              @click="onRetryScript()"
             >
-              대본 다시 시도
+              {{
+                view.creation?.scriptSource === 'openai'
+                  ? 'OpenAI 대본 다시 시도'
+                  : '대본 다시 시도'
+              }}
+            </button>
+            <button
+              v-if="
+                view.status === 'SCRIPT_FAILED' &&
+                !preparing &&
+                view.creation?.scriptSource === 'openai'
+              "
+              :class="action"
+              type="button"
+              @click="onRetryScript(true)"
+            >
+              기본 대본으로 계속
             </button>
             <p
               v-if="view.localMode && view.canGenerateShots && !displayDefault"
@@ -2859,6 +2936,8 @@ async function dropMediaFiles(event: DragEvent) {
             <StudioVideoAction
               v-if="compareVideoActions"
               mode="photos"
+              :score="generatedMusic"
+              :retry="view.status === 'VIDEO_FAILED'"
               :hint="draft ? editHintId : undefined"
               :disabled="!canGenerate"
               @click="showGenerationReview"
@@ -2873,6 +2952,8 @@ async function dropMediaFiles(event: DragEvent) {
               "
               :key="url + (view.generationRevision ?? view.scriptRevision)"
               :compare="!!compareVideoActions"
+              :score="generatedMusic && !complete"
+              @version-ready="versionReady"
               :endpoint="url"
               :revision="view.generationRevision ?? view.scriptRevision"
               :photo-source="photoSrc"
@@ -3384,7 +3465,7 @@ async function dropMediaFiles(event: DragEvent) {
           <span
             class="ml-auto hidden font-normal text-(--edit-secondary) sm:block"
             ><span
-              v-if="videoPlan && !complete"
+              v-if="videoPlan && !complete && !view.localMode"
               class="mr-3 hidden sm:inline"
               :title="
                 videoPlan.maximumSeconds && videoPlan.maximumReferences
@@ -3702,7 +3783,9 @@ async function dropMediaFiles(event: DragEvent) {
                 </li>
               </ol>
               <ol
-                v-else-if="videoPlan && !pictureTimeline.reordered"
+                v-else-if="
+                  videoPlan && !view.localMode && !pictureTimeline.reordered
+                "
                 class="mt-1 flex gap-0.5"
                 aria-label="영상 생성 요청 묶음"
               >
@@ -3792,7 +3875,9 @@ async function dropMediaFiles(event: DragEvent) {
                   ? '업로드한 MP3'
                   : generatedMusic
                     ? view.localMode
-                      ? '원본 배경음악'
+                      ? complete
+                        ? '원본 배경음악'
+                        : 'AI 배경음악 생성 예정'
                       : selection.audioMode === 'VOCAL'
                         ? '가사 있는 노래'
                         : '배경음악'

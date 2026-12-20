@@ -29,6 +29,14 @@ describe('generation time in the Hype editor', () => {
     expect(rangeLabel({ low: 3, high: 92 })).toBe('2분 이내');
   });
 
+  it('includes a planned soundtrack once, without charging time per photo', () => {
+    const plan = { ...original, provider: 'local-photo', newAudio: null };
+    expect(planEstimate(plan)).toEqual(photoEstimate);
+    expect(
+      planEstimate({ ...plan, newAudio: { provider: 'ace-step-local' } })
+    ).toMatchObject({ low: 135, high: 220 });
+  });
+
   const original: VideoPlan = {
     segments: [0, 1, 2].map((index) => ({
       startSecond: index * 10,
