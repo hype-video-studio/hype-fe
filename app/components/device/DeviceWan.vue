@@ -13,7 +13,6 @@ import {
   RotateCw,
   TriangleAlert
 } from '@lucide/vue';
-import { studioEditorHref } from '#shared/studio';
 import { useDeviceAI } from '~/composables/useDeviceAI';
 import { useWorkspaceAccess } from '~/composables/useWorkspaceAccess';
 import {
@@ -504,18 +503,10 @@ onBeforeUnmount(() => {
         <slot
           v-if="complete"
           name="result"
-          :id="job.id"
+          :value="job"
           :index="job.cuts[0] ?? 0"
         />
-        <a
-          v-if="complete"
-          :href="studioEditorHref(job.id)"
-          target="_blank"
-          rel="noopener noreferrer"
-          :class="blue"
-          >새 영상 열기 <ExternalLink :size="16" aria-hidden="true"
-        /></a>
-        <p v-else :class="note">
+        <p v-if="!complete" :class="note">
           원본은 그대로예요.
           <span v-if="job.phase !== 'CANCELLED'"
             >메모리와 실행기 설치를 확인하거나 빠른 입체 효과를 사용해
@@ -952,7 +943,7 @@ onBeforeUnmount(() => {
             aria-hidden="true"
           />
           <span>
-            얼굴과 글자가 달라질 수 있어요. 선택한 컷만 움직이는 새 작업으로
+            얼굴과 글자가 달라질 수 있어요. 선택한 컷만 움직이는 새 버전으로
             저장해요.
           </span>
         </p>

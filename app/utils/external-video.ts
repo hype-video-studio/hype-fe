@@ -26,6 +26,7 @@ export type VideoQuote = {
 };
 export type VideoJob = {
   id: string;
+  projectId?: string | null;
   phase:
     | 'READY'
     | 'SUBMITTING'

@@ -35,6 +35,7 @@ export type NativeMachine = {
 };
 export type NativeTask = {
   id: string;
+  projectId?: string | null;
   requestId: string;
   profile: WanProfile;
   phase: string;

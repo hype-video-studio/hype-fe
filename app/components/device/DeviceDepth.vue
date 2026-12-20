@@ -7,8 +7,8 @@ import {
   shallowRef,
   watch
 } from 'vue';
-import { LoaderCircle, ExternalLink, CheckCircle2, Play } from '@lucide/vue';
-import { studioEditorHref } from '#shared/studio';
+import { LoaderCircle, CheckCircle2, Play } from '@lucide/vue';
+import type { VideoResult } from '~/utils/video-result';
 import { depthInput, encodeDepth } from '~/utils/device/depth';
 import { useDeviceTask, type ModelRun } from '~/composables/useDeviceAI';
 import { describe, type ModelId } from '~/utils/device/models';
@@ -48,7 +48,7 @@ const clips = computed(
   () => plan.value?.cuts.filter((c) => picked.value.includes(c.index)) ?? []
 );
 const previewIndex = ref(0);
-const id = ref('');
+const output = shallowRef<VideoResult>();
 const sample = ref('');
 const error = ref('');
 const message = ref('');
@@ -153,7 +153,7 @@ async function render(preview: boolean) {
     }
     message.value = preview
       ? '4초 미리보기 준비 중'
-      : '30초 세로 영상을 새 작업으로 저장 중';
+      : '30초 세로 영상을 새 버전으로 저장 중';
     const response = await fetch(url + (preview ? '/preview' : ''), {
       mode: 'same-origin',
       credentials: 'same-origin',
@@ -187,7 +187,7 @@ async function render(preview: boolean) {
       const movie = await response.blob();
       if (!signal.aborted) sample.value = URL.createObjectURL(movie);
     } else {
-      id.value = (await response.json()).id;
+      output.value = await response.json();
       usedModels.value = [...used];
       task.result.value = undefined;
     }
@@ -195,7 +195,7 @@ async function render(preview: boolean) {
     if (!signal.aborted)
       error.value = preview
         ? '미리보기를 만들지 못했어요.'
-        : '연결이 끊겼어요. 내 작업에 저장됐는지 확인해 주세요.';
+        : '연결이 끊겼어요. 영상 버전이 저장됐는지 확인해 주세요.';
   } finally {
     if (!signal.aborted) {
       message.value = '';
@@ -207,7 +207,7 @@ async function render(preview: boolean) {
 </script>
 <template>
   <div class="grid min-w-0 gap-3">
-    <template v-if="id">
+    <template v-if="output">
       <h3 class="flex items-center gap-2 font-semibold">
         <CheckCircle2
           :size="18"
@@ -225,18 +225,11 @@ async function render(preview: boolean) {
           describe(used)
         }}</strong>
       </p>
-      <slot name="result" :id="id" :index="clips[0]?.index ?? 0" />
-      <a
-        :href="studioEditorHref(id)"
-        target="_blank"
-        rel="noopener noreferrer"
-        :class="blue"
-        >새 영상 열기 <ExternalLink :size="16" aria-hidden="true"
-      /></a>
+      <slot name="result" :value="output" :index="clips[0]?.index ?? 0" />
       <button
         type="button"
         class="min-h-9 text-[13px] text-[#9acfff]"
-        @click="id = ''"
+        @click="output = undefined"
       >
         다른 움직임으로 만들기
       </button>
@@ -382,7 +375,7 @@ async function render(preview: boolean) {
         </p>
         <p class="text-xs leading-relaxed break-keep text-zinc-300">
           선택한 컷의 사진을 세로로 맞춰요. 완성본의 다른 구간과 소리는
-          유지해요. 타임라인 편집 내역은 원본에 남아요.
+          유지해요. 저장한 타임라인도 새 버전에 함께 담겨요.
         </p>
         <Teleport v-if="actions" :to="actions">
           <GenerationTime

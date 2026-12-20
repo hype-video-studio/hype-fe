@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import {
-  ArrowLeft,
-  ExternalLink,
-  LoaderCircle,
-  CheckCircle2
-} from '@lucide/vue';
-import { studioEditorHref } from '#shared/studio';
+import { ArrowLeft, LoaderCircle, CheckCircle2 } from '@lucide/vue';
 import { useExternalVideo } from '~/composables/useExternalVideo';
 import { useGenerationTimer } from '~/composables/useGenerationTimer';
 import { exportEstimate, googleEstimate } from '~/utils/generation-time';
@@ -291,21 +285,14 @@ onMounted(load);
       </div>
       <template v-if="previous.phase === 'COMPLETE'">
         <p :class="note">
-          새 작업에 30초 영상으로 저장했어요. 원본과 편집 내역은 이 창에 남아
-          있어요.
+          {{ previous.projectId ? '새 버전에' : '새 작업에' }} 30초 영상으로
+          저장했어요. 원본과 편집 내역은 유지돼요.
         </p>
         <slot
           name="result"
-          :id="previous.id"
+          :value="previous"
           :index="previous.cuts[0]?.index ?? 0"
         />
-        <a
-          :href="studioEditorHref(previous.id)"
-          target="_blank"
-          rel="noopener noreferrer"
-          :class="primary"
-          >새 영상 열기 <ExternalLink :size="16" aria-hidden="true"
-        /></a>
       </template>
       <p v-else :class="note">
         {{
@@ -518,7 +505,7 @@ onMounted(load);
           </div>
           <p :class="note">
             생성된 소리는 버리고 이 PC에서 30초 영상으로 합쳐요. 음악과 자막도
-            이 PC에서 처리하며 결과는 새 작업에 저장해요.
+            이 PC에서 처리하며 결과는 새 영상 버전으로 저장해요.
           </p>
         </template>
       </template>

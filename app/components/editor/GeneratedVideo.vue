@@ -1,17 +1,26 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
-import { RotateCcw } from '@lucide/vue';
+import { computed, ref, onMounted } from 'vue';
+import { ExternalLink, RotateCcw } from '@lucide/vue';
 import { timecode } from '#shared/studio';
+import { videoResultLinks, type VideoResult } from '~/utils/video-result';
 
 const props = defineProps<{
   original?: string;
-  result: string;
+  endpoint: string;
+  result: VideoResult;
   first: number;
 }>();
 const player = ref<HTMLVideoElement>();
 const source = ref(false);
 const failed = ref(false);
-const src = computed(() => (source.value && props.original) || props.result);
+const links = computed(() => videoResultLinks(props.endpoint, props.result));
+const emit = defineEmits<{ versionReady: [version: string] }>();
+onMounted(() => {
+  if (links.value?.version) emit('versionReady', props.result.id);
+});
+const src = computed(
+  () => (source.value && props.original) || links.value?.video
+);
 let position = props.first;
 let resume = false;
 
@@ -43,6 +52,7 @@ const tab =
 
 <template>
   <section
+    v-if="links"
     aria-label="생성 결과 미리보기"
     class="grid min-w-0 gap-2 rounded-xl bg-black/30 p-2.5"
   >
@@ -67,10 +77,12 @@ const tab =
           :aria-pressed="!source"
           @click="show(false)"
         >
-          새 영상
+          {{ links.version ? '새 버전' : '새 영상' }}
         </button>
       </div>
-      <span v-else class="px-1 text-[13px] font-semibold">새 영상</span>
+      <span v-else class="px-1 text-[13px] font-semibold">{{
+        links.version ? '새 버전' : '새 영상'
+      }}</span>
       <button
         type="button"
         class="inline-flex min-h-9 cursor-pointer items-center gap-1 px-1 text-xs text-[#9dd1ff]"
@@ -93,7 +105,7 @@ const tab =
       @error="failed = true"
     />
     <p v-else role="status" class="px-1 py-2 text-[13px] text-amber-200">
-      미리보기를 열 수 없어요. 내 작업에서 영상이 있는지 확인해 주세요.
+      미리보기를 열 수 없어요. 편집기에서 다시 확인해 주세요.
     </p>
     <p
       v-if="original"
@@ -102,5 +114,17 @@ const tab =
       같은 시점의 두 영상을 전환해 볼 수 있어요. 원본은 타임라인 수정 전
       영상이에요.
     </p>
+    <a
+      :href="links.editor"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md bg-[#1972cf] px-2 font-semibold text-white hover:bg-[#155faa]"
+    >
+      {{ links.version ? '영상 버전 열기' : '새 영상 열기' }}
+      <ExternalLink :size="16" aria-hidden="true" />
+    </a>
   </section>
+  <p v-else role="alert" class="text-[13px] text-amber-200">
+    영상 결과를 확인하지 못했어요. 편집기를 새로고침해 주세요.
+  </p>
 </template>

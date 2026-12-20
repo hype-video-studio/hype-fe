@@ -8,6 +8,7 @@ import DeviceFraming from '~/components/device/DeviceFraming.vue';
 import DeviceDepth from '~/components/device/DeviceDepth.vue';
 import ExternalVideo from './ExternalVideo.vue';
 import GeneratedVideo from './GeneratedVideo.vue';
+import { musicEstimate, rangeLabel } from '~/utils/generation-time';
 import StudioVideoAction from './StudioVideoAction.vue';
 import type { ScriptCut } from '#shared/studio';
 import { stage, type NativeTask } from '~/utils/device/wan';
@@ -21,8 +22,10 @@ const props = defineProps<{
   photoSource: (index: number) => string;
   disabled: boolean;
   compare: boolean;
+  score?: boolean;
 }>();
-const emit = defineEmits<{ pause: [] }>();
+const emit = defineEmits<{ pause: []; versionReady: [version: string] }>();
+const newVersion = ref<string>();
 const modal = ref<InstanceType<typeof DeviceDialog>>();
 const visible = ref(false);
 const external = ref(false);
@@ -46,14 +49,21 @@ const banner = computed(() =>
         '/' +
         task.value.cuts.length +
         ')'
-      : task.value?.phase === 'COMPLETE'
+      : ['COMPLETE', 'PARTIAL'].includes(task.value?.phase ?? '')
         ? 'AI 영상 완성 · 결과 보기'
         : 'AI 동작 · 상태 보기'
 );
 function onStatus(status: NativeTask | null) {
   reconnecting.value = false;
-  if (task.value?.active && !status?.active && !visible.value)
+  if (task.value?.active && !status?.active && !visible.value) {
     toast.value = true;
+    if (
+      status?.projectId &&
+      status.id &&
+      ['COMPLETE', 'PARTIAL'].includes(status.phase)
+    )
+      emit('versionReady', status.id);
+  }
   task.value = status;
 }
 // Only the open Wan dialog polls while it is visible. A dropped background
@@ -99,6 +109,8 @@ function open() {
 function closed() {
   visible.value = false;
   busy.value = false;
+  if (newVersion.value) emit('versionReady', newVersion.value);
+  newVersion.value = undefined;
 }
 </script>
 <template>
@@ -153,11 +165,15 @@ function closed() {
         v-if="!busy && !task?.active"
         class="text-[13px] leading-relaxed break-keep text-zinc-300"
       >
-        대본 사진에서 원하는 컷을 고르면 효과를 적용한 30초 영상을 새 작업에
+        대본 사진에서 원하는 컷을 고르면 효과를 적용한 30초 영상을 새 버전으로
         저장해요.
         <template v-if="original">
-          타임라인에서 추가한 자막·음악·겹친 미디어는 원본에 남아요.
+          저장한 타임라인과 원본 소리도 유지해요.
         </template>
+        <span v-else-if="score" class="block text-[#9dd1ff]"
+          >선택한 AI 연주곡 생성에 약
+          {{ rangeLabel(musicEstimate(true, false)) }}이 추가돼요.</span
+        >
       </p>
       <div
         class="grid grid-cols-2 gap-1 rounded-xl bg-black/30 p-1"
@@ -250,11 +266,13 @@ function closed() {
         @status="onStatus"
         @top="top"
       >
-        <template #result="{ id, index }">
+        <template #result="{ value, index }">
           <GeneratedVideo
-            :key="id"
+            :key="value.id"
+            :endpoint="endpoint"
             :original="original"
-            :result="'/api/flows/' + encodeURIComponent(id) + '/studio/video'"
+            :result="value"
+            @version-ready="newVersion = $event"
             :first="cuts[index]?.startSecond ?? 0"
           />
         </template>

@@ -3,8 +3,8 @@ import GenerationTime from '~/components/editor/GenerationTime.vue';
 import { photoEstimate } from '~/utils/generation-time';
 import { useGenerationTimer } from '~/composables/useGenerationTimer';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { Check, ExternalLink, LoaderCircle, Play, Pause } from '@lucide/vue';
-import { studioEditorHref } from '#shared/studio';
+import { Check, LoaderCircle, Play, Pause } from '@lucide/vue';
+import type { VideoResult } from '~/utils/video-result';
 import {
   frameMoves,
   frameTransform,
@@ -38,7 +38,7 @@ const loading = ref(true);
 const saving = ref(false);
 const elapsed = useGenerationTimer(() => saving.value);
 const error = ref('');
-const result = ref('');
+const result = ref<VideoResult>();
 const progress = ref(0);
 const playing = ref(false);
 const valid = computed(
@@ -149,7 +149,7 @@ async function save() {
       body: JSON.stringify({ revision: props.revision, views: selected.value })
     });
     if (response.ok) {
-      result.value = (await response.json()).id;
+      result.value = await response.json();
     } else if ([403, 409].includes(response.status)) {
       error.value = '대본 또는 세션이 바뀌었어요. 편집기를 다시 열어 주세요.';
     } else if (response.status === 429) {
@@ -160,7 +160,7 @@ async function save() {
     }
   } catch {
     if (!lifetime.signal.aborted)
-      error.value = '연결이 끊겼어요. 내 작업에 저장됐는지 확인해 주세요.';
+      error.value = '연결이 끊겼어요. 영상 버전이 저장됐는지 확인해 주세요.';
   } finally {
     if (!lifetime.signal.aborted) {
       saving.value = false;
@@ -184,19 +184,11 @@ async function save() {
         사진 {{ selected.length }}장을 세로로 담았어요. 새 영상에서 ‘영상
         다운로드’를 누르면 FHD로 저장할 수 있어요.
       </p>
-      <slot name="result" :id="result" :index="selected[0]?.index ?? 0" />
-      <a
-        :href="studioEditorHref(result)"
-        target="_blank"
-        rel="noopener noreferrer"
-        :class="primary"
-      >
-        새 영상 열기 <ExternalLink :size="16" aria-hidden="true" />
-      </a>
+      <slot name="result" :value="result" :index="selected[0]?.index ?? 0" />
       <button
         type="button"
         class="min-h-9 text-[13px] text-[#9acfff]"
-        @click="result = ''"
+        @click="result = undefined"
       >
         구도 다시 잡기
       </button>
@@ -342,8 +334,8 @@ async function save() {
       <p v-else role="status" :class="note">사진을 여는 중이에요.</p>
       <p :class="note">
         위치나 움직임을 바꾸면 해당 컷이 선택돼요. 선택한 구간은 대본 사진으로
-        바뀌고, 나머지는 기존 영상과 소리를 유지해요. 타임라인 편집 내역은
-        원본에 남아요.
+        바뀌고 다른 구간과 소리는 그대로예요. 저장한 타임라인도 새 버전에 함께
+        담겨요.
       </p>
       <Teleport v-if="actions" :to="actions">
         <GenerationTime
