@@ -7,6 +7,7 @@ defineProps<{
   idea: Idea | undefined;
   index: number;
   numbered?: boolean;
+  disabled?: boolean;
   state: CardState;
 }>();
 const emit = defineEmits<{ pick: [idea: Idea] }>();
@@ -38,6 +39,7 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
         :idea="idea"
         :number="numbered ? index + 1 : undefined"
         :picked="state === 'picked'"
+        :disabled="disabled"
         @pick="emit('pick', $event)"
       />
     </div>

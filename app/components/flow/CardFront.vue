@@ -9,6 +9,7 @@ const props = defineProps<{
   idea: Idea;
   number?: number;
   picked: boolean;
+  disabled?: boolean;
 }>();
 const lyricsId = useId();
 const kindId = useId();
@@ -108,9 +109,10 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
     >
     <button
       type="button"
+      :disabled="disabled"
       :aria-labelledby="number ? actionId : `${actionId} ${kindId} ${titleId}`"
       :aria-describedby="`${titleId} ${kindId} ${hookId} ${lyricsId}`"
-      class="absolute inset-0 z-20 cursor-pointer rounded-[22px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--kind)"
+      class="absolute inset-0 z-20 cursor-pointer rounded-[22px] disabled:cursor-default focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--kind)"
       @click="
         (event) => {
           resetTilt((event.currentTarget as HTMLElement).parentElement);
