@@ -1,14 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import {
-  Aperture,
-  AudioLines,
-  Check,
-  Clapperboard,
-  FilePenLine,
-  Music2,
-  Sparkles
-} from '@lucide/vue';
+import { Aperture, AudioLines, Check, Clapperboard, Music2 } from '@lucide/vue';
 import { useDeviceAI } from '~/composables/useDeviceAI';
 import { memoryCheck, memoryReference } from '~/utils/device/wanMemory';
 import {
@@ -43,12 +35,9 @@ const {
   loading,
   profile,
   settings,
-  skipped,
-  writing
+  skipped
 } = ai;
 const tools = [
-  { task: 'quick', icon: Sparkles, note: '주제에 어울리는 문구를 골라요.' },
-  { task: 'write', icon: FilePenLine, note: '제목과 장면 설명, 자막을 써요.' },
   {
     task: 'transcribe',
     icon: AudioLines,
@@ -57,27 +46,9 @@ const tools = [
   { task: 'music', icon: Music2, note: '배경음악의 스타일을 골라요.' },
   { task: 'depth', icon: Aperture, note: '사진 속 거리를 추정해요.' }
 ] as const;
-const rows = computed(() => {
-  const { quick, generate, initial } = writing.value;
-  return tools.map((tool) => {
-    const id =
-      tool.task === 'quick'
-        ? quick
-        : tool.task === 'write'
-          ? generate
-          : ai.choices(tool.task)[0];
-    return {
-      ...tool,
-      id,
-      preferred: !!(
-        quick &&
-        generate &&
-        id === initial &&
-        (tool.task === 'quick' || tool.task === 'write')
-      )
-    };
-  });
-});
+const rows = computed(() =>
+  tools.map((tool) => ({ ...tool, id: ai.choices(tool.task)[0] }))
+);
 const inventory = computed(() => installedModels(installed.value));
 const videoModels = computed(() => installedWanModels(props.machine));
 const wan = computed(() => props.suggestion);
@@ -119,11 +90,7 @@ const modelName =
         <span v-if="last.attempts > 1">· 대체 모델 사용</span>
       </p>
       <p class="flex flex-wrap items-baseline gap-x-2 text-[13px]">
-        {{
-          taskLabels[
-            last.task === 'write' && last.id === 'ideas' ? 'quick' : last.task
-          ]
-        }}
+        {{ taskLabels[last.task] }}
         <strong class="font-semibold">{{ describe(last.id) }}</strong>
         <span class="text-xs text-zinc-300"
           >{{ (last.elapsed / 1000).toFixed(1) }}초</span
@@ -131,6 +98,9 @@ const modelName =
       </p>
     </div>
     <h3 class="font-semibold">기능별 모델</h3>
+    <p class="text-xs leading-5 text-zinc-300">
+      CPU·GPU의 처리 시간과 메모리를 확인해 설치된 모델 중 실행할 모델을 골라요.
+    </p>
     <p
       v-if="loading || checking"
       role="status"
@@ -165,9 +135,6 @@ const modelName =
             class="text-[13px] text-zinc-300 sm:font-medium sm:text-zinc-100"
           >
             {{ taskLabels[item.task] }}
-            <span v-if="item.preferred" class="ml-1 text-xs text-[#9dd1ff]"
-              >기본</span
-            >
             <p
               class="hidden text-xs leading-5 font-normal text-zinc-300 sm:block"
             >
@@ -191,11 +158,7 @@ const modelName =
             v-else
             class="col-span-2 col-start-2 text-[13px] text-zinc-300 sm:col-start-3 sm:text-right"
           >
-            {{
-              item.task === 'write' && settings.mode === 'fast' && writing.quick
-                ? '빠른 추천만 사용'
-                : '사용 가능한 모델 없음'
-            }}
+            사용 가능한 모델 없음
           </span>
         </li>
       </template>

@@ -17,7 +17,6 @@ type Output = {
   tolist?: () => number[][];
   text?: string;
   chunks?: TimedPhrase[];
-  0?: { generated_text: string };
 };
 type Pipeline = (
   input: string | Float32Array | string[] | RGB,
@@ -120,7 +119,7 @@ async function predict(
       phrases: result.chunks ?? []
     };
   }
-  if (id === 'ideas') {
+  if (input.kind === 'match' && id === 'ideas') {
     const options = { pooling: 'mean', normalize: true };
     if (!vectors) {
       const bank = await model(
@@ -138,16 +137,7 @@ async function predict(
       throw Error('Invalid embedding');
     return { kind: 'match', scores };
   }
-  if (input.kind !== 'copy') throw Error('Unexpected task');
-  const result = await model(input.prompt, {
-    max_new_tokens: 64,
-    return_full_text: false,
-    repetition_penalty: 1.08,
-    ...(input.variation > 0
-      ? { do_sample: true, temperature: 0.68, top_p: 0.88, top_k: 20 }
-      : { do_sample: false })
-  });
-  return { kind: 'copy', text: result[0]?.generated_text ?? '' };
+  throw Error('Unexpected task');
 }
 
 self.onmessage = async ({ data }: MessageEvent<Work>) => {

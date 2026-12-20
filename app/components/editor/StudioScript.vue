@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import DeviceWriter from '~/components/device/DeviceWriter.vue';
 import StudioPlaces from './StudioPlaces.vue';
 import ScriptEditActions from './ScriptEditActions.vue';
 import { shallowRef, useId, watch, onMounted, computed } from 'vue';
@@ -253,18 +252,6 @@ function checkPhoto(image: unknown, index: number) {
           editDetails('title', ($event.currentTarget as HTMLInputElement).value)
         "
     /></label>
-    <DeviceWriter
-      kind="title"
-      :source="draft.values.title"
-      :context="
-        script.cuts
-          .map((c) => c.place)
-          .filter(Boolean)
-          .join(' · ')
-      "
-      :disabled="saving"
-      @accept="editDetails('title', $event)"
-    />
     <label v-if="music" :class="label"
       >음악 스타일<input
         :class="field"
@@ -468,13 +455,6 @@ function checkPhoto(image: unknown, index: number) {
             "
           />
         </label>
-        <DeviceWriter
-          kind="scene"
-          :source="cut.scene"
-          :context="cut.place || cut.title"
-          :disabled="saving"
-          @accept="editCut({ scene: $event })"
-        />
         <label :class="label"
           >{{ local ? '연출 메모' : '영상 생성 지시'
           }}<textarea

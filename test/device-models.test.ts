@@ -8,9 +8,9 @@ import {
   parseCatalog,
   readSettings,
   workerThreads,
-  writingModels,
   type ModelId
 } from '~/utils/device/models';
+import { knownPackage } from '~/utils/device/installation';
 import { InferenceClient } from '~/utils/device/client';
 import catalog from '../tools/device-models.json';
 
@@ -36,49 +36,15 @@ const cpu = { ...hardware, gpu: null, gpuReason: 'unsupported' as const };
 const fast = { ...defaults, mode: 'fast' as const };
 
 describe('per-device choices', () => {
-  it('shows the writing modes the user can open and starts with the same model as the writer', () => {
-    const select = (
-      mode: 'auto' | 'fast' | 'quality' | 'off',
-      skipped: ModelId[] = []
-    ) =>
-      writingModels(
-        candidates(
-          'write',
-          hardware,
-          { ...defaults, mode },
-          installed,
-          skipped
-        ),
-        mode
-      );
-    expect(select('auto')).toEqual({
-      quick: 'ideas',
-      generate: 'writer-plus',
-      initial: 'ideas'
-    });
-    expect(select('quality')).toEqual({
-      quick: 'ideas',
-      generate: 'writer-plus',
-      initial: 'writer-plus'
-    });
-    expect(select('fast')).toEqual({
-      quick: 'ideas',
-      generate: undefined,
-      initial: 'ideas'
-    });
-    expect(select('auto', ['ideas'])).toEqual({
-      quick: undefined,
-      generate: 'writer-plus',
-      initial: 'writer-plus'
-    });
+  it('offers E5 for music in every enabled mode when installed', () => {
+    for (const mode of ['auto', 'fast', 'quality'] as const) {
+      expect(
+        candidates('music', hardware, { ...defaults, mode }, installed)
+      ).toEqual(['ideas']);
+    }
     expect(
-      select('quality', ['writer-plus', 'writer-gpu', 'writer-cpu'])
-    ).toEqual({
-      quick: 'ideas',
-      generate: undefined,
-      initial: 'ideas'
-    });
-    expect(select('off').initial).toBeUndefined();
+      candidates('music', hardware, defaults, installed, ['ideas'])
+    ).toEqual([]);
   });
   it('lists installed variants once per model without treating them as selected', () => {
     const files = { 'speech-accurate': 100, 'speech-plus': 200, ideas: 88 };
@@ -122,22 +88,18 @@ describe('per-device choices', () => {
     expect(
       parseCatalog({
         version: 1,
-        sizes: { 'writer-plus': 'a', ideas: 100, 'fake-model': 200 }
+        sizes: { 'writer-plus': 100, ideas: 100, 'fake-model': 200 }
       })
     ).toEqual({ ideas: 100 });
     expect(parseCatalog({ version: 5, sizes: installed })).toEqual({});
-    expect(candidates('write', hardware, defaults, { ideas: 88 })).toEqual([
+    expect(knownPackage('writer-plus')).toBe(false);
+    expect(knownPackage('ideas')).toBe(true);
+    expect(candidates('music', hardware, defaults, { ideas: 88 })).toEqual([
       'ideas'
     ]);
     expect(candidates('transcribe', hardware, defaults, {})).toEqual([]);
   });
-  it('admits large models only after actual GPU work and checks f16 for writing', () => {
-    expect(candidates('write', hardware, defaults, installed)).toEqual([
-      'writer-plus',
-      'writer-gpu',
-      'writer-cpu',
-      'ideas'
-    ]);
+  it('measures GPU order and checks half precision for depth', () => {
     expect(candidates('transcribe', hardware, defaults, installed)).toEqual([
       'speech-plus',
       'speech-gpu',
@@ -145,9 +107,8 @@ describe('per-device choices', () => {
       'speech-tiny'
     ]);
     const noHalf = { ...hardware, gpu: { ...hardware.gpu!, fp16: false } };
-    expect(candidates('write', noHalf, defaults, installed)).toEqual([
-      'writer-cpu',
-      'ideas'
+    expect(candidates('depth', noHalf, defaults, installed)).toEqual([
+      'depth-cpu'
     ]);
     expect(candidates('transcribe', noHalf, defaults, installed)[0]).toBe(
       'speech-plus'
@@ -156,25 +117,22 @@ describe('per-device choices', () => {
       ...hardware,
       gpu: { ...hardware.gpu!, bindingMiB: 400, elapsed: 12 }
     };
-    expect(candidates('write', weaker, defaults, installed)[0]).toBe(
-      'writer-gpu'
-    );
     expect(candidates('transcribe', weaker, defaults, installed)[0]).toBe(
       'speech-gpu'
     );
     const slow = { ...hardware, gpu: { ...hardware.gpu!, elapsed: 92 } };
-    expect(candidates('write', slow, defaults, installed)).toEqual([
-      'writer-cpu',
-      'ideas'
+    expect(candidates('transcribe', slow, defaults, installed)).toEqual([
+      'speech-base',
+      'speech-tiny'
     ]);
     expect(
       candidates(
-        'write',
+        'depth',
         { ...hardware, gpuReason: 'failure' },
         defaults,
         installed
       )
-    ).toEqual(['writer-cpu', 'ideas']);
+    ).toEqual(['depth-cpu']);
   });
   it('honors CPU, low memory, missing data, software renderers and disabling options', () => {
     expect(isSoftware('Google SwiftShader')).toBe(true);
@@ -189,19 +147,19 @@ describe('per-device choices', () => {
     const weak = { ...cpu, cores: 2, memory: 2, mobile: true, isolated: false };
     expect(workerThreads(weak)).toBe(1);
     expect(workerThreads(hardware)).toBe(4);
-    expect(candidates('write', weak, defaults, installed)).toEqual(['ideas']);
+    expect(candidates('music', weak, defaults, installed)).toEqual(['ideas']);
     expect(
-      candidates('write', { ...weak, memory: 1 }, defaults, installed)
+      candidates('music', { ...weak, memory: 1 }, defaults, installed)
     ).toEqual([]);
     expect(candidates('transcribe', weak, defaults, installed)).toEqual([
       'speech-tiny'
     ]);
     expect(
-      candidates('write', { ...hardware, memory: null }, defaults, installed)[0]
-    ).toBe('writer-gpu');
+      candidates('depth', { ...hardware, memory: null }, defaults, installed)[0]
+    ).toBe('depth-gpu');
     expect(
-      candidates('write', hardware, { ...defaults, cpuOnly: true }, installed)
-    ).toEqual(['writer-cpu', 'ideas']);
+      candidates('depth', hardware, { ...defaults, cpuOnly: true }, installed)
+    ).toEqual(['depth-cpu']);
     expect(
       candidates(
         'transcribe',
@@ -210,7 +168,6 @@ describe('per-device choices', () => {
         installed
       )[0]
     ).toBe('speech-accurate');
-    expect(candidates('write', hardware, fast, installed)).toEqual(['ideas']);
     expect(candidates('transcribe', hardware, fast, installed)[0]).toBe(
       'speech-tiny'
     );
@@ -218,7 +175,7 @@ describe('per-device choices', () => {
       'ideas'
     ]);
     expect(
-      candidates('write', hardware, { ...defaults, mode: 'off' }, installed)
+      candidates('music', hardware, { ...defaults, mode: 'off' }, installed)
     ).toEqual([]);
     expect(readSettings({ mode: 'cloud', cpuOnly: 1 })).toEqual(defaults);
   });

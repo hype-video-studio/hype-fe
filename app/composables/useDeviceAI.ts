@@ -13,7 +13,6 @@ import {
   defaults,
   parseCatalog,
   readSettings,
-  writingModels,
   type Installed,
   type ModelId,
   type Settings,
@@ -148,27 +147,22 @@ function createDeviceAI() {
     } else void check(previous.cpuOnly !== newSettings.cpuOnly);
   }
 
-  function choices(task: Task, quick = false) {
+  function choices(task: Task) {
     return profile.value && enabled.value
       ? candidates(
           task,
           profile.value,
-          quick ? { ...settings.value, mode: 'fast' } : settings.value,
+          settings.value,
           installed.value,
           skipped.value
         )
       : [];
   }
 
-  const writing = computed(() =>
-    writingModels(choices('write'), settings.value.mode)
-  );
-
   async function run(
     task: Task,
     input: Payload,
     controller: AbortController,
-    quick: boolean,
     progress: (event: Progress) => void
   ) {
     if (!profile.value || !enabled.value || checking.value)
@@ -177,7 +171,7 @@ function createDeviceAI() {
       throw Error(
         '이 창에서 AI를 사용하고 있어요. 실행이 끝난 후 다시 시도해 주세요.'
       );
-    const order = choices(task, quick);
+    const order = choices(task);
     if (!order.length)
       throw Error('현재 설정에서 사용할 수 있는 모델이 없어요.');
     const detected = profile.value;
@@ -228,7 +222,6 @@ function createDeviceAI() {
     configure,
     run,
     choices,
-    writing,
     loading,
     checking,
     profile,
@@ -257,14 +250,7 @@ export function useDeviceTask(task: Task) {
   const message = ref('');
   const result = shallowRef<ModelRun>();
   const progress = shallowRef<Progress>();
-  const quick = ref<boolean>();
-  const useQuick = computed(
-    () =>
-      task === 'write' &&
-      !!ai.writing.value.quick &&
-      (quick.value ?? ai.writing.value.initial === 'ideas')
-  );
-  const model = computed(() => ai.choices(task, useQuick.value)[0]);
+  const model = computed(() => ai.choices(task)[0]);
   let owner: AbortController | undefined;
   function stop() {
     owner?.abort();
@@ -276,7 +262,6 @@ export function useDeviceTask(task: Task) {
     stop();
     message.value = '';
     result.value = undefined;
-    quick.value = undefined;
   }
   onBeforeUnmount(stop);
   async function run(
@@ -291,15 +276,9 @@ export function useDeviceTask(task: Task) {
     try {
       const input = await prepare(request.signal);
       if (request.signal.aborted) return;
-      const output = await ai.run(
-        task,
-        input,
-        request,
-        useQuick.value,
-        (event) => {
-          if (owner === request) progress.value = event;
-        }
-      );
+      const output = await ai.run(task, input, request, (event) => {
+        if (owner === request) progress.value = event;
+      });
       if (request.signal.aborted) return;
       const { id, elapsed, attempts } = output;
       result.value = { id, elapsed, attempts };
@@ -322,7 +301,6 @@ export function useDeviceTask(task: Task) {
     message,
     progress,
     result,
-    quick,
     model,
     stop,
     clear,

@@ -8,9 +8,7 @@
       "depth-gpu",
       "speech-tiny",
       "speech-base",
-      "speech-gpu",
-      "writer-cpu",
-      "writer-gpu"
+      "speech-gpu"
     ]
   },
   "runtime": {
@@ -30,14 +28,6 @@
     "multilingual-e5-small": [
       "Xenova/multilingual-e5-small",
       "761b726dd34fb83930e26aab4e9ac3899aa1fa78"
-    ],
-    "Qwen3-0.6B-ONNX": [
-      "onnx-community/Qwen3-0.6B-ONNX",
-      "79346d370dfae34801d26993fda9ae2372900fd0"
-    ],
-    "Qwen3-1.7B-Split": [
-      "onnx-community/Qwen3-1.7B-ONNX",
-      "3231b522c6e703b2f9b3cd8ea27426a1289a02f2"
     ],
     "whisper-tiny": [
       "onnx-community/whisper-tiny",
@@ -88,54 +78,6 @@
     "models/multilingual-e5-small/onnx/model_quantized.onnx": [
       118308185,
       "f80102d3f2a1229f387d3c81909990d8945513e347b0eab049f7de3c6f98c193"
-    ],
-    "models/Qwen3-0.6B-ONNX/config.json": [
-      912,
-      "8a04114ba59cc42b47d804d35d1d5c61d746ae4634f41f796768c6e302d39b9e"
-    ],
-    "models/Qwen3-0.6B-ONNX/generation_config.json": [
-      219,
-      "9e9e031ae8bca36eefcdcdd0b35d83c61baa01e31d68d5f5a961c9ca1a4b95bf"
-    ],
-    "models/Qwen3-0.6B-ONNX/tokenizer.json": [
-      9117040,
-      "e7a95fce95bf5b0946d0ddb3f9d7caa030b7e850bbe92b0edb26bcf563e9f3d5"
-    ],
-    "models/Qwen3-0.6B-ONNX/tokenizer_config.json": [
-      10369,
-      "7c5194eecfd95a4dcbd6b4b502af785d2541fd65a388d1cae7ad43693c67b802"
-    ],
-    "models/Qwen3-0.6B-ONNX/onnx/model_quantized.onnx": [
-      617687575,
-      "ccf8734e59fdf7475b2dc0c117005e267a3a08342c1d951e0a79f0bce57bf62a"
-    ],
-    "models/Qwen3-0.6B-ONNX/onnx/model_q4f16.onnx": [
-      569789750,
-      "9e33a5911974174761d0dfdcc0bec975d9c45af0eae5e9eb647b8ba9442a8f91"
-    ],
-    "models/Qwen3-1.7B-Split/config.json": [
-      857,
-      "ecb686a959d1c5c7ade7dd5920ff347145c8917b00b6c570f0645a80372a5334"
-    ],
-    "models/Qwen3-1.7B-Split/generation_config.json": [
-      219,
-      "9e9e031ae8bca36eefcdcdd0b35d83c61baa01e31d68d5f5a961c9ca1a4b95bf"
-    ],
-    "models/Qwen3-1.7B-Split/tokenizer.json": [
-      9117040,
-      "e7a95fce95bf5b0946d0ddb3f9d7caa030b7e850bbe92b0edb26bcf563e9f3d5"
-    ],
-    "models/Qwen3-1.7B-Split/tokenizer_config.json": [
-      10369,
-      "7c5194eecfd95a4dcbd6b4b502af785d2541fd65a388d1cae7ad43693c67b802"
-    ],
-    "models/Qwen3-1.7B-Split/onnx/model_q4f16.onnx": [
-      557950,
-      "09eaac3960285633d58d5ee99651e1bead114f198ecf9c4c5514a73a6118e57d"
-    ],
-    "models/Qwen3-1.7B-Split/onnx/model_q4f16.onnx_data": [
-      1425539072,
-      "4bfc51b34dc78e55358b9c23c1610549bf277415d51098ced68c7cb68bea6acf"
     ],
     "models/whisper-tiny/config.json": [
       2243,
@@ -261,28 +203,6 @@
       "models/multilingual-e5-small/tokenizer_config.json",
       "models/multilingual-e5-small/onnx/model_quantized.onnx"
     ],
-    "writer-cpu": [
-      "models/Qwen3-0.6B-ONNX/config.json",
-      "models/Qwen3-0.6B-ONNX/generation_config.json",
-      "models/Qwen3-0.6B-ONNX/tokenizer.json",
-      "models/Qwen3-0.6B-ONNX/tokenizer_config.json",
-      "models/Qwen3-0.6B-ONNX/onnx/model_quantized.onnx"
-    ],
-    "writer-gpu": [
-      "models/Qwen3-0.6B-ONNX/config.json",
-      "models/Qwen3-0.6B-ONNX/generation_config.json",
-      "models/Qwen3-0.6B-ONNX/tokenizer.json",
-      "models/Qwen3-0.6B-ONNX/tokenizer_config.json",
-      "models/Qwen3-0.6B-ONNX/onnx/model_q4f16.onnx"
-    ],
-    "writer-plus": [
-      "models/Qwen3-1.7B-Split/config.json",
-      "models/Qwen3-1.7B-Split/generation_config.json",
-      "models/Qwen3-1.7B-Split/tokenizer.json",
-      "models/Qwen3-1.7B-Split/tokenizer_config.json",
-      "models/Qwen3-1.7B-Split/onnx/model_q4f16.onnx",
-      "models/Qwen3-1.7B-Split/onnx/model_q4f16.onnx_data"
-    ],
     "speech-tiny": [
       "models/whisper-tiny/config.json",
       "models/whisper-tiny/generation_config.json",
@@ -337,16 +257,6 @@
       "models/depth-anything-v2-small/config.json",
       "models/depth-anything-v2-small/preprocessor_config.json",
       "models/depth-anything-v2-small/onnx/model_fp16.onnx"
-    ]
-  },
-  "embedded": {
-    "config.json": [
-      943,
-      "d443f9cfc878a105bd075083230394623e477574e47061784744534361214d00"
-    ],
-    "onnx/model_q4f16.onnx": [
-      1426069098,
-      "fb85b44defdf43ace50c7a4937127e889b9f8a0483eb87a6c4151a815c5da3b5"
     ]
   }
 }

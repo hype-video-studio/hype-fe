@@ -8,12 +8,10 @@ export type TimedPhrase = {
 export type Language = 'korean' | 'english' | 'auto';
 export type Payload =
   | { kind: 'depth'; rgb: Uint8ClampedArray }
-  | { kind: 'copy'; text: string; prompt: string; variation: number }
   | { kind: 'match'; text: string }
   | { kind: 'speech'; audio: Float32Array; language: Language };
 export type Result =
   | { kind: 'depth'; map: Uint8Array }
-  | { kind: 'copy'; text: string }
   | { kind: 'match'; scores: number[] }
   | { kind: 'speech'; text: string; phrases: TimedPhrase[] };
 
@@ -27,7 +25,7 @@ export type Reply =
   | { type: 'done'; value: Result }
   | { type: 'failed' };
 
-// The index order is shared by the local writing and music tools.
+// The index order matches the music styles.
 export const themes = [
   '푸른 바다 해변 여름 바닷가 파도 해수욕장 모래사장 물놀이 시원한 청량감',
   '도시의 화려한 밤 야경 불빛 피어나는 네온 거리 밤바다 몽환적인 달빛',

@@ -13,12 +13,9 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from onnx_weights import separate
-
 HERE = Path(__file__).resolve().parent
 LOCK = json.loads((HERE / "device-models.json").read_text())
 FILES = LOCK["files"]
-LARGE = "models/Qwen3-1.7B-Split/"
 BUNDLES = {**LOCK["bundles"], "full": tuple(LOCK["variants"])}
 
 
@@ -80,24 +77,7 @@ def prepare_model(root, work, key):
     repository, revision = LOCK["sources"][folder]
     base = f"https://huggingface.co/{repository}/resolve/{revision}/"
     temp = work / Path(key).name
-    if key.startswith(LARGE) and path == "config.json":
-        download(base + path, temp, LOCK["embedded"][path])
-        config = json.loads(temp.read_text())
-        external = config["transformers.js_config"]["use_external_data_format"]
-        external["model_q4f16.onnx"] = True
-        temp.write_bytes(json.dumps(config).encode())
-    elif key.startswith(LARGE) and path.startswith("onnx/"):
-        # ONNX Web cannot reliably decode the monolithic 1.4 GB protobuf.
-        graph = path.removesuffix("_data")
-        source, output = work / "embedded.onnx", work / Path(graph).name
-        download(base + graph, source, LOCK["embedded"][graph])
-        separate(source, output)
-        source.unlink()
-        install(work / (output.name + "_data"), root, LARGE + graph + "_data")
-        install(output, root, LARGE + graph)
-        return
-    else:
-        download(base + path, temp, FILES[key])
+    download(base + path, temp, FILES[key])
     install(temp, root, key)
 
 
@@ -124,8 +104,6 @@ def main():
                 prepare_runtime(root, work)
             for key in missing:
                 if key.startswith("engine/"):
-                    continue
-                if key.endswith("_data") and valid(root / key, FILES[key]):
                     continue
                 prepare_model(root, work, key)
     print(f"Verified {len(required)} artifacts in {root}")

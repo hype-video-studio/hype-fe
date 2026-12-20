@@ -4,18 +4,18 @@ import { profiles } from './wan';
 const bundles = {
   compact: {
     name: '기본 기능',
-    note: '빠른 추천, 음악 추천, 음성 자막, 입체 효과',
+    note: '음악 추천, 음성 자막, 입체 효과',
     files: 'Multilingual E5 Small, Whisper Tiny·Base, Depth Anything V2 Small'
   },
   standard: {
-    name: '문장 생성 포함',
-    note: '기본 기능에 Qwen3 문장 생성과 GPU 가속 추가',
-    files: '기본 기능 모델, Qwen3 0.6B, 자막과 입체 효과용 GPU 모델'
+    name: 'GPU 가속 포함',
+    note: '기본 기능에 자막과 입체 효과용 GPU 가속 추가',
+    files: '기본 기능 모델, Whisper Base GPU, Depth Anything V2 GPU'
   },
   full: {
     name: '브라우저 모델 전체',
-    note: 'Qwen3 1.7B와 Whisper Small까지 모두 설치',
-    files: '문장 생성 포함 묶음, Qwen3 1.7B, Whisper Small'
+    note: '정확도가 높은 Whisper Small CPU·GPU 모델까지 설치',
+    files: 'GPU 가속 포함 묶음, Whisper Small CPU·GPU'
   }
 };
 const motion = {
@@ -34,8 +34,7 @@ const motion = {
 };
 const purposes = {
   'automatic-speech-recognition': '음성 자막',
-  'feature-extraction': '빠른 추천과 음악 추천',
-  'text-generation': '새 문장 생성',
+  'feature-extraction': '음악 추천',
   'depth-estimation': '빠른 입체 효과'
 };
 export type InstallId = ModelId | keyof typeof bundles | keyof typeof motion;

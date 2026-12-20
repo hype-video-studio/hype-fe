@@ -1,6 +1,6 @@
 import type { Hardware } from './hardware';
 
-export type Task = 'depth' | 'write' | 'transcribe' | 'music';
+export type Task = 'depth' | 'transcribe' | 'music';
 export type Mode = 'auto' | 'fast' | 'quality' | 'off';
 export type Settings = { mode: Mode; cpuOnly: boolean };
 export const defaults: Settings = { mode: 'auto', cpuOnly: false };
@@ -21,8 +21,6 @@ const encoderGPU = {
   encoder_model: 'fp32',
   decoder_model_merged: 'q4'
 } as const;
-const writer = 'Qwen3-0.6B-ONNX';
-const ideas = 'multilingual-e5-small';
 
 export const models = {
   'depth-cpu': {
@@ -41,31 +39,10 @@ export const models = {
   },
   ideas: {
     name: 'Multilingual E5 Small',
-    source: ideas,
+    source: 'multilingual-e5-small',
     device: 'wasm',
     dtype: 'q8',
     task: 'feature-extraction'
-  },
-  'writer-cpu': {
-    name: 'Qwen3 0.6B',
-    source: writer,
-    device: 'wasm',
-    dtype: 'q8',
-    task: 'text-generation'
-  },
-  'writer-gpu': {
-    name: 'Qwen3 0.6B',
-    source: writer,
-    device: 'webgpu',
-    dtype: 'q4f16',
-    task: 'text-generation'
-  },
-  'writer-plus': {
-    name: 'Qwen3 1.7B',
-    source: 'Qwen3-1.7B-Split',
-    device: 'webgpu',
-    dtype: 'q4f16',
-    task: 'text-generation'
   },
   'speech-tiny': {
     name: 'Whisper Tiny',
@@ -153,14 +130,6 @@ export function candidates(
       Math.min(gpu.bufferMiB, gpu.bindingMiB) >= mb
     );
   const options: ModelId[] = [];
-  if (task === 'write' && !fast) {
-    if (gpu?.fp16 && large && fits(768, quality ? 18 : 7))
-      options.push('writer-plus');
-    if (gpu?.fp16 && regular && fits(384, quality ? 35 : 19))
-      options.push('writer-gpu');
-    if ((quality && regular) || (large && capable && spec.isolated))
-      options.push('writer-cpu');
-  }
   if (task === 'depth') {
     if (gpu?.fp16 && regular && fits(256, quality ? 35 : 16))
       options.push('depth-gpu');
@@ -179,21 +148,7 @@ export function candidates(
   return options.filter((id) => !!installed[id] && !skipped.includes(id));
 }
 
-// The writing tool can either match a phrase or generate new text. The first
-// eligible generator is not necessarily the option selected when it opens.
-export function writingModels(order: readonly ModelId[], mode: Mode) {
-  const quick = order.find((id) => id === 'ideas');
-  const generate = order.find((id) => models[id].task === 'text-generation');
-  return {
-    quick,
-    generate,
-    initial: mode === 'auto' && quick ? quick : (generate ?? quick)
-  };
-}
-
 export const taskLabels = {
-  quick: '빠른 추천',
-  write: '새 문장 생성',
   transcribe: '음성 자막',
   music: '음악 추천',
   depth: '빠른 입체 효과'

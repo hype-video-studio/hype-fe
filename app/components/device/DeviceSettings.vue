@@ -42,7 +42,7 @@ const modes: { id: Mode; name: string; note: string }[] = [
   {
     id: 'fast',
     name: '빠르게',
-    note: '가벼운 문구 추천과 작은 음성 모델로 대기 시간을 줄여요.'
+    note: '작은 음성 모델과 지원되는 가벼운 영상 모델로 대기 시간을 줄여요.'
   },
   {
     id: 'quality',
