@@ -9,7 +9,7 @@ import {
   X,
   Clapperboard
 } from '@lucide/vue';
-defineProps<{ working: boolean }>();
+defineProps<{ working: boolean; sampleEditing: boolean }>();
 defineEmits<{ sample: [] }>();
 const player = ref<HTMLVideoElement>();
 const dialog = ref<HTMLDialogElement>();
@@ -208,6 +208,7 @@ async function fullscreen() {
           >촬영·음악 출처</a
         >
         <button
+          v-if="sampleEditing"
           type="button"
           :disabled="working"
           class="min-h-9 text-sm font-semibold text-sky-200 hover:underline"

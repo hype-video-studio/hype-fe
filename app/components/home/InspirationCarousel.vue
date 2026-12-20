@@ -3,8 +3,11 @@ import { onMounted, onBeforeUnmount, shallowRef } from 'vue';
 import { ChevronLeft, ChevronRight, PenLine } from '@lucide/vue';
 import ReelPlayer from './ReelPlayer.vue';
 
-defineProps<{ working: boolean }>();
+const props = defineProps<{ working: boolean; sampleEditing: boolean }>();
 defineEmits<{ sample: []; inspire: [prompt: string] }>();
+function canEditSample(index: number) {
+  return index === 0 && props.sampleEditing;
+}
 const examples = [
   { title: '경주, 바다에서 월정교까지', photo: 2603509 },
   { title: '강릉 안목해변, 파도 앞 커피 한 잔', photo: 127722 },
@@ -96,6 +99,7 @@ function slide(direction: number) {
         <ReelPlayer
           v-if="i === 0"
           :working="working"
+          :sample-editing="sampleEditing"
           @sample="$emit('sample')"
         />
         <button
@@ -128,10 +132,12 @@ function slide(direction: number) {
           <button
             type="button"
             :disabled="working"
-            :aria-label="i === 0 ? '경주 샘플 편집' : title + ' 따라하기'"
+            :aria-label="
+              canEditSample(i) ? '경주 샘플 편집' : title + ' 따라하기'
+            "
             class="pointer-events-auto z-10 ml-auto min-h-11 shrink-0 rounded-full bg-zinc-100 px-3.5 py-2 text-[15px] font-semibold text-[#15151b] hover:bg-sky-200 focus-visible:outline-offset-2 disabled:opacity-60"
             @click="
-              i === 0
+              canEditSample(i)
                 ? $emit('sample')
                 : $emit(
                     'inspire',
@@ -139,7 +145,7 @@ function slide(direction: number) {
                   )
             "
           >
-            {{ i === 0 ? '샘플 편집' : '따라하기' }}
+            {{ canEditSample(i) ? '샘플 편집' : '따라하기' }}
           </button>
         </div>
       </article>

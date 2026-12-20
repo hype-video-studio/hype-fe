@@ -85,6 +85,7 @@ function add(files: FileList | null) {
   if (input.value) input.value.value = '';
 }
 function setup(next: typeof mode.value) {
+  if (!offline || working.value) return;
   mode.value = next;
   needsEntry.value = false;
   error.value = '';
@@ -95,7 +96,7 @@ function setup(next: typeof mode.value) {
   dialog.value?.showModal();
 }
 async function create() {
-  if (working.value || props.guest) return;
+  if (!offline || working.value || props.guest) return;
   const sample = mode.value === 'sample';
   const form = new FormData();
   form.append(
@@ -145,7 +146,7 @@ async function create() {
     await navigateTo(studioEditorHref(id));
   } catch (e) {
     error.value =
-      offline && e instanceof TypeError
+      e instanceof TypeError
         ? connectionError
         : e instanceof Error
           ? e.message
@@ -169,6 +170,7 @@ async function create() {
         class="mt-2 flex flex-wrap items-center justify-center gap-x-4 px-1 text-[15px] font-medium text-zinc-100 sm:gap-x-6 sm:text-base [&_svg]:size-[18px] [&_svg]:text-sky-200"
       >
         <button
+          v-if="offline"
           type="button"
           class="inline-flex min-h-11 items-center gap-1.5 rounded-md underline-offset-4 hover:text-sky-200 hover:underline"
           :disabled="working"
@@ -177,6 +179,7 @@ async function create() {
           <FileImage :size="16" />내 사진·영상으로 시작
         </button>
         <button
+          v-if="offline"
           type="button"
           class="inline-flex min-h-11 items-center gap-1.5 rounded-md underline-offset-4 hover:text-sky-200 hover:underline"
           :disabled="working"
@@ -208,11 +211,13 @@ async function create() {
   <div class="pt-7">
     <InspirationCarousel
       :working="working"
+      :sample-editing="offline"
       @sample="setup('sample')"
       @inspire="composer?.useExample($event)"
     />
   </div>
   <dialog
+    v-if="offline"
     ref="dialog"
     class="fixed inset-0 m-auto max-h-[90dvh] w-[min(540px,94vw)] overflow-y-auto rounded-2xl border border-white/15 p-5 sm:p-6"
     aria-labelledby="new-title"
@@ -234,15 +239,10 @@ async function create() {
     </div>
     <template v-if="guest">
       <p class="mb-5 text-[15px] text-zinc-300">
-        {{
-          offline
-            ? '지금은 둘러보기 모드예요. 작업실을 열면 이 PC에 새 작업을 저장할 수 있어요.'
-            : '내 작업에 저장하려면 로그인이 필요해요. 경주 영상은 로그인 없이도 재생할 수 있어요.'
-        }}
+        지금은 둘러보기 모드예요. 작업실을 열면 이 PC에 새 작업을 저장할 수
+        있어요.
       </p>
-      <a :href="entry" class="hype-primary">{{
-        offline ? '작업실 열기' : 'Google로 로그인'
-      }}</a>
+      <a :href="entry" class="hype-primary">작업실 열기</a>
       <a class="ml-3 text-[#8bc7ff] underline" href="/edit">편집기 둘러보기</a>
     </template>
     <form v-else @submit.prevent="create">
@@ -373,9 +373,7 @@ async function create() {
           target="_blank"
           rel="noopener"
           class="underline underline-offset-4"
-          >{{
-            offline ? '새 탭에서 작업실 열기' : '새 탭에서 Google로 로그인'
-          }}</a
+          >새 탭에서 작업실 열기</a
         >
         후 이 창에서 다시 시도해 주세요.
       </p>
