@@ -3,6 +3,9 @@ import { computed, onBeforeUnmount, proxyRefs, ref, shallowRef } from 'vue';
 import { Music2, Download } from '@lucide/vue';
 import { useDeviceTask } from '~/composables/useDeviceAI';
 import { useLocalMusic } from '~/composables/useLocalMusic';
+import { useGenerationTimer } from '~/composables/useGenerationTimer';
+import GenerationTime from '~/components/editor/GenerationTime.vue';
+import { musicEstimate } from '~/utils/generation-time';
 import type { AudioEditor } from '~/composables/useAudioEditor';
 import { scores, type ScoreConfig } from '~/utils/device/presets';
 import { matchedThemes } from '~/utils/device/writing';
@@ -56,6 +59,18 @@ const rendering = computed(
   () => synthesizing.value || local.busy || !!local.running
 );
 const switchedOff = computed(() => ai.settings.value.mode === 'off');
+const elapsed = useGenerationTimer(
+  () => active.value || synthesizing.value || local.submitting
+);
+const estimate = computed(() =>
+  musicEstimate(!!props.localUrl, style.value === -1, local.lastSeconds)
+);
+const showEstimate = computed(
+  () =>
+    !props.localUrl ||
+    !!local.running ||
+    (!!local.menu && !local.blocked && !switchedOff.value)
+);
 let worker: Worker | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const room = computed(
@@ -290,8 +305,7 @@ async function add() {
     <template v-if="localUrl">
       <div v-if="local.running" class="grid gap-2">
         <p role="status" class="text-blue-200">
-          {{ local.running.style }} · 생성 중 · {{ local.running.seconds }}초
-          경과
+          {{ local.running.style }} · 생성 중
         </p>
         <p class="text-[13px] text-zinc-300">
           이 창을 닫고 편집해도 돼요. 음악 탭에서 ‘AI 음악 만들기’를 다시 열면
@@ -307,7 +321,7 @@ async function add() {
         </button>
       </div>
       <p v-else-if="local.busy" role="status" class="text-zinc-300">
-        음악 작업 확인 중…
+        {{ local.submitting ? '음악 생성 요청 중…' : '음악 작업 확인 중…' }}
       </p>
       <p v-else-if="switchedOff" class="text-amber-200">
         ‘내 PC AI 모델’에서 로컬 AI를 켜 주세요.
@@ -316,7 +330,7 @@ async function add() {
         v-else-if="!preview && !local.blocked"
         class="text-[13px] text-zinc-300"
       >
-        CPU로 생성해 몇 분 걸릴 수 있어요. 외부 전송과 추가 비용은 없어요.
+        이 PC의 CPU로 생성해요. 외부 전송과 추가 비용은 없어요.
       </p>
       <p
         v-if="local.error || local.blocked"
@@ -408,6 +422,11 @@ async function add() {
         있어요.
       </p>
     </div>
+    <GenerationTime
+      v-if="showEstimate"
+      :estimate="estimate"
+      :elapsed="local.running?.seconds ?? elapsed"
+    />
     <div v-if="!active && !rendering" class="flex flex-wrap justify-end gap-2">
       <button
         type="button"

@@ -51,6 +51,11 @@ export function useLocalMusic(
 ) {
   const menu = shallowRef<Menu>();
   const busy = ref(false);
+  const submitting = ref(false);
+  const recent = shallowRef<{ studio: string; seconds: number }>();
+  const lastSeconds = computed(() =>
+    recent.value?.studio === studio() ? recent.value?.seconds : undefined
+  );
   const error = ref('');
   const running = computed(() =>
     menu.value?.latest?.state === 'RUNNING' ? menu.value.latest : null
@@ -78,11 +83,13 @@ export function useLocalMusic(
     lifetime = undefined;
     menu.value = undefined;
     busy.value = false;
+    submitting.value = false;
     error.value = '';
   }
   onBeforeUnmount(close);
 
   async function inspect(signal: AbortSignal) {
+    const currentStudio = studio();
     const response = await fetch(endpoint(), { ...options, signal });
     signal.throwIfAborted();
     if (!response.ok) {
@@ -95,6 +102,13 @@ export function useLocalMusic(
     signal.throwIfAborted();
     const task = info.latest;
     if (task?.state === 'READY') {
+      if (
+        currentStudio &&
+        Number.isSafeInteger(task.seconds) &&
+        task.seconds > 0
+      ) {
+        recent.value = { studio: currentStudio, seconds: task.seconds };
+      }
       const index = scores.findIndex((item) => item.name === task.style);
       const result = await fetch(
         endpoint() + '/' + encodeURIComponent(task.id),
@@ -168,6 +182,7 @@ export function useLocalMusic(
     )
       return;
     busy.value = true;
+    submitting.value = !cancel;
     error.value = '';
     try {
       const url = cancel
@@ -200,9 +215,23 @@ export function useLocalMusic(
         menu.value = undefined;
       }
     } finally {
-      if (!signal.aborted) busy.value = false;
+      if (!signal.aborted) {
+        busy.value = false;
+        submitting.value = false;
+      }
     }
   }
 
-  return { menu, busy, running, error, blocked, open, close, submit };
+  return {
+    menu,
+    busy,
+    submitting,
+    running,
+    lastSeconds,
+    error,
+    blocked,
+    open,
+    close,
+    submit
+  };
 }
