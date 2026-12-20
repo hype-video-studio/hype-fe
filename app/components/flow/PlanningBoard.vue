@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, nextTick, onUnmounted } from 'vue';
-import { ArrowLeft, Plus, Music2, VolumeX } from '@lucide/vue';
+import { ref, computed, watch, onMounted, nextTick } from 'vue';
+import { ArrowLeft, Plus } from '@lucide/vue';
 import type { Idea } from '#shared/types/idea';
 import type { Selection } from '#shared/studio';
 import { isTopicError, directionError, type TopicNotice } from '#shared/prompt';
@@ -43,8 +43,7 @@ const previewRoutes = computed(() =>
 const picked = ref(-1),
   ready = ref(false),
   drafts = ref<PlanDraft[]>([]),
-  heading = ref<HTMLElement>(),
-  audio = ref<HTMLAudioElement>();
+  heading = ref<HTMLElement>();
 const cards = computed(
   () =>
     props.ideas?.map((idea, i) =>
@@ -82,21 +81,6 @@ const plan = computed({
   }
 });
 const sceneTimes = ['0–6초', '6–14초', '14–22초', '22–30초'];
-const score = '/media/edit/travel.m4a';
-const audioOptions = [
-  {
-    mode: 'INSTRUMENTAL',
-    label: '기본 연주곡',
-    hint: '30초 · 96 BPM',
-    icon: Music2
-  },
-  {
-    mode: 'SILENT',
-    label: '무음',
-    hint: '내 음악은 편집기에서 추가',
-    icon: VolumeX
-  }
-] as const;
 const signature = computed(() =>
   JSON.stringify([props.prompt, props.ideas?.map((i) => i.title)])
 );
@@ -145,14 +129,9 @@ onMounted(() => {
         );
       } catch {}
     },
-    { deep: true, flush: 'sync' }
+    { deep: true, flush: 'sync', immediate: true }
   );
 });
-onUnmounted(() => audio.value?.pause());
-watch(
-  () => plan.value?.audio,
-  () => audio.value?.pause()
-);
 function cover(idea: Idea, i: number) {
   const stop = previewRoutes.value[i]?.[0] ?? idea.itinerary?.[0];
   const id = stop && idea.treatment?.photos[stop];
@@ -161,7 +140,6 @@ function cover(idea: Idea, i: number) {
 async function pick(i: number) {
   if (props.pending) return;
   emit('clear');
-  audio.value?.pause();
   picked.value = i;
   await nextTick();
   heading.value
@@ -172,7 +150,6 @@ async function pick(i: number) {
 function submit() {
   if (!choice.value || !plan.value || props.pending || props.savedNotice)
     return;
-  audio.value?.pause();
   const saved = props.ideas?.[picked.value];
   if (!saved) return;
   const { title, kind, hook } = saved;
@@ -182,7 +159,7 @@ function submit() {
     hook,
     ...(direction.value.trim() ? { direction: direction.value.trim() } : {}),
     itinerary: [...plan.value.route],
-    audioMode: plan.value.audio
+    audioMode: 'SILENT'
   });
 }
 </script>
@@ -330,8 +307,7 @@ function submit() {
         tabindex="-1"
         class="mb-2 text-2xl font-semibold tracking-tight outline-none"
       >
-        {{ choice.treatment?.placeholders ? '장면과' : '장소와' }} 음악을 골라
-        주세요
+        {{ choice.treatment?.placeholders ? '장면을' : '장소를' }} 골라 주세요
       </h1>
       <PlanStops
         v-if="drafts[picked]"
@@ -341,51 +317,8 @@ function submit() {
         :busy="pending"
       />
       <div class="mt-4 flex min-w-0 flex-col gap-3">
-        <fieldset class="grid grid-cols-2 gap-3" :disabled="pending">
-          <legend class="mb-2 text-lg font-bold">배경음악</legend>
-          <label
-            v-for="option in audioOptions"
-            :key="option.mode"
-            class="relative flex min-h-[70px] cursor-pointer items-center gap-3 rounded-xl bg-[#1c1c1e] p-3 text-sm text-white/80 ring-1 ring-white/10 ring-inset hover:ring-white/30 has-checked:text-white has-checked:ring-[#0091ff] has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-[#65b4ff]"
-          >
-            <input
-              type="radio"
-              name="score"
-              v-model="drafts[picked].audio"
-              :value="option.mode"
-              :aria-label="option.label"
-              class="absolute inset-0 z-10 size-full cursor-pointer opacity-0"
-            />
-            <component
-              :is="option.icon"
-              class="shrink-0 max-[430px]:hidden"
-              :size="18"
-            />
-            <span
-              ><strong class="block font-medium break-keep">{{
-                option.label
-              }}</strong
-              ><span class="mt-1 block text-xs break-keep text-white/65">{{
-                option.hint
-              }}</span></span
-            >
-          </label>
-        </fieldset>
-        <audio
-          v-if="plan.audio === 'INSTRUMENTAL'"
-          ref="audio"
-          :src="score"
-          controls
-          preload="metadata"
-          class="h-10 w-full"
-          aria-label="기본 연주곡 미리듣기"
-        />
         <p class="text-sm leading-relaxed break-keep text-zinc-300">
-          {{
-            plan.audio === 'INSTRUMENTAL'
-              ? '사진으로 영상을 만들면 이 곡이 원본에 포함돼요. 편집기의 음악 트랙에는 나중에 추가한 곡만 표시돼요.'
-              : '원본은 무음으로 만들어요. 나중에 편집기에서 음악을 추가할 수 있어요.'
-          }}
+          편집기의 음악 탭에서 내 음악을 추가하거나 AI로 만들 수 있어요.
         </p>
         <p
           v-if="error && error !== directionError"

@@ -1,17 +1,14 @@
 import type { Idea } from './types/idea';
-import type { AudioMode } from './studio';
 
 export type PlanDraft = {
   route: string[];
   locked: boolean[];
-  audio: Exclude<AudioMode, 'VOCAL'>;
   reviewedDirection?: string;
 };
 
 export const initialPlan = (idea: Idea): PlanDraft => ({
   route: [...(idea.itinerary ?? [])],
-  locked: (idea.itinerary ?? []).map(() => false),
-  audio: 'INSTRUMENTAL'
+  locked: (idea.itinerary ?? []).map(() => false)
 });
 
 export function validatePlan(idea: Idea, value: unknown): PlanDraft {
@@ -26,14 +23,12 @@ export function validatePlan(idea: Idea, value: unknown): PlanDraft {
     saved.locked.length !== clean.locked.length ||
     !saved.locked.every((item) => typeof item === 'boolean') ||
     new Set(saved.route).size !== saved.route.length ||
-    !saved.route.every((item) => allowed.includes(item)) ||
-    (saved.audio !== 'SILENT' && saved.audio !== 'INSTRUMENTAL')
+    !saved.route.every((item) => allowed.includes(item))
   )
     return clean;
   return {
     route: saved.route,
     locked: saved.locked,
-    audio: saved.audio,
     ...(typeof saved.reviewedDirection === 'string'
       ? { reviewedDirection: saved.reviewedDirection.slice(0, 300) }
       : {})

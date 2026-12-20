@@ -80,6 +80,11 @@ test('one inline direction follows a plan from comparison to the script request'
   ).toBeVisible();
   await expect(page.locator('main textarea')).toHaveCount(1);
   await expect(field).toHaveValue(note);
+  await expect(
+    page.getByRole('heading', { name: '장면을 골라 주세요' })
+  ).toBeVisible();
+  await expect(page.getByRole('group', { name: '배경음악' })).toHaveCount(0);
+  await expect(page.locator('main audio')).toHaveCount(0);
   expect(scripts).toHaveLength(0);
   await field.fill(note + ', 코드 작성');
   await page.getByRole('button', { name: '대본 편집 시작' }).click();
@@ -91,6 +96,7 @@ test('one inline direction follows a plan from comparison to the script request'
   expect(scripts).toMatchObject([
     {
       kind: 'kind2',
+      audioMode: 'SILENT',
       title: ideas[1].title,
       direction: note + ', 코드 작성',
       itinerary: [choices[2], choices[1], choices[3], choices[0]]

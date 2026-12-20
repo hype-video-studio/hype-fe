@@ -101,7 +101,6 @@ it('can swap the same two existing stops and accepts an unambiguous short name',
 
 it('keeps a valid local selection and ignores changed or broken browser data', () => {
   const draft = exchangeStops(initialPlan(idea), choices, 2);
-  draft.audio = 'SILENT';
   expect(validatePlan(idea, JSON.parse(JSON.stringify(draft)))).toEqual(draft);
   for (const value of [
     null,
@@ -112,6 +111,17 @@ it('keeps a valid local selection and ignores changed or broken browser data', (
   ]) {
     expect(validatePlan(idea, value)).toEqual(initialPlan(idea));
   }
+});
+
+it('restores route, locks and direction from a legacy plan without storing its score', () => {
+  const draft = {
+    ...exchangeStops(initialPlan(idea), choices, 2),
+    locked: [false, true, false, false],
+    reviewedDirection: '마지막 장면은 바다'
+  };
+  expect(validatePlan(idea, { ...draft, audio: 'INSTRUMENTAL' })).toEqual(
+    draft
+  );
 });
 
 it('uses the selected first and last stops without changing the identity of the stored plan', () => {
