@@ -3,6 +3,7 @@ import {
   capacityHint,
   chooseWan,
   defaultEnhancement,
+  suggestWan,
   duration,
   elapsedTime,
   motionTop,
@@ -84,12 +85,33 @@ describe('local motion settings', () => {
     expect(capacityHint({ ...state, load: 75 })).toContain('GPU 사용률');
     expect(capacityHint({ ...state, problem: null })).toBe('');
   });
-  it('preselects extra processing only on the cinematic profiles', () => {
-    expect(defaultEnhancement()).toBe(false);
-    expect(defaultEnhancement('COMPACT')).toBe(false);
-    expect(defaultEnhancement('DETAIL')).toBe(false);
-    expect(defaultEnhancement('STAGED')).toBe(true);
-    expect(defaultEnhancement('CINEMA')).toBe(true);
+  it('favors a finished FHD shot in automatic mode and respects the speed preference', () => {
+    const state = {
+      profiles: ['COMPACT', 'STAGED', 'STAGED_HD'] as WanProfile[],
+      enhancement: true
+    };
+    expect(suggestWan(state, 'auto')).toBe('STAGED');
+    expect(suggestWan({ ...state, enhancement: false }, 'auto')).toBe(
+      'COMPACT'
+    );
+    expect(suggestWan(state, 'fast')).toBe('COMPACT');
+    expect(suggestWan({ ...state, enhancement: false }, 'quality')).toBe(
+      'STAGED'
+    );
+    expect(
+      suggestWan({ profiles: ['COMPACT'], enhancement: true }, 'auto')
+    ).toBe('COMPACT');
+    expect(suggestWan(state, 'off')).toBeUndefined();
+    expect(suggestWan(undefined, 'auto')).toBeUndefined();
+    expect(defaultEnhancement('auto')).toBe(true);
+    expect(defaultEnhancement('quality')).toBe(true);
+    expect(defaultEnhancement('fast')).toBe(false);
+    expect(defaultEnhancement('off')).toBe(false);
+  });
+  it('keeps the short high-resolution take opt-in when other profiles are available', () => {
+    expect(chooseWan(['STAGED', 'STAGED_HD'], true)).toBe('STAGED');
+    expect(chooseWan(['CINEMA', 'STAGED_HD'], true)).toBe('CINEMA');
+    expect(chooseWan(['STAGED_HD'], false)).toBe('STAGED_HD');
   });
   it('shows the server duration in seconds with a readable total for longer jobs', () => {
     expect(elapsedTime(231, true)).toBe('1초 미만');

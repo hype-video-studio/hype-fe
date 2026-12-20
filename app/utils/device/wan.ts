@@ -1,4 +1,7 @@
-export type WanProfile = 'COMPACT' | 'DETAIL' | 'STAGED' | 'CINEMA';
+import type { Mode } from './models';
+
+export type WanProfile =
+  'COMPACT' | 'DETAIL' | 'STAGED' | 'STAGED_HD' | 'CINEMA';
 export type NativeMachine = {
   gpu: string;
   memory: number;
@@ -45,13 +48,14 @@ export type NativeMenu = {
 export const profiles = {
   COMPACT: { name: 'Wan 2.1 Fun 1.3B', detail: '288×512 · 49프레임' },
   DETAIL: { name: 'Wan 2.1 Fun 1.3B 정밀', detail: '384×672 · 65프레임' },
+  STAGED_HD: { name: 'Wan 2.2 I2V A14B · 720p', detail: '720×1280 · 29프레임' },
   STAGED: { name: 'Wan 2.2 I2V A14B · 단계별', detail: '480×848 · 65프레임' },
   CINEMA: { name: 'Wan 2.2 I2V A14B', detail: '480×848 · 81프레임' }
 };
 
 export function installedWanModels(machine?: NativeMachine) {
   const installed = machine?.installedProfiles ?? machine?.profiles ?? [];
-  // Each model has two ways of running the same weights.
+  // Multiple sampling profiles can share one set of weights.
   return [
     ...new Set(
       installed.map((id) =>
@@ -159,10 +163,24 @@ export function capacityHint(machine: NativeMachine) {
     : '시스템 메모리 여유 필요';
 }
 export function chooseWan(options: WanProfile[], quality: boolean) {
-  return quality ? options.at(-1) : options[0];
+  // A short HD take is opt-in; favor the longer motion for general scenes.
+  const regular = options.filter((id) => id !== 'STAGED_HD');
+  return (quality ? regular.at(-1) : regular[0]) ?? options[0];
 }
-export function defaultEnhancement(profile?: WanProfile) {
-  return profile === 'STAGED' || profile === 'CINEMA';
+// Recommend a full-resolution finish only when it is installed. The user
+// still reviews the selected model, timing and shots before generation.
+export function suggestWan(
+  machine: Pick<NativeMachine, 'profiles' | 'enhancement'> | undefined,
+  mode: Mode
+) {
+  if (!machine || mode === 'off') return undefined;
+  return chooseWan(
+    machine.profiles,
+    mode === 'quality' || (mode === 'auto' && !!machine.enhancement)
+  );
+}
+export function defaultEnhancement(mode: Mode) {
+  return mode === 'auto' || mode === 'quality';
 }
 
 export type MotionFrame = 'full' | 'steady' | 'area';

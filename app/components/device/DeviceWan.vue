@@ -17,7 +17,7 @@ import { studioEditorHref } from '#shared/studio';
 import { useDeviceAI } from '~/composables/useDeviceAI';
 import {
   capacityHint,
-  chooseWan,
+  suggestWan,
   defaultEnhancement,
   duration,
   elapsedTime,
@@ -94,7 +94,7 @@ const stabilized = computed(
 const enhance = computed({
   get: () =>
     !!machine.value?.enhancement &&
-    (enhancementChoice.value ?? defaultEnhancement(profile.value)),
+    (enhancementChoice.value ?? defaultEnhancement(ai.settings.value.mode)),
   set: (value: boolean) => {
     enhancementChoice.value = value;
   }
@@ -130,7 +130,7 @@ const complete = computed(() =>
   ['PARTIAL', 'COMPLETE'].includes(job.value?.phase ?? '')
 );
 const suggestion = computed(() =>
-  chooseWan(machine.value?.profiles ?? [], ai.settings.value.mode === 'quality')
+  suggestWan(machine.value, ai.settings.value.mode)
 );
 const valid = computed(
   () =>
@@ -479,19 +479,31 @@ onBeforeUnmount(() => {
                   : '848×480 · 81프레임'
                 : profiles[profile].detail
             }}
-            · 컷 길이에 맞춰 보간
+            생성
+            <span v-if="enhance" class="inline-block text-sky-200">
+              → 1080×1920 FHD로 보정
+            </span>
+            <span v-else class="inline-block">→ 720×1280 HD로 보간</span>
           </p>
           <p
-            v-if="profile === 'STAGED'"
+            v-if="profile === 'STAGED_HD'"
+            class="rounded-lg bg-amber-300/10 p-2.5 text-xs leading-5 break-keep text-amber-100"
+          >
+            같은 Wan 2.2 모델로 더 큰 프레임을 29장 만들어요. 2~3초짜리 짧은
+            컷에 추천해요. 긴 컷은 동작이 느려질 수 있어요. RTX 2080에서 한 컷의
+            동작 생성에 약 17분이 걸렸어요.
+          </p>
+          <p
+            v-else-if="profile === 'STAGED'"
             role="status"
             class="rounded-lg bg-amber-300/10 p-2.5 text-xs leading-5 break-keep text-amber-100"
           >
-            메모리를 아끼기 위해 모델을 나눠서 실행해요. RTX 2080에서 한 컷의
-            동작 생성에 약 10~15분이 걸려요. 후처리와 합성 시간은 별도예요. 다른
-            앱이 느려질 수 있어 처음엔 한 컷을 추천해요.
+            모델을 나눠서 실행해요. RTX 2080으로 5초짜리 한 컷을 만들 때 동작
+            생성에 13~16분<span v-if="enhance">, FHD 보정에 약 2분</span>이
+            걸렸어요. 다른 앱이 느려질 수 있어 처음엔 한 컷을 추천해요.
           </p>
           <p v-else-if="machine.profiles.includes('STAGED')" :class="note">
-            더 세밀한 움직임을 원하면 모델에서 Wan 2.2 단계별 모드를 선택하세요.
+            발걸음처럼 이어지는 동작에는 Wan 2.2 단계별 모드를 추천해요.
           </p>
           <p
             v-else-if="
@@ -677,7 +689,7 @@ onBeforeUnmount(() => {
             aria-hidden="true"
           />
           <span>
-            <template v-if="profile !== 'STAGED'">
+            <template v-if="profile !== 'STAGED' && profile !== 'STAGED_HD'">
               컷마다 수 분이 걸리고 GPU 사용량이 높아져요.
             </template>
             얼굴과 글자가 달라질 수 있어요. 선택한 컷만 움직이는 새 작업으로
