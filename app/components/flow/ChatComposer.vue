@@ -138,7 +138,7 @@ defineExpose({ setTopic, useExample });
             ? '영상 주제를 입력하세요'
             : '만들고 싶은 영상의 주제를 입력하세요'
         "
-        class="max-h-52 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-3 py-1.5 text-base leading-6 text-slate-100 field-sizing-content placeholder:text-[#9ba7b9] focus-visible:outline-none"
+        class="max-h-52 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-3 py-1.5 text-base leading-6 text-slate-100 field-sizing-content placeholder:text-[#9ba7b9] focus-visible:outline-none!"
       />
       <button
         type="submit"

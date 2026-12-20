@@ -47,6 +47,14 @@ test('a mobile draft survives reload and unsupported lengths require an explicit
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/', { waitUntil: 'networkidle' });
   const topic = page.getByRole('textbox', { name: '영상 주제' });
+  const composer = topic.locator('..');
+  const restingShadow = await composer.evaluate(
+    (el) => getComputedStyle(el).boxShadow
+  );
+  await topic.click();
+  await expect(topic).toBeFocused();
+  await expect(topic).toHaveCSS('outline-style', 'none');
+  await expect(composer).not.toHaveCSS('box-shadow', restingShadow);
   const prompt = '경주에서 보낸 하루 15초';
   await topic.fill(prompt);
   await topic.press('Enter');
