@@ -245,6 +245,10 @@ async function create() {
             >JPG·PNG 12MB / MP4 60MB · 최대 8개, 합계 120MB</span
           >
         </button>
+        <p class="mb-4 text-xs leading-5 text-zinc-300">
+          FHD 사진이나 영상을 넣으면 고화질 원본을 따로 만들고, 편집할 때는 HD로
+          보여 줘요. 영상 준비에 시간이 더 걸릴 수 있어요.
+        </p>
         <input
           type="file"
           aria-label="사진·영상 선택"
