@@ -589,8 +589,8 @@ function checkPhoto(image: unknown, index: number) {
         class="mt-2 text-xs text-sky-200"
       >
         글자 카드<span v-if="editable">
-          · 큰 글씨는 ‘장소’, 자막은 ‘컷 제목’을 사용해요. 사진으로 바꾸려면 ‘내
-          사진 올리기’를 선택하세요.</span
+          · 큰 글씨는 ‘장소’, 자막은 ‘컷 제목’을 사용해요. ‘사진 후보 보기’에서
+          실제 사진을 찾거나 내 사진을 올릴 수 있어요.</span
         >
       </p>
       <p

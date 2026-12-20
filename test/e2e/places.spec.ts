@@ -41,6 +41,8 @@ test('one selection opens the editor and only a confirmed place change writes a 
   const unexpected: string[] = [];
   let photoPhase: StudioView['errorCode'] = 'PHOTO_LOOKUP';
   const photoRetries: unknown[] = [];
+  const candidates = Promise.withResolvers<void>();
+  let choiceReads = 0;
   await page.route('**/api/**', async (route) => {
     const req = route.request();
     const { pathname, searchParams } = new URL(req.url());
@@ -63,6 +65,8 @@ test('one selection opens the editor and only a confirmed place change writes a 
       view.status = 'SCRIPT_PENDING';
       view.errorCode = photoPhase;
       view.scriptRevision = 'initial';
+      view.videoRevision = 'video-initial';
+      view.localPhotoVideo = true;
       view.script = {
         title: input.title,
         musicStyle: null,
@@ -91,6 +95,22 @@ test('one selection opens the editor and only a confirmed place change writes a 
     if (pathname === endpoint + '/photos/retry' && method === 'POST') {
       photoRetries.push(req.postDataJSON());
       return json(view);
+    }
+    if (pathname === endpoint + '/photos/0/choices' && method === 'GET') {
+      choiceReads++;
+      await candidates.promise;
+      return json([
+        {
+          id: 'place',
+          photo: {
+            url: 'https://tong.visitkorea.or.kr/test.jpg',
+            credit: '한국관광공사',
+            license: '공공누리 제1유형',
+            sourceUrl: 'https://tong.visitkorea.or.kr/test.jpg'
+          }
+        },
+        { id: 'text', photo: view.script!.cuts[0].photo }
+      ]);
     }
     if (pathname.startsWith(endpoint + '/photos/') && method === 'GET') {
       return route.fulfill({
@@ -210,6 +230,21 @@ test('one selection opens the editor and only a confirmed place change writes a 
     name: '글자 카드 대신 사진 찾기'
   });
   await expect(retryOldCards).toBeVisible();
+  expect(choiceReads).toBe(0);
+  await page.getByRole('button', { name: '컷 1 사진 후보 보기' }).click();
+  const finding = page
+    .getByRole('status')
+    .filter({ hasText: '사진 후보를 찾고 있어요.' });
+  await expect(finding.locator('svg')).toHaveClass(/animate-spin/);
+  candidates.resolve();
+  const choices = page.getByRole('list', { name: '사진 후보' });
+  await expect(
+    choices.getByRole('button', { name: '이 사진 사용' })
+  ).toBeEnabled();
+  await expect(choices.getByRole('button', { name: '사용 중' })).toBeDisabled();
+  await expect(finding).toHaveCount(0);
+  await page.getByRole('button', { name: '컷 1 사진 후보 닫기' }).click();
+  expect(choiceReads).toBe(1);
   expect(photoRetries).toEqual([]);
   await retryOldCards.click();
   await expect

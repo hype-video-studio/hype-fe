@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { shallowRef, watch, onMounted, computed } from 'vue';
+import { LoaderCircle } from '@lucide/vue';
 import type { Photo } from '#shared/studio';
 type PhotoChoice = { id: string; photo: Photo };
 const props = defineProps<{
@@ -16,7 +17,8 @@ onMounted(() =>
     [() => props.url, () => attemptState.value],
     (_, __, cleanup) => {
       const url = props.url;
-
+      choices.value = null;
+      error.value = '';
       const controller = new AbortController();
       async function load() {
         try {
@@ -49,9 +51,17 @@ const photoChoices = computed(() =>
 );
 </script>
 <template>
-  <output v-if="!choices" class="mt-2 block text-xs text-(--edit-secondary)"
-    >사진 후보를 찾고 있어요.</output
+  <output
+    v-if="!choices"
+    class="mt-2 flex items-center gap-2 text-xs text-(--edit-secondary)"
   >
+    <LoaderCircle
+      :size="14"
+      aria-hidden="true"
+      class="motion-safe:animate-spin"
+    />
+    사진 후보를 찾고 있어요.
+  </output>
   <div v-else class="mt-2 space-y-2">
     <p v-if="error" role="alert" class="text-xs text-red-300">
       {{ error }}{{ ' '
@@ -71,6 +81,18 @@ const photoChoices = computed(() =>
     </p>
     <p v-if="!choices.length && !error" class="text-xs text-(--edit-secondary)">
       이 장소에 사용할 사진 후보가 없어요.
+    </p>
+    <p
+      v-else-if="
+        !error &&
+        !photoChoices.some(
+          (choice) =>
+            !choice.current && !choice.photo.url.startsWith('urn:hype:card:')
+        )
+      "
+      class="text-xs leading-relaxed text-(--edit-secondary)"
+    >
+      다른 사진을 찾지 못했어요. 내 사진을 올려 이 컷에 사용할 수 있어요.
     </p>
     <ul aria-label="사진 후보" class="grid grid-cols-2 gap-2 lg:grid-cols-3">
       <li
@@ -96,7 +118,11 @@ const photoChoices = computed(() =>
             loading="lazy"
             class="aspect-video w-full object-cover"
           /><span class="block px-2 py-1 text-xs">{{
-            current ? '사용 중' : '이 사진 사용'
+            current
+              ? '사용 중'
+              : photo.url.startsWith('urn:hype:card:')
+                ? '글자 카드 사용'
+                : '이 사진 사용'
           }}</span></button
         ><a
           v-if="photo.sourceUrl"
