@@ -173,10 +173,10 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   const photos = button('사진 바로 합치기');
   const effects = button('컷별 AI 효과 설정');
   await expect(photos).toHaveAccessibleDescription(
-    /모든 사진을 천천히 확대.*무료/
+    /사진을 한 장씩 천천히 확대.*무료/
   );
   await expect(effects).toHaveAccessibleDescription(
-    /고른 컷에 입체감이나 동작.*내 PC 무료.*외부 API 유료/
+    /고른 컷에 입체감이나 동작.*내 PC 무료.*외부 유료/
   );
   await expect(effects).toHaveAttribute('aria-haspopup', 'dialog');
   await photos.click();

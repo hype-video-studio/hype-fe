@@ -16,7 +16,7 @@ const description = useId();
     :aria-labelledby="label"
     :aria-describedby="[description, hint].filter(Boolean).join(' ')"
     :aria-haspopup="mode === 'effects' ? 'dialog' : undefined"
-    class="flex min-w-0 flex-1 basis-[136px] cursor-pointer flex-col items-start gap-1 rounded-lg border px-2.5 py-2 text-left break-keep hover:brightness-110 disabled:cursor-default disabled:opacity-50"
+    class="@container flex min-w-0 flex-1 basis-[136px] cursor-pointer flex-col items-start gap-1 rounded-lg border px-2.5 py-2 text-left break-keep hover:brightness-110 disabled:cursor-default disabled:opacity-50"
     :class="
       mode === 'photos'
         ? 'border-transparent bg-(--edit-accent) text-white'
@@ -30,20 +30,20 @@ const description = useId();
       <Images
         v-if="mode === 'photos'"
         :size="16"
-        class="shrink-0"
+        class="hidden shrink-0 @min-[134px]:block"
         aria-hidden="true"
       />
       <WandSparkles
         v-else
         :size="16"
-        class="shrink-0 text-[#9dd1ff]"
+        class="hidden shrink-0 text-[#9dd1ff] @min-[134px]:block"
         aria-hidden="true"
       />
       {{ mode === 'photos' ? '사진 바로 합치기' : '컷별 AI 효과 설정' }}
       <ChevronRight
         v-if="mode === 'effects'"
         :size="14"
-        class="ml-auto hidden shrink-0 min-[400px]:block"
+        class="ml-auto hidden shrink-0 @min-[158px]:block"
         aria-hidden="true"
       />
     </span>
@@ -52,13 +52,13 @@ const description = useId();
       class="flex flex-1 flex-col gap-1 text-xs leading-[1.45]"
     >
       <template v-if="mode === 'photos'">
-        <span>모든 사진을 천천히 확대하며 이어요.</span>
-        <span class="mt-auto font-medium">내 PC에서 빠르게 · 무료</span>
+        <span>사진을 한 장씩 천천히 확대해요.</span>
+        <span class="mt-auto font-medium">빠른 합성 · 무료</span>
       </template>
       <template v-else>
         <span>고른 컷에 입체감이나 동작을 더해요.</span>
         <span class="mt-auto font-medium text-[#9dd1ff]"
-          >내 PC 무료 · 외부 API 유료</span
+          >내 PC 무료 · 외부 유료</span
         >
       </template>
     </span>

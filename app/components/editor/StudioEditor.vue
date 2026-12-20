@@ -2532,7 +2532,7 @@ async function dropMediaFiles(event: DragEvent) {
         </div>
         <div
           data-script-footer
-          class="shrink-0 space-y-2 px-3"
+          class="max-h-[55%] shrink-0 space-y-2 overflow-y-auto overscroll-contain px-3"
           :class="
             complete && !desktop
               ? ''
