@@ -459,7 +459,7 @@ onBeforeUnmount(() => {
           class="min-h-10 rounded-xl border border-white/20 font-medium text-rose-200"
           @click="act(true)"
         >
-          로컬 생성 중지
+          {{ posting ? '중지 요청 중' : '로컬 생성 중지' }}
         </button>
       </template>
       <template v-else>
@@ -929,8 +929,19 @@ onBeforeUnmount(() => {
           </span>
         </p>
         <Teleport v-if="actions" :to="actions">
-          <button type="button" :class="blue" :disabled="!valid" @click="act()">
-            {{
+          <button
+            type="button"
+            :class="blue"
+            :disabled="!valid"
+            :aria-busy="posting"
+            @click="act()"
+          >
+            <LoaderCircle
+              v-if="posting"
+              :size="16"
+              aria-hidden="true"
+              class="motion-safe:animate-spin"
+            />{{
               posting ? '실행 준비 중' : picked.length + '컷 동작 생성 · 무료'
             }}
           </button>

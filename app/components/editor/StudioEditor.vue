@@ -124,6 +124,7 @@ const clipProgress = {
   awaitingReceipt: { label: '접수 대기', active: true, priority: 1 },
   waiting: { label: '전달 대기', active: true, priority: 1 },
   submitting: { label: '요청 중', active: true, priority: 4 },
+  composing: { label: '영상 합성 중', active: true, priority: 5 },
   generating: { label: '생성 중', active: true, priority: 5 },
   retrying: { label: '미접수 · 재시도 예정', active: true, priority: 3 },
   unchanged: { label: '기존 클립 유지', active: false, priority: -1 },
@@ -892,6 +893,12 @@ const busy = computed(
     !preparing.value &&
     (props.generating || props.view.status === 'VIDEO_PENDING')
 );
+const photoVideoPending = computed(
+  () =>
+    props.view.localMode &&
+    busy.value &&
+    (!complete.value || props.view.status === 'VIDEO_FAILED')
+);
 const assignedPhotos = computed(
   () => cuts.value.filter((cut) => cut.photo).length
 );
@@ -966,6 +973,11 @@ const segmentProgress = computed(() =>
 );
 const cutProgress = computed(() => {
   const progressByCut = new Map<number, ClipProgress>();
+  if (photoVideoPending.value && !mediaSegments.value?.length) {
+    cuts.value.forEach((_, index) => {
+      progressByCut.set(index, clipProgress.composing);
+    });
+  }
   mediaSegments.value?.forEach(({ shots }, index) => {
     const progress = segmentProgress.value?.[index];
     if (!progress) return;
@@ -2519,10 +2531,8 @@ async function dropMediaFiles(event: DragEvent) {
             {{ videoPlan.continuityBreaks.map(timecode).join(' · ') }}에서 영상
             요청이 나뉘어요.
           </p>
-          <output
-            v-if="view.localMode && busy"
-            class="block text-sm text-[#8bc7ff]"
-            >이 PC에서 사진과 소리를 합치고 있어요…</output
+          <output v-if="photoVideoPending" class="block text-sm text-[#8bc7ff]"
+            >이 PC에서 사진을 영상으로 합치고 있어요…</output
           >
           <output v-else-if="busy" class="block text-xs text-(--edit-secondary)"
             ><span
@@ -2755,12 +2765,10 @@ async function dropMediaFiles(event: DragEvent) {
               @click="showGenerationReview"
               :aria-describedby="draft ? editHintId : undefined"
               :disabled="!canGenerate"
+              :aria-busy="busy"
             >
               <LoaderCircle
-                v-if="
-                  (view.localMode && busy) ||
-                  videoPlan?.segmentStatuses?.includes('SUBMITTED')
-                "
+                v-if="busy"
                 class="size-4 animate-spin motion-reduce:animate-none"
                 aria-hidden="true"
               />{{

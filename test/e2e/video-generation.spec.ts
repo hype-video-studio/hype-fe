@@ -72,6 +72,8 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   };
   const prompt = 'A gentle breeze moves the leaves.';
   const key = 'offline-test-only';
+  const photoRender = Promise.withResolvers<void>();
+  const klingRender = Promise.withResolvers<void>();
   const requests: { name: string; key?: string; text: string }[] = [];
   await page.route('**/api/start', (route) => route.fulfill({ json: { id } }));
   await page.route('**/api/workspace?*', (route) =>
@@ -102,6 +104,10 @@ test('free video is default and only reviewed, explicitly selected shots can rea
         body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="40"/>'
       });
     }
+    if (name === 'video' && req.method() === 'POST') {
+      await photoRender.promise;
+      return route.fulfill({ status: 422, json: {} });
+    }
     if (!name.startsWith('external')) return route.abort();
     requests.push({
       name,
@@ -122,13 +128,15 @@ test('free video is default and only reviewed, explicitly selected shots can rea
       approval: 'immutable'
     };
     if (name === 'external/jobs') return data(job);
-    if (name === 'external/jobs/' + jobId + '/step')
+    if (name === 'external/jobs/' + jobId + '/step') {
+      await klingRender.promise;
       return data({
         ...job,
         phase: 'UNKNOWN',
         version: 2,
         error: 'CONFIRM_RECEIPT'
       });
+    }
     return route.abort();
   });
   await page.goto('/', { waitUntil: 'networkidle' });
@@ -136,6 +144,15 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   const button = (name: string | RegExp) =>
     page.getByRole('button', { name, exact: true });
+  await button('사진으로 영상 만들기').click();
+  const composing = button('영상 만드는 중');
+  await expect(composing).toBeDisabled();
+  await expect(composing.locator('svg')).toHaveClass(/animate-spin/);
+  const timeline = page.getByRole('list', { name: '대본 장면 타임라인' });
+  await expect(timeline.getByText('영상 합성 중')).toHaveCount(cuts.length);
+  photoRender.resolve();
+  await expect(button('사진으로 영상 만들기')).toBeEnabled();
+  await expect(timeline.getByText('영상 합성 중')).toHaveCount(0);
   await button('AI 영상 만들기').click();
   await expect(button('내 PC · 무료')).toHaveAttribute('aria-pressed', 'true');
   await expect(button('AI 동작 생성')).toBeVisible();
@@ -167,6 +184,12 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   await password.fill(key);
   await consent.check();
   await pay.click();
+  const rendering = page
+    .getByRole('status')
+    .filter({ hasText: '2번 컷 요청 중' });
+  await expect(rendering.locator('svg')).toHaveClass(/animate-spin/);
+  klingRender.resolve();
+  await expect(rendering).toHaveCount(0);
   await expect(page.getByText('접수 내역 확인이 필요해요')).toBeVisible();
   expect(requests.map((r) => r.name)).toEqual([
     'external',

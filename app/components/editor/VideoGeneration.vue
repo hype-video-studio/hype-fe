@@ -7,7 +7,7 @@ import {
   shallowRef,
   computed
 } from 'vue';
-import { Clapperboard, Cpu, Cloud } from '@lucide/vue';
+import { Clapperboard, Cpu, Cloud, LoaderCircle } from '@lucide/vue';
 import DeviceDialog from '~/components/device/DeviceDialog.vue';
 import DeviceWan from '~/components/device/DeviceWan.vue';
 import DeviceFraming from '~/components/device/DeviceFraming.vue';
@@ -109,16 +109,28 @@ function closed() {
     :disabled="disabled"
     @click="open"
   >
-    <Clapperboard :size="15" aria-hidden="true" />{{
+    <LoaderCircle
+      v-if="!mobileJobs && task?.active"
+      :size="15"
+      aria-hidden="true"
+      class="motion-safe:animate-spin"
+    />
+    <Clapperboard v-else :size="15" aria-hidden="true" />{{
       task?.active || toast ? banner : 'AI 영상 만들기'
     }}
   </button>
   <Teleport v-if="mobileJobs && (task?.active || toast)" :to="mobileJobs">
     <button
       type="button"
-      class="min-h-9 w-full bg-[#193550] px-2 text-center text-[13px] font-medium text-[#c9e6ff]"
+      class="inline-flex min-h-9 w-full items-center justify-center gap-2 bg-[#193550] px-2 text-center text-[13px] font-medium text-[#c9e6ff]"
       @click="open"
     >
+      <LoaderCircle
+        v-if="task?.active"
+        :size="15"
+        aria-hidden="true"
+        class="motion-safe:animate-spin"
+      />
       {{ banner }}
     </button>
   </Teleport>

@@ -100,7 +100,9 @@ it('acknowledges a saved video job before the provider submits its first clip', 
     },
     readyAssets: 0
   });
-  expect(html).toContain('생성 요청을 접수했어요. 영상 모델에 전달할 차례를 기다리고 있어요.');
+  expect(html).toContain(
+    '생성 요청을 접수했어요. 영상 모델에 전달할 차례를 기다리고 있어요.'
+  );
 });
 
 it('renders a spinner on each unfinished timeline cut while its video requests are pending', async () => {
@@ -112,6 +114,22 @@ it('renders a spinner on each unfinished timeline cut while its video requests a
   expect(cuts?.[1]).toContain('animate-spin');
   expect(cuts?.[2]).toContain('전달 대기');
   expect(cuts?.[2]).toContain('animate-spin');
+});
+
+it('shows photo composition on each cut without inventing a provider progress plan', async () => {
+  const view = { ...draft, localMode: true, videoPlan: null };
+  const cuts = await timelineCuts(view);
+  expect(cuts).toHaveLength(3);
+  for (const cut of cuts ?? []) {
+    expect(cut).toContain('영상 합성 중');
+    expect(cut).toContain('animate-spin');
+  }
+  const failed = await timelineCuts({ ...view, status: 'VIDEO_FAILED' });
+  expect(failed).toHaveLength(3);
+  for (const cut of failed ?? []) {
+    expect(cut).not.toContain('영상 합성 중');
+    expect(cut).not.toContain('animate-spin');
+  }
 });
 
 it('marks only the cuts affected by a clip regeneration', async () => {
