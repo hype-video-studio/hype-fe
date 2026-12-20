@@ -40,4 +40,5 @@ yarn-error.log*
 
 # Per-device AI weights and runtime, installed separately
 .hype-models/
+.hype-previews
 tools/__pycache__/

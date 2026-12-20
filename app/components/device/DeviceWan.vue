@@ -15,6 +15,7 @@ import {
 } from '@lucide/vue';
 import { studioEditorHref } from '#shared/studio';
 import { useDeviceAI } from '~/composables/useDeviceAI';
+import { useWorkspaceAccess } from '~/composables/useWorkspaceAccess';
 import {
   capacityHint,
   suggestWan,
@@ -37,6 +38,7 @@ import {
 } from '~/utils/device/wan';
 import DeviceMotionFrame from './DeviceMotionFrame.vue';
 
+const { screening } = useWorkspaceAccess();
 const props = defineProps<{
   endpoint: string;
   actions?: HTMLElement;
@@ -113,6 +115,12 @@ const onlyCut = computed(() =>
 const areaActive = computed(
   () => framing.value === 'area' && areaAvailable.value && onlyCut.value != null
 );
+const comparison = computed(() => {
+  if (areaActive.value) return { id: 'area', label: '부분 동작 비교' };
+  if (profile.value && isWanHd(profile.value))
+    return { id: 'frames', label: '29장·45장 비교' };
+  return { id: 'sampling', label: '480p·720p 비교' };
+});
 watch(
   [canFrame, areaAvailable, onlyCut],
   ([ready, canUseArea, cut], [, , previousCut]) => {
@@ -441,6 +449,28 @@ onBeforeUnmount(() => {
           <RotateCw :size="16" aria-hidden="true" />
         </button>
       </div>
+      <nav
+        v-if="screening"
+        aria-label="로컬 영상 예시"
+        class="-my-1 flex flex-wrap items-center gap-x-5 text-xs font-medium text-[#9dd1ff]"
+      >
+        <a
+          class="inline-flex min-h-8 items-center gap-1 hover:underline"
+          :href="screening.reel"
+          target="_blank"
+          rel="noopener"
+          >15초 FHD 편집본 <ExternalLink :size="13" aria-hidden="true" />
+          <span class="sr-only">새 창</span>
+        </a>
+        <a
+          class="inline-flex min-h-8 items-center gap-1 hover:underline"
+          :href="screening.studio + '#' + comparison.id"
+          target="_blank"
+          rel="noopener"
+          >{{ comparison.label }} <ExternalLink :size="13" aria-hidden="true" />
+          <span class="sr-only">새 창</span>
+        </a>
+      </nav>
       <div v-if="machine.problem" :class="note">
         <p v-if="installed.length" class="mb-2 text-zinc-100">
           <span class="mr-1 text-xs text-[#9dd1ff]">설치된 모델</span>
