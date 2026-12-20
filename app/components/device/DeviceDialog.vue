@@ -62,7 +62,12 @@ defineExpose({ open, close, top, showPage });
           <X aria-hidden="true" :size="20" />
         </button>
       </header>
-      <div ref="body" class="min-h-0 overflow-y-auto overscroll-contain">
+      <!-- Keep visually hidden controls in the scrolling body. Focusing a
+           radio below the fold must not scroll the header and footer away. -->
+      <div
+        ref="body"
+        class="relative min-h-0 overflow-y-auto overscroll-contain"
+      >
         <div
           class="grid min-w-0 gap-4 px-5 pt-1 pb-5 sm:px-6 sm:pb-6 [&_.hype-primary]:transition-none!"
         >
