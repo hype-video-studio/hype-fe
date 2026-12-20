@@ -16,6 +16,7 @@ const editButton =
   'min-h-8 shrink-0 cursor-pointer rounded-sm px-2 text-xs text-(--edit-accent) focus-visible:outline-(--edit-accent) disabled:cursor-default disabled:opacity-45';
 type Props = {
   script: Script;
+  direction?: string | null;
   active: number;
   order?: number[];
   segments?: ScriptSegment[];
@@ -306,6 +307,12 @@ function checkPhoto(image: unknown, index: number) {
       음악 · {{ script.musicStyle }}
     </p></template
   >
+  <p
+    v-if="direction"
+    class="mt-2 text-sm leading-relaxed whitespace-pre-line break-keep wrap-anywhere text-(--edit-secondary)"
+  >
+    <strong class="mr-1">추가 지시</strong>{{ direction }}
+  </p>
   <ol
     aria-label="전체 영상 대본"
     class="mt-3 divide-y divide-(--edit-separator)"

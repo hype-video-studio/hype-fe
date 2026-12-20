@@ -2330,6 +2330,7 @@ async function dropMediaFiles(event: DragEvent) {
             :order="storyboardDirty ? storyboardOrder : undefined"
             ref="scriptPanel"
             :script="script"
+            :direction="view.selection?.direction"
             :segments="scriptSegments"
             :active="activeSegment ?? active"
             :revision="view.scriptRevision"

@@ -9,6 +9,7 @@ import {
   VolumeX
 } from '@lucide/vue';
 import PlanningBoard from '~/components/flow/PlanningBoard.vue';
+import PlanDirection from '~/components/flow/PlanDirection.vue';
 import ChatComposer from '~/components/flow/ChatComposer.vue';
 import IdeaChooser from '~/components/flow/IdeaChooser.vue';
 import StudioEditor from '~/components/editor/StudioEditor.vue';
@@ -43,6 +44,28 @@ const props = defineProps<{
 const router = useRouter();
 const view = shallowRef(props.initial);
 const idea = shallowRef<Idea | null>(null);
+const direction = shallowRef('');
+onMounted(() => {
+  if (props.initial.localMode || props.initial.selection) return;
+  const key = 'hype-directions:' + props.id;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+    if (
+      saved?.base === props.initial.prompt &&
+      typeof saved?.direction === 'string'
+    ) {
+      direction.value = saved.direction.slice(0, 300);
+    }
+  } catch {}
+  watch(direction, (value) => {
+    try {
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({ base: props.initial.prompt, direction: value })
+      );
+    } catch {}
+  });
+});
 const audio = shallowRef<AudioMode | null>(
   props.initial.selection?.audioMode ?? null
 );
@@ -660,6 +683,7 @@ async function changeVideoVersion(
                   kind: idea.kind,
                   title: idea.title,
                   hook: idea.hook,
+                  ...(direction.trim() ? { direction: direction.trim() } : {}),
                   audioMode: audio
                 });
             }
@@ -700,7 +724,12 @@ async function changeVideoVersion(
         :picked="null"
         @pick="idea = $event"
     /></template>
-    <div class="mx-auto mt-auto w-full max-w-3xl pt-6">
+    <PlanDirection
+      v-if="ideas"
+      v-model="direction"
+      :disabled="pending || waiting"
+    />
+    <div v-else-if="error" class="mx-auto mt-auto w-full max-w-3xl pt-6">
       <ChatComposer
         :busy="pending || waiting || (!ideas && error !== destinationError)"
       />

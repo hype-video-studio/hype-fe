@@ -6,11 +6,13 @@ import type { Selection } from '#shared/studio';
 import { destinationError } from '#shared/prompt';
 import {
   describeRoute,
+  directedRoute,
   initialPlan,
   validatePlan,
   type PlanDraft
 } from '#shared/plan';
 import RevisePrompt from './RevisePrompt.vue';
+import PlanDirection from './PlanDirection.vue';
 import PlanStops from './PlanStops.vue';
 import IdeaChooser from './IdeaChooser.vue';
 
@@ -30,6 +32,20 @@ const {
   public: { apiBaseUrl }
 } = useRuntimeConfig();
 const key = 'hype-plans:1:' + props.id;
+const direction = ref('');
+const noteField = ref<InstanceType<typeof PlanDirection>>();
+const previewRoutes = computed(() =>
+  drafts.value.map((draft, index) => {
+    const idea = props.ideas?.[index];
+    return idea ? directedRoute(draft, idea, direction.value) : draft.route;
+  })
+);
+const noteExample = computed(() => {
+  const stops = props.ideas?.[0]?.itinerary;
+  return stops && stops.length > 1
+    ? `첫 장면은 ${stops[0]}, 마지막은 ${stops.at(-1)}. 전체는 천천히 보여 주세요.`
+    : undefined;
+});
 const picked = ref(-1),
   ready = ref(false),
   drafts = ref<PlanDraft[]>([]),
@@ -38,7 +54,7 @@ const picked = ref(-1),
 const cards = computed(
   () =>
     props.ideas?.map((idea, i) =>
-      describeRoute(idea, drafts.value[i]?.route)
+      describeRoute(idea, previewRoutes.value[i])
     ) ?? []
 );
 const choice = computed(() => cards.value[picked.value]);
@@ -69,12 +85,19 @@ const signature = computed(() =>
 );
 function restore() {
   if (!props.ideas) return;
-  let saved: { picked: number; plans: PlanDraft[]; base: string } | null = null;
+  let saved: {
+    picked: number;
+    plans: PlanDraft[];
+    base: string;
+    direction?: string;
+  } | null = null;
   try {
     const record = JSON.parse(sessionStorage.getItem(key) ?? 'null');
     if (record?.base === signature.value && Array.isArray(record.plans))
       saved = record;
   } catch {}
+  direction.value =
+    typeof saved?.direction === 'string' ? saved.direction.slice(0, 300) : '';
   drafts.value = props.ideas.map((idea, i) =>
     saved ? validatePlan(idea, saved.plans[i]) : initialPlan(idea)
   );
@@ -86,7 +109,7 @@ onMounted(() => {
   restore();
   watch(() => props.ideas, restore);
   watch(
-    [drafts, picked],
+    [drafts, picked, direction],
     () => {
       if (!ready.value) return;
       try {
@@ -94,6 +117,7 @@ onMounted(() => {
           key,
           JSON.stringify({
             base: signature.value,
+            direction: direction.value,
             picked: picked.value,
             plans: drafts.value
           })
@@ -109,7 +133,7 @@ watch(
   () => audio.value?.pause()
 );
 function cover(idea: Idea, i: number) {
-  const stop = drafts.value[i]?.route[0] ?? idea.itinerary?.[0];
+  const stop = previewRoutes.value[i]?.[0] ?? idea.itinerary?.[0];
   const id = stop && idea.treatment?.photos[stop];
   return id ? apiBaseUrl + '/api/flows/place-photos/' + id : undefined;
 }
@@ -117,6 +141,13 @@ async function pick(i: number) {
   if (props.pending) return;
   emit('clear');
   audio.value?.pause();
+  if (i >= 0 && drafts.value[i]) {
+    drafts.value[i] = {
+      ...drafts.value[i],
+      route: [...previewRoutes.value[i]],
+      reviewedDirection: direction.value.trim()
+    };
+  }
   picked.value = i;
   await nextTick();
   heading.value
@@ -134,6 +165,7 @@ function submit() {
     kind,
     title,
     hook,
+    ...(direction.value.trim() ? { direction: direction.value.trim() } : {}),
     itinerary: [...plan.value.route],
     audioMode: plan.value.audio
   });
@@ -162,6 +194,13 @@ function submit() {
         :picked="null"
         numbered
         @pick="pick(cards.indexOf($event))"
+      />
+      <PlanDirection
+        v-if="ideas && ready"
+        ref="noteField"
+        v-model="direction"
+        :example="noteExample"
+        :disabled="pending"
       />
       <details
         v-if="ideas && ready"
@@ -246,6 +285,24 @@ function submit() {
         {{ choice.treatment?.placeholders ? '장면과' : '장소와' }} 음악을 골라
         주세요
       </h1>
+      <div
+        class="mb-4 flex items-start gap-3 rounded-xl bg-white/5 px-4 py-3 text-[15px]"
+      >
+        <p
+          class="min-w-0 flex-1 whitespace-pre-line break-keep wrap-anywhere text-slate-200"
+        >
+          <strong class="mr-2 text-white">추가 지시</strong
+          >{{ direction.trim() || '원하는 연출을 덧붙일 수 있어요.' }}
+        </p>
+        <button
+          type="button"
+          :disabled="pending"
+          class="shrink-0 text-sky-200 underline underline-offset-4"
+          @click="pick(-1).then(() => noteField?.focus())"
+        >
+          {{ direction.trim() ? '지시 수정' : '지시 추가' }}
+        </button>
+      </div>
       <PlanStops
         v-if="drafts[picked]"
         v-model="drafts[picked]"

@@ -36,6 +36,7 @@ export type AudioMode = 'SILENT' | 'INSTRUMENTAL' | 'VOCAL';
 
 export type Selection = Pick<Idea, 'title' | 'hook'> & {
   itinerary?: string[];
+  direction?: string | null;
   kind: Idea['kind'] | 'story' | 'education' | 'trend';
   audioMode: AudioMode;
 };

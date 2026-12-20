@@ -5,6 +5,7 @@ export type PlanDraft = {
   route: string[];
   locked: boolean[];
   audio: Exclude<AudioMode, 'VOCAL'>;
+  reviewedDirection?: string;
 };
 
 export const initialPlan = (idea: Idea): PlanDraft => ({
@@ -29,7 +30,59 @@ export function validatePlan(idea: Idea, value: unknown): PlanDraft {
     (saved.audio !== 'SILENT' && saved.audio !== 'INSTRUMENTAL')
   )
     return clean;
-  return { route: saved.route, locked: saved.locked, audio: saved.audio };
+  return {
+    route: saved.route,
+    locked: saved.locked,
+    audio: saved.audio,
+    ...(typeof saved.reviewedDirection === 'string'
+      ? { reviewedDirection: saved.reviewedDirection.slice(0, 300) }
+      : {})
+  };
+}
+
+// Use the same allowed choices as PlanStops. A deliberate manual edit wins over
+// an unchanged note. A place can never displace a locked stop or appear twice.
+export function directedRoute(plan: PlanDraft, idea: Idea, direction: string) {
+  const note = direction.trim();
+  const choices = idea.treatment?.choices;
+  if (
+    !note ||
+    !choices?.length ||
+    !plan.route.length ||
+    plan.reviewedDirection === note
+  )
+    return plan.route;
+  const route = [...plan.route];
+  for (const part of note.split(/[,，.!?。;\n]+|(?<=하고)\s+/u)) {
+    const numbered = part.match(/(?<!\d)([1-8])\s*(?:번|컷|장면)/u);
+    const index = /마지막|마무리|엔딩|끝\s*(컷|장면)/u.test(part)
+      ? route.length - 1
+      : /첫|시작|오프닝/u.test(part)
+        ? 0
+        : numbered
+          ? Number(numbered[1]) - 1
+          : -1;
+    if (index < 0 || index >= route.length || plan.locked[index]) continue;
+    const compact = part.replaceAll(/\s/g, '');
+    const names = choices.filter((place) =>
+      compact.includes(place.replaceAll(/\s/g, ''))
+    );
+    const hits = names.length
+      ? names
+      : choices.filter((place) => {
+          const short = place
+            .replace(/^\S+\s+/, '')
+            .replace(/(해수욕장|해변| 일원)$/, '')
+            .replaceAll(/\s/g, '');
+          return short.length >= 2 && compact.includes(short);
+        });
+    if (hits.length !== 1) continue;
+    const from = route.indexOf(hits[0]);
+    if (from >= 0 && plan.locked[from]) continue;
+    if (from >= 0) route[from] = route[index];
+    route[index] = hits[0];
+  }
+  return route;
 }
 
 export function exchangeStops(

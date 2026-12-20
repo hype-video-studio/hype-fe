@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   describeRoute,
+  directedRoute,
   initialPlan,
   validatePlan,
   exchangeStops
@@ -39,6 +40,50 @@ it('keeps locked places intact and changes only the requested stop', () => {
     '모래'
   ]);
   expect(draft.route).toEqual(idea.itinerary);
+});
+
+it('previews a requested opening, numbered stop and ending using only approved destinations', () => {
+  const draft = initialPlan(idea);
+  const note = '첫 장면은 전망대, 2번 컷은 시장. 마지막은 바다로 마무리해 줘';
+  expect(directedRoute(draft, idea, note)).toEqual([
+    '전망대',
+    '시장',
+    '항구',
+    '바다'
+  ]);
+  expect(draft.route).toEqual(idea.itinerary);
+  expect(directedRoute(draft, idea, '첫 장면은 없는 곳')).toEqual(draft.route);
+  expect(directedRoute(draft, idea, '마지막은 시장과 모래')).toEqual(
+    draft.route
+  );
+  expect(
+    directedRoute({ ...draft, reviewedDirection: note }, idea, note)
+  ).toEqual(draft.route);
+  draft.locked[0] = true;
+  expect(directedRoute(draft, idea, note)).toEqual([
+    '바다',
+    '시장',
+    '항구',
+    '모래'
+  ]);
+});
+
+it('can swap the same two existing stops and accepts an unambiguous short name', () => {
+  const stops = ['경주 불국사', '경주 첨성대', '월정교', '경주 보문관광단지'];
+  const saved = {
+    ...idea,
+    itinerary: stops,
+    treatment: { ...idea.treatment, choices: stops }
+  };
+  const note = '월정교로 시작하고 마지막은 첨성대';
+  const preview = directedRoute(initialPlan(saved), saved, note);
+  expect(preview).toEqual([
+    '월정교',
+    '경주 보문관광단지',
+    '경주 불국사',
+    '경주 첨성대'
+  ]);
+  expect(new Set(preview).size).toEqual(4);
 });
 
 it('keeps a valid local selection and ignores changed or broken browser data', () => {
