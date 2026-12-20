@@ -98,3 +98,15 @@ it('blocks duplicate submissions until navigation has settled', async () => {
   expect(await saved).toBe(true);
   expect(flow.post).toHaveBeenCalledTimes(1);
 });
+
+it('offers an alternative without saving or submitting a second topic', async () => {
+  const flow = composer({
+    error: '맛집 추천은 지원하지 않아요.',
+    suggestion: '서울 먹거리 골목'
+  });
+  expect(await flow.submit()).toBeFalsy();
+  expect(flow.suggestion.value).toBe('서울 먹거리 골목');
+  expect(flow.post).toHaveBeenCalledTimes(1);
+  expect(flow.needsEntry.value).toBe(false);
+  expect(push).not.toHaveBeenCalled();
+});

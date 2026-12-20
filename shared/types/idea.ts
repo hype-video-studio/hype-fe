@@ -26,4 +26,5 @@ export type Treatment = {
   choices: string[];
   photos: Record<string, number>;
   placeholders: boolean;
+  sequence?: { scene: string; motion: string }[];
 };

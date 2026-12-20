@@ -6,8 +6,13 @@ import { connectionError } from '~/utils/localSession';
 export function useStartFlow(source: 'composer' | 'example') {
   const router = useRouter();
   const { offline, entry, prepareSave } = useWorkspaceAccess();
-  const result = inject<{ source: string; error: string }>('flow-form-result');
+  const result = inject<{ source: string; error: string; suggestion?: string }>(
+    'flow-form-result'
+  );
   const error = ref(result?.source === source ? result.error : '');
+  const suggestion = ref(
+    result?.source === source ? result.suggestion : undefined
+  );
   const pending = ref(false);
   const needsEntry = ref(false);
   const savedHref = ref('');
@@ -20,6 +25,7 @@ export function useStartFlow(source: 'composer' | 'example') {
     );
     pending.value = true;
     error.value = '';
+    suggestion.value = undefined;
     needsEntry.value = false;
     savedHref.value = '';
     let href: string;
@@ -38,7 +44,10 @@ export function useStartFlow(source: 'composer' | 'example') {
         if ('error' in result) {
           if ('sessionRequired' in result && result.sessionRequired && offline)
             needsEntry.value = true;
-          else error.value = result.error ?? '';
+          else {
+            error.value = result.error ?? '';
+            if ('suggestion' in result) suggestion.value = result.suggestion;
+          }
           return;
         }
         if (typeof result.id !== 'string' || !result.id.trim())
@@ -60,5 +69,14 @@ export function useStartFlow(source: 'composer' | 'example') {
       pending.value = false;
     }
   }
-  return { error, pending, submit, needsEntry, offline, entry, savedHref };
+  return {
+    error,
+    suggestion,
+    pending,
+    submit,
+    needsEntry,
+    offline,
+    entry,
+    savedHref
+  };
 }

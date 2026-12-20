@@ -4,9 +4,11 @@ import { PenLine, X } from '@lucide/vue';
 import {
   durationConflict,
   asThirtySeconds,
-  needsDestination,
-  destinationError
+  isTopicError,
+  topicIssue,
+  type TopicNotice as Notice
 } from '#shared/prompt';
+import TopicNotice from './TopicNotice.vue';
 const notice = useId();
 
 const props = defineProps<{
@@ -14,6 +16,7 @@ const props = defineProps<{
   prompt: string;
   busy: boolean;
   showLabel?: boolean;
+  savedNotice?: Notice | null;
 }>();
 const {
   public: { apiBaseUrl }
@@ -25,7 +28,8 @@ const value = ref(props.prompt),
   error = ref(''),
   saving = ref(false);
 const conflict = computed(() => durationConflict(value.value));
-const rejectedTopic = computed(() => error.value === destinationError);
+const rejectedTopic = computed(() => isTopicError(error.value));
+const suggestion = ref<string>();
 const key = 'hype-revise:' + props.id;
 onMounted(() => {
   try {
@@ -36,6 +40,7 @@ onMounted(() => {
 });
 watch(value, (text) => {
   error.value = '';
+  suggestion.value = undefined;
   try {
     if (text === props.prompt) sessionStorage.removeItem(key);
     else
@@ -46,7 +51,9 @@ watch(value, (text) => {
   } catch {}
 });
 async function open() {
-  error.value = '';
+  const saved = value.value === props.prompt ? props.savedNotice : null;
+  error.value = saved?.error ?? '';
+  suggestion.value = saved?.suggestion;
   editing.value = true;
   await nextTick();
   modal.value?.showModal();
@@ -73,8 +80,10 @@ async function submit() {
         body: JSON.stringify({ prompt, previous: props.prompt })
       }
     );
-    if (await needsDestination(result)) {
-      error.value = destinationError;
+    const issue = await topicIssue(result);
+    if (issue) {
+      error.value = issue.error;
+      suggestion.value = issue.suggestion;
       saving.value = false;
       field.value?.focus();
       return;
@@ -146,14 +155,16 @@ async function submit() {
         required
         maxlength="2000"
       />
-      <p
+      <TopicNotice
         v-if="rejectedTopic"
         :id="notice"
-        role="alert"
-        class="text-[15px] leading-relaxed break-keep text-amber-200"
-      >
-        {{ error }}
-      </p>
+        :message="error"
+        :suggestion="suggestion"
+        @use="
+          value = $event;
+          field?.focus();
+        "
+      />
       <p v-if="conflict" role="alert" class="text-sm text-amber-100">
         지금은 30초 영상만 만들 수 있어요.
         <button

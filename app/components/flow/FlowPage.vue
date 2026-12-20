@@ -18,6 +18,7 @@ if (data.value && 'redirect' in data.value)
     :id="id"
     :initial="data.view"
     :initial-ideas="data.ideas"
+    :saved-notice="data.savedNotice"
     :editing="editing"
   />
 </template>

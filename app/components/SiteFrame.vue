@@ -5,10 +5,9 @@ const {
 } = useRuntimeConfig();
 const shareImage = new URL('/opengraph-image.jpg', appUrl).href;
 useSeoMeta({ ogImage: shareImage, twitterImage: shareImage });
-const formResult = useState<{ source: string; error: string } | undefined>(
-  'submitted-flow',
-  () => useRequestEvent()?.context.flowForm
-);
+const formResult = useState<
+  { source: string; error: string; suggestion?: string } | undefined
+>('submitted-flow', () => useRequestEvent()?.context.flowForm);
 provide('flow-form-result', formResult.value);
 const { data: email } = await useFetch('/api/account');
 </script>

@@ -3,7 +3,7 @@ import { ref, computed, watch, onMounted, nextTick, onUnmounted } from 'vue';
 import { ArrowLeft, Plus, Music2, VolumeX } from '@lucide/vue';
 import type { Idea } from '#shared/types/idea';
 import type { Selection } from '#shared/studio';
-import { destinationError, directionError } from '#shared/prompt';
+import { isTopicError, directionError, type TopicNotice } from '#shared/prompt';
 import {
   describeRoute,
   directedRoute,
@@ -22,6 +22,7 @@ const props = defineProps<{
   ideas: Idea[] | null;
   pending: boolean;
   error: string;
+  savedNotice?: TopicNotice | null;
 }>();
 const emit = defineEmits<{
   choose: [selection: Selection];
@@ -165,7 +166,8 @@ async function pick(i: number) {
   heading.value?.closest('main')?.scrollTo({ top: 0 });
 }
 function submit() {
-  if (!choice.value || !plan.value || props.pending) return;
+  if (!choice.value || !plan.value || props.pending || props.savedNotice)
+    return;
   audio.value?.pause();
   const saved = props.ideas?.[picked.value];
   if (!saved) return;
@@ -183,13 +185,30 @@ function submit() {
 <template>
   <div ref="heading" class="dark flex min-w-0 flex-1 flex-col">
     <div
+      v-if="ideas && savedNotice"
+      class="mx-auto my-3 max-w-2xl text-center text-sm leading-relaxed break-keep"
+    >
+      <p role="alert" class="text-amber-200">{{ savedNotice.error }}</p>
+      <p class="my-2 text-slate-200">
+        기존 기획안은 그대로 보관했어요. 주제를 수정하면 새 기획안을 받을 수
+        있어요.
+      </p>
+      <RevisePrompt
+        :id="id"
+        :prompt="prompt"
+        :busy="pending"
+        :saved-notice="savedNotice"
+        show-label
+      />
+    </div>
+    <div
       v-if="!ideas && error"
       role="alert"
       class="grid justify-items-center gap-4 py-12"
     >
       <p>{{ error }}</p>
       <button
-        v-if="error !== destinationError"
+        v-if="!isTopicError(error)"
         class="hype-secondary"
         @click="emit('retry')"
       >
@@ -200,6 +219,7 @@ function submit() {
         :id="id"
         :prompt="prompt"
         :busy="pending"
+        :saved-notice="savedNotice"
         show-label
       />
     </div>
@@ -213,7 +233,7 @@ function submit() {
       >
         <template #topicAction>
           <RevisePrompt
-            v-if="ideas && ready"
+            v-if="ideas && ready && !savedNotice"
             :id="id"
             :prompt="prompt"
             :busy="pending"
@@ -379,7 +399,7 @@ function submit() {
           <button
             type="button"
             class="hype-primary"
-            :disabled="pending"
+            :disabled="pending || !!savedNotice"
             @click="submit"
           >
             {{ pending ? '대본 준비 중…' : '대본 편집 시작' }}
@@ -391,7 +411,7 @@ function submit() {
       class="mx-auto mt-auto flex w-full max-w-3xl items-start justify-center gap-2 pt-6"
     >
       <PlanDirection
-        v-if="ideas && ready"
+        v-if="ideas && ready && !savedNotice"
         v-model="direction"
         class="flex-1"
         :example="noteExample"

@@ -16,9 +16,10 @@ import StudioEditor from '~/components/editor/StudioEditor.vue';
 import { useVisiblePolling } from '~/composables/useVisiblePolling';
 import type { Idea } from '#shared/types/idea';
 import {
-  destinationError,
+  isTopicError,
   directionError,
-  needsDestination,
+  topicIssue,
+  type TopicNotice,
   travelIssue
 } from '#shared/prompt';
 import {
@@ -44,6 +45,7 @@ const props = defineProps<{
   id: string;
   initial: StudioView;
   initialIdeas?: Idea[] | null;
+  savedNotice?: TopicNotice | null;
   editing?: boolean;
 }>();
 const router = useRouter();
@@ -75,6 +77,7 @@ const audio = shallowRef<AudioMode | null>(
   props.initial.selection?.audioMode ?? null
 );
 const ideas = shallowRef<Idea[] | null>(props.initialIdeas ?? null);
+const topicProblem = shallowRef<TopicNotice | null>(null);
 const pending = shallowRef(false);
 const error = shallowRef('');
 const uploading = shallowRef(false);
@@ -119,8 +122,12 @@ onMounted(() =>
             timer = setTimeout(load, 2000);
             return;
           }
-          if (await needsDestination(response)) {
-            if (!controller.signal.aborted) error.value = destinationError;
+          const notice = await topicIssue(response);
+          if (notice) {
+            if (!controller.signal.aborted) {
+              topicProblem.value = notice;
+              error.value = notice.error;
+            }
             return;
           }
           if (response.status === 429) {
@@ -645,6 +652,7 @@ async function changeVideoVersion(
     :id="id"
     :prompt="view.prompt"
     :ideas="ideas"
+    :saved-notice="savedNotice ?? topicProblem"
     :pending="pending"
     :error="error"
     @choose="request('script', $event)"
@@ -731,7 +739,7 @@ async function changeVideoVersion(
       ><div v-if="error" role="alert" class="py-10 text-center">
         <p>{{ error }}</p>
         <button
-          v-if="error !== destinationError"
+          v-if="!isTopicError(error)"
           type="button"
           class="mt-3 rounded-lg bg-white/10 px-4 py-2"
           @click="
@@ -761,7 +769,7 @@ async function changeVideoVersion(
     />
     <div v-else-if="error" class="mx-auto mt-auto w-full max-w-3xl pt-6">
       <ChatComposer
-        :busy="pending || waiting || (!ideas && error !== destinationError)"
+        :busy="pending || waiting || (!ideas && !isTopicError(error))"
       />
     </div>
   </div>

@@ -105,7 +105,27 @@ export function exchangeStops(
   return { ...plan, route };
 }
 
-// Matches the server's local storyboard title. The original card still identifies the saved choice.
+// Keep the fallback shots aligned with LocalStoryboards.
+const replacementShots = [
+  {
+    scene: '장소를 알아볼 수 있는 특징을 담아요.',
+    motion: '눈높이에서 천천히 시야를 넓혀요.'
+  },
+  {
+    scene: '표면의 질감이나 무늬를 가까이 담아요.',
+    motion: '가까이 다가가 화면을 잠시 고정해요.'
+  },
+  {
+    scene: '빛이나 색이 달라지는 부분을 찾아요.',
+    motion: '시선을 한 지점에 두고 짧게 멈춰요.'
+  },
+  {
+    scene: '장소의 전체 모습을 한눈에 보여 주세요.',
+    motion: '천천히 물러나면서 마지막 2초에 여백을 남겨요.'
+  }
+];
+
+// Matches the server's local storyboard. The original card still identifies the saved choice.
 export function describeRoute(idea: Idea, route?: string[]): Idea {
   const previous = idea.itinerary;
   if (
@@ -116,13 +136,29 @@ export function describeRoute(idea: Idea, route?: string[]): Idea {
     route.every((p, i) => p === previous[i])
   )
     return idea;
-  const focus =
-    route[0] !== previous[0]
-      ? route[0]
-      : route.at(-1) !== previous.at(-1)
-        ? route.at(-1)
-        : null;
-  const title = focus ? `${focus} · ${idea.treatment.style}` : idea.title;
+  let treatment = idea.treatment;
+  const firstChanged = route[0] !== previous[0];
+  const focus = firstChanged
+    ? route[0]
+    : route.at(-1) !== previous.at(-1)
+      ? route.at(-1)
+      : null;
+  const title = focus ? `${focus} · ${treatment.style}` : idea.title;
+  let hook = idea.hook.replaceAll(previous[0], () => route[0]);
+  const originalSequence = treatment.sequence;
+  if (route.length < 3 && originalSequence?.length === 4) {
+    const shotsPerPlace = originalSequence.length / route.length;
+    const sequence = route.flatMap((place, index) => {
+      const previousIndex = previous.indexOf(place);
+      const shots = previousIndex < 0 ? replacementShots : originalSequence;
+      const start = (previousIndex < 0 ? index : previousIndex) * shotsPerPlace;
+      return shots.slice(start, start + shotsPerPlace);
+    });
+    hook = `${route[0]} · ${sequence[0].scene}`;
+    treatment = { ...treatment, sequence };
+  } else if (firstChanged && idea.hook.startsWith(previous[0] + ' · ')) {
+    hook = `${route[0]} · ${replacementShots[0].scene}`;
+  }
   function line(text: string) {
     const i = previous!.findIndex((stop) => text.startsWith(stop));
     return i < 0 ? text : route![i] + text.slice(previous![i].length);
@@ -131,7 +167,8 @@ export function describeRoute(idea: Idea, route?: string[]): Idea {
   return {
     ...idea,
     title,
-    hook: idea.hook.replaceAll(previous[0], () => route[0]),
+    hook,
+    treatment,
     itinerary: route,
     lyrics: lyrics
       ? {

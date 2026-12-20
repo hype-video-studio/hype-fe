@@ -1,5 +1,6 @@
 import type { StudioView } from '#shared/studio';
 import type { Idea } from '#shared/types/idea';
+import { topicNotice } from '#shared/prompt';
 
 export default defineEventHandler(async (event) => {
   const {
@@ -26,11 +27,18 @@ export default defineEventHandler(async (event) => {
       return { redirect: '/flow/' + encodeURIComponent(id) };
     if (editing !== 'true' && view.selection)
       return { redirect: '/edit?flow=' + encodeURIComponent(id) };
-    const ideas =
+    const flow =
       editing === 'true'
         ? null
-        : (await load<{ ideas: Idea[] | null }>(url)).ideas;
-    return { view, ideas };
+        : await load<{
+            ideas: Idea[] | null;
+            topicIssue?: { code: string; suggestion?: string };
+          }>(url);
+    return {
+      view,
+      ideas: flow?.ideas ?? null,
+      savedNotice: topicNotice(flow?.topicIssue)
+    };
   } catch (error) {
     if (
       error &&

@@ -4,8 +4,9 @@ import { ArrowUp, LoaderCircle } from '@lucide/vue';
 import {
   durationConflict,
   asThirtySeconds,
-  destinationError
+  isTopicError
 } from '#shared/prompt';
+import TopicNotice from './TopicNotice.vue';
 import { useStartFlow } from '~/composables/useStartFlow';
 const props = defineProps<{
   busy: boolean;
@@ -13,8 +14,16 @@ const props = defineProps<{
   seed?: string;
   label?: string;
 }>();
-const { error, pending, submit, needsEntry, offline, entry, savedHref } =
-  useStartFlow('composer');
+const {
+  error,
+  suggestion,
+  pending,
+  submit,
+  needsEntry,
+  offline,
+  entry,
+  savedHref
+} = useStartFlow('composer');
 const field = useId(),
   box = ref<HTMLTextAreaElement>();
 const key = 'hype-prompt:v2';
@@ -29,7 +38,7 @@ onBeforeUnmount(() =>
   smallScreen?.removeEventListener('change', resizePlaceholder)
 );
 const conflict = computed(() => durationConflict(value.value));
-const rejectedTopic = computed(() => error.value === destinationError);
+const rejectedTopic = computed(() => isTopicError(error.value));
 const loginPrompt = ref(false);
 const storageFailed = ref(false);
 const accessLink = ref<HTMLAnchorElement>();
@@ -59,6 +68,7 @@ onMounted(() => {
       loginPrompt.value = false;
       savedHref.value = '';
       error.value = '';
+      suggestion.value = undefined;
       remember();
     },
     { flush: 'sync' }
@@ -152,14 +162,14 @@ defineExpose({ setTopic, useExample });
         <ArrowUp v-else class="size-4.5" :strokeWidth="2.5" />
       </button>
     </div>
-    <p
+    <TopicNotice
       v-if="rejectedTopic"
       :id="field + '-notice'"
-      role="alert"
-      class="mt-2 px-2 text-center text-[15px] leading-relaxed font-medium break-keep text-amber-200"
-    >
-      {{ error }}
-    </p>
+      :message="error"
+      :suggestion="suggestion"
+      class="mt-2 px-2 text-center"
+      @use="useExample"
+    />
     <p v-if="conflict" role="alert" class="mt-2 text-sm text-amber-200">
       {{ conflict }}를 요청하셨어요. 지금은 30초 영상을 만들 수 있어요.
       <button

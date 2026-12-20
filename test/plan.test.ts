@@ -133,3 +133,66 @@ it('uses the selected first and last stops without changing the identity of the 
   expect(original.title).toBe('바다로');
   expect(describeRoute(original, idea.itinerary)).toBe(original);
 });
+
+const closeUps = [
+  { scene: '파도를 담아요.', motion: '흐름을 따라가요.' },
+  { scene: '물결을 가까이 담아요.', motion: '시선을 고정해요.' },
+  { scene: '나뭇잎을 담아요.', motion: '위로 움직여요.' },
+  { scene: '숲의 풍경을 담아요.', motion: '뒤로 물러나요.' }
+];
+
+it('moves the original close-up shots with their place when the route is reordered', () => {
+  const original = {
+    ...idea,
+    itinerary: ['바다', '숲'],
+    treatment: { ...idea.treatment, sequence: closeUps }
+  };
+  const revised = describeRoute(original, ['숲', '바다']);
+  expect(revised.kind).toBe(original.kind);
+  expect(revised.title).toBe('숲 · 걷기');
+  expect(revised.hook).toBe('숲 · 나뭇잎을 담아요.');
+  expect(revised.treatment?.sequence).toEqual([
+    closeUps[2],
+    closeUps[3],
+    closeUps[0],
+    closeUps[1]
+  ]);
+  expect(original.treatment.sequence).toBe(closeUps);
+});
+
+it.each([
+  { before: ['바다'], after: ['전망대'], count: 4, kept: [] },
+  {
+    before: ['바다', '숲'],
+    after: ['전망대', '숲'],
+    count: 2,
+    kept: closeUps.slice(2)
+  }
+])(
+  'uses place-neutral shots for the new first stop of $after',
+  ({ before, after, count, kept }) => {
+    const original = {
+      ...idea,
+      itinerary: before,
+      treatment: { ...idea.treatment, sequence: closeUps }
+    };
+    const revised = describeRoute(original, after);
+    const sequence = revised.treatment?.sequence;
+    expect(revised.hook).toBe('전망대 · 장소를 알아볼 수 있는 특징을 담아요.');
+    expect(sequence).toHaveLength(4);
+    expect(sequence?.[0]).toEqual({
+      scene: '장소를 알아볼 수 있는 특징을 담아요.',
+      motion: '눈높이에서 천천히 시야를 넓혀요.'
+    });
+    expect(sequence?.slice(count)).toEqual(kept);
+    expect(sequence?.slice(0, count)).not.toEqual(closeUps.slice(0, count));
+  }
+);
+
+it('uses a place-neutral legacy hook only when its first stop changes', () => {
+  const original = { ...idea, hook: '바다 · 음식이 나오는 모습을 담아요.' };
+  const revised = describeRoute(original, ['시장', '숲', '항구', '모래']);
+  expect(revised.hook).toBe('시장 · 장소를 알아볼 수 있는 특징을 담아요.');
+  const lastChanged = describeRoute(original, ['바다', '숲', '항구', '시장']);
+  expect(lastChanged.hook).toBe(original.hook);
+});

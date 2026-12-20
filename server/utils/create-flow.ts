@@ -1,8 +1,4 @@
-import {
-  destinationError,
-  durationConflict,
-  needsDestination
-} from '#shared/prompt';
+import { durationConflict, topicIssue } from '#shared/prompt';
 import type { H3Event } from 'h3';
 export async function createFlow(event: H3Event, value: unknown) {
   const {
@@ -30,7 +26,8 @@ export async function createFlow(event: H3Event, value: unknown) {
       body: JSON.stringify({ prompt })
     });
     if (response.status === 401) return loginError;
-    if (await needsDestination(response)) return { error: destinationError };
+    const notice = await topicIssue(response);
+    if (notice) return notice;
     if (!response.ok) throw new Error();
 
     const result = await response.json();

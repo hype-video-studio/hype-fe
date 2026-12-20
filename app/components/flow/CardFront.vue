@@ -71,7 +71,8 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
           class="mt-2 text-[13px] leading-relaxed text-pretty break-keep text-white/70"
           >{{
             number && idea.itinerary?.length
-              ? idea.itinerary.join(' → ')
+              ? idea.itinerary.join(' → ') +
+                (idea.treatment?.sequence?.length ? ' · 4컷' : '')
               : idea.hook
           }}</span
         ><span

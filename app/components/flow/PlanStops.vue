@@ -74,7 +74,9 @@ function toggle(i: number) {
     class="min-w-0"
   >
     <div class="mb-1 flex flex-wrap items-center justify-between gap-x-5">
-      <h2 id="stops-title" class="text-lg font-bold">장면 순서</h2>
+      <h2 id="stops-title" class="text-lg font-bold">
+        {{ idea.treatment?.sequence?.length ? '촬영 장소' : '장면 순서' }}
+      </h2>
       <div class="flex items-center gap-3 text-sm">
         <button
           type="button"
@@ -96,6 +98,12 @@ function toggle(i: number) {
         </button>
       </div>
     </div>
+    <p
+      v-if="idea.treatment?.sequence?.length"
+      class="mb-2 text-sm text-slate-300"
+    >
+      장소 {{ plan.route.length }}곳을 서로 다른 구도로 나눠 4컷을 만들어요.
+    </p>
     <ol class="grid gap-2">
       <li
         v-for="(stop, i) in plan.route"
