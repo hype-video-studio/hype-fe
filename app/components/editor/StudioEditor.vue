@@ -1188,7 +1188,10 @@ const generationPercent = computed(() => {
   return Math.floor(total / indices.length);
 });
 const generatedMusic = computed(
-  () => !props.view.uploadedAudio && props.selection.audioMode !== 'SILENT'
+  () =>
+    !props.view.uploadedAudio &&
+    props.selection.audioMode !== 'SILENT' &&
+    (!props.view.localMode || complete.value)
 );
 const lyrics = computed(
   () => props.selection.audioMode === 'VOCAL' && generatedMusic.value
@@ -1917,6 +1920,8 @@ async function dropMediaFiles(event: DragEvent) {
         <StudioAudioMedia
           v-if="showAudioMedia"
           :url="url"
+          :key="url"
+          :local="view.localMode"
           :topic="view.prompt || script?.title || ''"
           :original-label="originalLabel"
           :editor="audioEditor"
@@ -2609,13 +2614,10 @@ async function dropMediaFiles(event: DragEvent) {
               수 있어요.
             </span>
             {{ materials }} · 30초 ·
-            {{
-              view.uploadedAudio
-                ? '내 MP3'
-                : selection.audioMode === 'SILENT'
-                  ? '무음'
-                  : '기본 연주곡 포함 예정'
-            }}<br /><template v-if="readyCards && editable"
+            {{ view.uploadedAudio ? '내 MP3' : '원본 무음'
+            }}<span v-if="audioEditor.draft.clips.length">
+              · 음악 트랙은 편집본에 포함돼요.</span
+            ><br /><template v-if="readyCards && editable"
               >사진을 올리지 않으면 글자 카드가 영상에 나와요.</template
             >
             <template v-else
@@ -2882,13 +2884,7 @@ async function dropMediaFiles(event: DragEvent) {
               :time="storyboardTime"
               :running="playing"
               :volume="audioEditor.draft.keepOriginal ? volume : 0"
-              :audio="
-                view.uploadedAudio
-                  ? url + '/audio'
-                  : generatedMusic
-                    ? '/media/edit/travel.m4a'
-                    : null
-              "
+              :audio="view.uploadedAudio ? url + '/audio' : null"
               @failure="markPhotoFailed(previewPhoto)" />
             <template v-else-if="hasPhoto(previewPhoto)"
               ><img
@@ -3563,12 +3559,10 @@ async function dropMediaFiles(event: DragEvent) {
                 : view.uploadedAudio
                   ? '업로드한 MP3'
                   : generatedMusic
-                    ? selection.audioMode === 'VOCAL'
-                      ? view.localMode
-                        ? '연주곡 · 가사는 메모'
-                        : '가사 있는 노래'
-                      : view.localMode
-                        ? '기본 연주곡'
+                    ? view.localMode
+                      ? '원본 배경음악'
+                      : selection.audioMode === 'VOCAL'
+                        ? '가사 있는 노래'
                         : '배경음악'
                     : '원본 무음'
             }}</span

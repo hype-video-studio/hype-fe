@@ -11,6 +11,7 @@ import {
 
 const props = defineProps<{
   url: string;
+  local?: boolean;
   topic: string;
   originalLabel: string | null;
   editor: AudioEditor;
@@ -68,7 +69,11 @@ function place(id: string) {
       "
     >
       <Upload :size="13" aria-hidden="true" />
-      {{ editor.operation === 'upload' ? '음악 올리는 중…' : 'MP3·WAV 올리기' }}
+      {{
+        editor.operation === 'upload'
+          ? '음악 올리는 중…'
+          : '내 음악 올리기 · MP3·WAV'
+      }}
       <input
         aria-label="음악 파일 올리기"
         type="file"
@@ -80,6 +85,7 @@ function place(id: string) {
       />
     </label>
     <DeviceMusic
+      :local-url="local ? url : undefined"
       :topic="topic"
       :editor="editor"
       :original-label="originalLabel"
@@ -102,7 +108,7 @@ function place(id: string) {
       v-if="editor.ready && editor.media.length === 0"
       class="px-1 text-xs text-(--edit-secondary)"
     >
-      음악 파일을 여기에 놓거나 위 버튼으로 올리세요.
+      올린 곡은 ‘재생 위치에 추가’를 누르면 음악 트랙에 들어가요.
     </p>
     <ul aria-label="음악 미디어" class="space-y-2">
       <li

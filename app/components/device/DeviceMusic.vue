@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, proxyRefs, ref, shallowRef } from 'vue';
 import { Music2, Download } from '@lucide/vue';
 import { useDeviceTask } from '~/composables/useDeviceAI';
+import { useLocalMusic } from '~/composables/useLocalMusic';
 import type { AudioEditor } from '~/composables/useAudioEditor';
 import { scores, type ScoreConfig } from '~/utils/device/presets';
 import { matchedThemes } from '~/utils/device/writing';
@@ -11,6 +12,7 @@ import DeviceRun from './DeviceRun.vue';
 
 const props = defineProps<{
   topic: string;
+  localUrl?: string;
   editor: AudioEditor;
   originalLabel: string | null;
   disabled: boolean;
@@ -24,7 +26,7 @@ const style = ref(-1);
 const prompt = ref('');
 const percussion = ref(true);
 const keep = ref(true);
-const rendering = ref(false);
+const synthesizing = ref(false);
 const saving = ref(false);
 const error = ref('');
 const player = ref<HTMLAudioElement>();
@@ -34,6 +36,26 @@ const preview = shallowRef<{
   style: number;
   drums: boolean;
 }>();
+const local = proxyRefs(
+  useLocalMusic(
+    () => props.localUrl,
+    (file, index, drums) => {
+      clearPreview();
+      style.value = index;
+      percussion.value = drums;
+      preview.value = {
+        style: index,
+        drums,
+        url: URL.createObjectURL(file),
+        file
+      };
+    }
+  )
+);
+const rendering = computed(
+  () => synthesizing.value || local.busy || !!local.running
+);
+const switchedOff = computed(() => ai.settings.value.mode === 'off');
 let worker: Worker | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const room = computed(
@@ -43,6 +65,19 @@ const room = computed(
       (track) =>
         !props.editor.draft.clips.some((clip) => audioTrack(clip) === track)
     )
+);
+const stored = computed(() =>
+  props.localUrl && preview.value
+    ? props.editor.media.find((item) => item.name === preview.value?.file.name)
+    : undefined
+);
+const placed = computed(
+  () =>
+    !!stored.value &&
+    props.editor.draft.clips.some((clip) => clip.mediaId === stored.value?.id)
+);
+const canAdd = computed(() =>
+  stored.value ? room.value && !placed.value : props.editor.media.length < 12
 );
 const applying = computed(
   () =>
@@ -55,7 +90,7 @@ function stop() {
   worker?.terminate();
   worker = undefined;
   clearTimeout(timer);
-  rendering.value = false;
+  synthesizing.value = false;
 }
 function clearPreview() {
   stop();
@@ -65,6 +100,7 @@ function clearPreview() {
   error.value = '';
 }
 function close() {
+  local.close();
   clearPreview();
   job.clear();
 }
@@ -73,15 +109,24 @@ function open() {
   emit('pause');
   close();
   prompt.value = props.topic.trim().slice(0, 240);
-  style.value = -1;
+  style.value =
+    props.localUrl && !(enabled.value && ai.installed.value.ideas)
+      ? matchedThemes(prompt.value, [])[0]
+      : -1;
   percussion.value = true;
   keep.value =
     props.originalLabel !== '원본 배경음악' && props.editor.draft.keepOriginal;
   modal.value?.open();
-  void ai.check();
+  if (props.localUrl) void local.open();
+  if (enabled.value) void ai.check();
 }
 function render(index: number) {
   clearPreview();
+  if (props.localUrl) {
+    if (!switchedOff.value)
+      void local.submit(scores[index].name, percussion.value);
+    return;
+  }
   const config: ScoreConfig = {
     index,
     seed: crypto.getRandomValues(new Uint32Array(1))[0],
@@ -98,7 +143,7 @@ function render(index: number) {
       { type: 'module', name: 'hype-score' }
     );
     worker = task;
-    rendering.value = true;
+    synthesizing.value = true;
     timer = setTimeout(fail, 18000);
     task.onmessage = ({ data }: MessageEvent<Blob>) => {
       if (worker !== task) return;
@@ -139,12 +184,12 @@ async function make() {
 }
 async function add() {
   const current = preview.value;
-  if (!current || applying.value || props.editor.media.length >= 12) return;
+  if (!current || applying.value || !canAdd.value) return;
   player.value?.pause();
   saving.value = true;
   try {
-    const added = await props.editor.upload([current.file]);
-    const asset = added?.[0];
+    const asset =
+      stored.value ?? (await props.editor.upload([current.file]))?.[0];
     if (!asset) {
       error.value =
         props.editor.error || '음악을 추가하지 못했어요. 다시 시도해 주세요.';
@@ -174,21 +219,27 @@ async function add() {
 
 <template>
   <button
-    v-if="enabled"
+    v-if="localUrl || enabled"
     type="button"
     class="mb-2 inline-flex min-h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs text-[#8bc7ff] hover:bg-white/10 disabled:opacity-40"
     :disabled="disabled || !editor.ready"
     @click="open"
   >
-    <Music2 :size="14" aria-hidden="true" />배경음악 만들기
+    <Music2 :size="14" aria-hidden="true" />{{
+      localUrl ? 'AI 음악 만들기' : '배경음악 만들기'
+    }}
   </button>
   <DeviceDialog
     ref="modal"
-    title="30초 배경음악"
+    :title="localUrl ? 'AI 음악 만들기' : '30초 배경음악'"
     :locked="saving"
     @closed="close"
   >
-    <p class="leading-relaxed text-zinc-300">
+    <p v-if="localUrl" class="leading-relaxed text-zinc-300">
+      이 PC의 ACE-Step이 선택한 스타일로 30초 배경음악을 만들어요. 미리 듣고
+      마음에 들면 영상에 추가하세요.
+    </p>
+    <p v-else class="leading-relaxed text-zinc-300">
       AI가 주제에 어울리는 스타일을 고르면 브라우저가 악기 소리를 합성해요.
       원하는 스타일을 직접 골라도 돼요.
     </p>
@@ -219,7 +270,7 @@ async function add() {
             job.clear();
           "
         >
-          <option :value="-1">AI 추천</option>
+          <option v-if="enabled" :value="-1">AI 스타일 추천</option>
           <option v-for="(score, i) in scores" :key="score.name" :value="i">
             {{ score.name }} · {{ score.bpm }} BPM
           </option>
@@ -236,10 +287,58 @@ async function add() {
       </label>
     </div>
     <DeviceRun v-if="style === -1" :job="job" />
-    <p v-if="rendering" role="status" class="text-zinc-300">
+    <template v-if="localUrl">
+      <div v-if="local.running" class="grid gap-2">
+        <p role="status" class="text-blue-200">
+          {{ local.running.style }} · 생성 중 · {{ local.running.seconds }}초
+          경과
+        </p>
+        <p class="text-[13px] text-zinc-300">
+          이 창을 닫고 편집해도 돼요. 음악 탭에서 ‘AI 음악 만들기’를 다시 열면
+          진행 상태와 결과를 볼 수 있어요.
+        </p>
+        <button
+          type="button"
+          class="hype-secondary justify-self-end"
+          :disabled="local.busy"
+          @click="local.submit()"
+        >
+          생성 중단
+        </button>
+      </div>
+      <p v-else-if="local.busy" role="status" class="text-zinc-300">
+        음악 작업 확인 중…
+      </p>
+      <p v-else-if="switchedOff" class="text-amber-200">
+        ‘내 PC AI 모델’에서 로컬 AI를 켜 주세요.
+      </p>
+      <p
+        v-else-if="!preview && !local.blocked"
+        class="text-[13px] text-zinc-300"
+      >
+        CPU로 생성해 몇 분 걸릴 수 있어요. 외부 전송과 추가 비용은 없어요.
+      </p>
+      <p
+        v-if="local.error || local.blocked"
+        role="alert"
+        class="text-amber-200"
+      >
+        {{ local.error || local.blocked }}
+        <button
+          v-if="!local.running"
+          type="button"
+          class="underline"
+          :disabled="local.busy"
+          @click="local.open"
+        >
+          다시 확인
+        </button>
+      </p>
+    </template>
+    <p v-else-if="rendering" role="status" class="text-zinc-300">
       30초 연주를 만들고 있어요.
     </p>
-    <p v-if="style !== -1" class="text-xs text-zinc-300">
+    <p v-else-if="style !== -1" class="text-xs text-zinc-300">
       직접 고른 스타일은 모델을 불러오지 않고 바로 연주해요.
     </p>
     <p v-if="error" role="alert" class="text-amber-200">{{ error }}</p>
@@ -249,15 +348,20 @@ async function add() {
           <div>
             <h3 class="font-semibold">{{ scores[preview.style].name }}</h3>
             <p class="text-xs text-zinc-300">
-              {{ scores[preview.style].bpm }} BPM · 스테레오
-              {{ preview.drums ? '· 드럼 포함' : '' }}
+              <template v-if="localUrl">ACE-Step · 30초 · 스테레오</template>
+              <template v-else
+                >{{ scores[preview.style].bpm }} BPM · 스테레오
+                {{ preview.drums ? '· 드럼 포함' : '' }}</template
+              >
             </p>
           </div>
           <a
             :href="preview.url"
             :download="preview.file.name"
             class="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs text-[#8bc7ff] hover:bg-white/5"
-            ><Download :size="14" aria-hidden="true" />WAV 저장</a
+            ><Download :size="14" aria-hidden="true" />{{
+              localUrl ? 'MP3 저장' : 'WAV 저장'
+            }}</a
           >
         </div>
         <audio
@@ -268,8 +372,17 @@ async function add() {
           class="h-10 w-full min-w-0"
         />
       </div>
-      <p v-if="editor.media.length >= 12" class="text-amber-200">
-        보관함이 가득 찼어요. 연주를 WAV로 저장할 수 있어요.
+      <p v-if="placed" class="text-blue-200">
+        이 곡은 이미 음악 트랙에 있어요.
+      </p>
+      <p v-else-if="stored && !room" class="text-zinc-300">
+        이 곡은 보관함에 있어요. 트랙에 자리가 생기면 추가할 수 있어요.
+      </p>
+      <p
+        v-else-if="!stored && editor.media.length >= 12"
+        class="text-amber-200"
+      >
+        보관함이 가득 찼어요. 곡은 위에서 파일로 저장할 수 있어요.
       </p>
       <template v-else-if="room">
         <label
@@ -284,7 +397,8 @@ async function add() {
           />{{ originalLabel }} 함께 재생
         </label>
         <p class="text-xs leading-relaxed text-zinc-300">
-          추가하면 연주를 보관함에 저장하고 0초부터 빈 트랙에 배치해요.{{
+          {{ stored ? '보관함의 곡을' : '곡을 보관함에 저장하고' }} 0초부터 빈
+          트랙에 배치해요.{{
             originalLabel && !keep ? ' 원본 소리는 꺼요.' : ''
           }}
         </p>
@@ -300,14 +414,23 @@ async function add() {
         :class="preview ? 'hype-secondary' : 'hype-primary'"
         :disabled="
           saving ||
+          Boolean(localUrl && (!local.menu || local.blocked || switchedOff)) ||
           (style === -1 && (!model || !prompt.trim() || ai.checking.value))
         "
         @click="make"
       >
-        {{ preview ? '다른 연주' : '연주 만들기' }}
+        {{
+          localUrl
+            ? preview
+              ? '다시 생성'
+              : '음악 생성'
+            : preview
+              ? '다른 연주'
+              : '연주 만들기'
+        }}
       </button>
       <button
-        v-if="preview && editor.media.length < 12"
+        v-if="preview && canAdd"
         type="button"
         class="hype-primary"
         :disabled="applying"
