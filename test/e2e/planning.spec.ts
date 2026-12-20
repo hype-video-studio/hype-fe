@@ -74,20 +74,18 @@ test('one inline direction follows a plan from comparison to the script request'
   await expect(
     page.getByRole('list', { name: '기획안 비교' }).getByRole('listitem').nth(1)
   ).toContainText('경주 불국사 → 경주 첨성대 → 경주 석굴암 → 월정교');
-  await page.getByRole('button', { name: '2안 선택' }).click();
-  await expect(
-    page.getByRole('button', { name: '기획안 다시 비교' })
-  ).toBeVisible();
-  await expect(page.locator('main textarea')).toHaveCount(1);
-  await expect(field).toHaveValue(note);
-  await expect(
-    page.getByRole('heading', { name: '장면을 골라 주세요' })
-  ).toBeVisible();
+  const compare = page.getByRole('list', { name: '기획안 비교' });
+  const choicesUI = compare.getByRole('button', { name: '선택', exact: true });
+  await expect(choicesUI).toHaveCount(3);
+  await expect(compare).not.toContainText(/\d안 선택/);
   await expect(page.getByRole('group', { name: '배경음악' })).toHaveCount(0);
   await expect(page.locator('main audio')).toHaveCount(0);
   expect(scripts).toHaveLength(0);
   await field.fill(note + ', 코드 작성');
-  await page.getByRole('button', { name: '대본 편집 시작' }).click();
+  await choicesUI.nth(1).click();
+  await expect(
+    page.getByRole('button', { name: '대본 편집 시작' })
+  ).toHaveCount(0);
   await expect(field).toBeFocused();
   await expect(field).toHaveAttribute('aria-invalid', 'true');
   await expect(
@@ -104,6 +102,6 @@ test('one inline direction follows a plan from comparison to the script request'
   ]);
   await field.fill(note);
   await expect(field).not.toHaveAttribute('aria-invalid');
-  await page.getByRole('button', { name: '기획안 다시 비교' }).click();
+  await expect(choicesUI.nth(1)).toBeVisible();
   await expect(field).toHaveValue(note);
 });

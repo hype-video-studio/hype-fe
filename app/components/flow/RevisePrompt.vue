@@ -141,7 +141,7 @@ async function submit() {
         </button>
       </div>
       <p class="text-sm text-zinc-300">
-        새 기획안 세 가지를 받으면 선택한 장소와 추가 지시가 초기화돼요.
+        새 기획안 세 가지를 받으면 추가 지시가 초기화돼요.
       </p>
       <textarea
         ref="field"

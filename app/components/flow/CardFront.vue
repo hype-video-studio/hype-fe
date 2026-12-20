@@ -101,9 +101,7 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
           ><span
             :id="actionId"
             class="inline-flex min-h-11 w-1/2 items-center justify-center rounded-full bg-[#0091ff] px-2 py-2 text-sm font-semibold text-zinc-950 transition-colors group-hover/card:bg-[#269fff] group-active/card:bg-[#007edb]"
-            >{{
-              picked ? '선택했어요' : number ? number + '안 선택' : '선택하기'
-            }}</span
+            >{{ picked ? '선택했어요' : number ? '선택' : '선택하기' }}</span
           ></span
         ></span
       ></span

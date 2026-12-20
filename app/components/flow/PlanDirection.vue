@@ -69,7 +69,7 @@ watch(
     >
       <template v-if="example">{{
         direction.trim()
-          ? '대본 편집을 시작하면 지시도 함께 저장돼요.'
+          ? '기획안을 선택하면 추가 지시도 함께 저장돼요.'
           : '“' + example + '”처럼 적어 보세요.'
       }}</template>
       <template v-else

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, nextTick } from 'vue';
-import { ArrowLeft, Plus } from '@lucide/vue';
+import { Plus } from '@lucide/vue';
 import type { Idea } from '#shared/types/idea';
 import type { Selection } from '#shared/studio';
 import { isTopicError, directionError, type TopicNotice } from '#shared/prompt';
@@ -13,7 +13,6 @@ import {
 } from '#shared/plan';
 import RevisePrompt from './RevisePrompt.vue';
 import PlanDirection from './PlanDirection.vue';
-import PlanStops from './PlanStops.vue';
 import IdeaChooser from './IdeaChooser.vue';
 
 const props = defineProps<{
@@ -40,8 +39,7 @@ const previewRoutes = computed(() =>
     return idea ? directedRoute(draft, idea, direction.value) : draft.route;
   })
 );
-const picked = ref(-1),
-  ready = ref(false),
+const ready = ref(false),
   drafts = ref<PlanDraft[]>([]),
   heading = ref<HTMLElement>();
 const cards = computed(
@@ -50,9 +48,8 @@ const cards = computed(
       describeRoute(idea, previewRoutes.value[i])
     ) ?? []
 );
-const choice = computed(() => cards.value[picked.value]);
 const noteExample = computed(() => {
-  const stops = (props.ideas?.[picked.value] ?? props.ideas?.[0])?.itinerary;
+  const stops = props.ideas?.[0]?.itinerary;
   return stops && stops.length > 1
     ? `첫 장면은 ${stops[0]}, 마지막은 ${stops.at(-1)}`
     : '첫 장면은 넓게, 마지막은 천천히 줌인';
@@ -64,22 +61,6 @@ const missingPhotos = computed(() => [
     )
   )
 ]);
-// Selecting a card previews its route. Persist the preview only if the user
-// deliberately changes a stop or locks it. Clearing a note undoes its preview.
-const plan = computed({
-  get: () => {
-    const draft = drafts.value[picked.value];
-    return draft
-      ? { ...draft, route: previewRoutes.value[picked.value] }
-      : draft;
-  },
-  set: (next) => {
-    drafts.value[picked.value] = {
-      ...next,
-      reviewedDirection: direction.value.trim()
-    };
-  }
-});
 const sceneTimes = ['0–6초', '6–14초', '14–22초', '22–30초'];
 const signature = computed(() =>
   JSON.stringify([props.prompt, props.ideas?.map((i) => i.title)])
@@ -87,7 +68,6 @@ const signature = computed(() =>
 function restore() {
   if (!props.ideas) return;
   let saved: {
-    picked: number;
     plans: PlanDraft[];
     base: string;
     direction?: string;
@@ -102,8 +82,6 @@ function restore() {
   drafts.value = props.ideas.map((idea, i) =>
     saved ? validatePlan(idea, saved.plans[i]) : initialPlan(idea)
   );
-  if (saved && Number.isInteger(saved.picked) && props.ideas[saved.picked])
-    picked.value = saved.picked;
   ready.value = true;
 }
 function scrollToTop() {
@@ -114,7 +92,7 @@ onMounted(() => {
   void nextTick(scrollToTop);
   watch(() => props.ideas, restore);
   watch(
-    [drafts, picked, direction],
+    [drafts, direction],
     () => {
       if (!ready.value) return;
       try {
@@ -123,7 +101,6 @@ onMounted(() => {
           JSON.stringify({
             base: signature.value,
             direction: direction.value,
-            picked: picked.value,
             plans: drafts.value
           })
         );
@@ -137,28 +114,20 @@ function cover(idea: Idea, i: number) {
   const id = stop && idea.treatment?.photos[stop];
   return id ? apiBaseUrl + '/api/flows/place-photos/' + id : undefined;
 }
-async function pick(i: number) {
-  if (props.pending) return;
-  emit('clear');
-  picked.value = i;
-  await nextTick();
-  heading.value
-    ?.querySelector<HTMLElement>('h1')
-    ?.focus({ preventScroll: true });
-  scrollToTop();
-}
-function submit() {
-  if (!choice.value || !plan.value || props.pending || props.savedNotice)
-    return;
-  const saved = props.ideas?.[picked.value];
+function pick(idea: Idea) {
+  if (!ready.value || props.pending || props.savedNotice) return;
+  const index = cards.value.indexOf(idea);
+  const saved = props.ideas?.[index];
   if (!saved) return;
+  emit('clear');
+  // Identify the original card even when a direction changes the route preview.
   const { title, kind, hook } = saved;
   emit('choose', {
     kind,
     title,
     hook,
     ...(direction.value.trim() ? { direction: direction.value.trim() } : {}),
-    itinerary: [...plan.value.route],
+    itinerary: [...previewRoutes.value[index]],
     audioMode: 'SILENT'
   });
 }
@@ -204,13 +173,14 @@ function submit() {
         show-label
       />
     </div>
-    <template v-else-if="!choice || !plan">
+    <template v-else>
       <IdeaChooser
         :prompt="prompt"
         :ideas="ideas && ready ? cards : null"
         :picked="null"
         numbered
-        @pick="pick(cards.indexOf($event))"
+        :disabled="pending || !!savedNotice"
+        @pick="pick"
       >
         <template #topicAction>
           <RevisePrompt
@@ -290,60 +260,21 @@ function submit() {
         >
         대본에서 컷별로 내 사진을 올릴 수 있어요.
       </p>
-    </template>
-    <div v-else class="mx-auto w-full max-w-xl">
-      <button
-        type="button"
-        class="mb-2 inline-flex min-h-9 items-center gap-2 text-sm text-white/70 hover:text-white disabled:opacity-40"
-        :disabled="pending"
-        @click="pick(-1)"
+      <p
+        v-if="pending"
+        role="status"
+        class="mt-2 text-center text-sm text-sky-200"
       >
-        <ArrowLeft :size="16" />기획안 다시 비교
-      </button>
-      <p class="mb-1 text-sm text-white/65">
-        {{ choice.title }} · 세로 9:16 · 30초
+        편집기를 여는 중이에요.
       </p>
-      <h1
-        tabindex="-1"
-        class="mb-2 text-2xl font-semibold tracking-tight outline-none"
+      <p
+        v-else-if="ideas && error && !savedNotice && error !== directionError"
+        role="alert"
+        class="mx-auto mt-2 max-w-xl text-center text-sm break-keep text-rose-200"
       >
-        {{ choice.treatment?.placeholders ? '장면을' : '장소를' }} 골라 주세요
-      </h1>
-      <PlanStops
-        v-if="drafts[picked]"
-        v-model="plan"
-        :key="choice.kind"
-        :idea="choice"
-        :busy="pending"
-      />
-      <div class="mt-4 flex min-w-0 flex-col gap-3">
-        <p class="text-sm leading-relaxed break-keep text-zinc-300">
-          편집기의 음악 탭에서 내 음악을 추가하거나 AI로 만들 수 있어요.
-        </p>
-        <p
-          v-if="error && error !== directionError"
-          role="alert"
-          class="text-sm text-rose-200"
-        >
-          {{ error }}
-        </p>
-        <div class="flex flex-wrap items-center justify-end gap-3">
-          <p
-            class="min-w-0 flex-1 basis-52 text-sm leading-relaxed break-keep text-white/70"
-          >
-            대본을 열고 사진과 문구를 고친 뒤 이 PC에서 영상을 만들 수 있어요.
-          </p>
-          <button
-            type="button"
-            class="hype-primary"
-            :disabled="pending || !!savedNotice"
-            @click="submit"
-          >
-            {{ pending ? '대본 준비 중…' : '대본 편집 시작' }}
-          </button>
-        </div>
-      </div>
-    </div>
+        {{ error }}
+      </p>
+    </template>
     <div
       class="short:pt-2 mx-auto mt-auto flex w-full max-w-3xl items-start justify-center gap-2 pt-6"
     >

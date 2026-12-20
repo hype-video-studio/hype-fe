@@ -6,6 +6,7 @@ const CARD_COUNT = 3;
 type IdeaChooserProps = {
   prompt: string;
   numbered?: boolean;
+  disabled?: boolean;
   /** Null while ideas are still being discovered. */
   ideas: Idea[] | null;
   picked: Idea | null;
@@ -56,7 +57,7 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
     >
     <ul
       :aria-label="numbered ? '기획안 비교' : undefined"
-      :inert="picked !== null"
+      :inert="picked !== null || disabled"
       class="-mx-4 mt-6 flex w-[calc(100%+2rem)] snap-x snap-mandatory scroll-px-4 justify-center-safe gap-4 overflow-x-auto px-4 py-4 [scrollbar-width:none] sm:-mx-5 sm:mt-8 sm:w-[calc(100%+2.5rem)] sm:scroll-px-5 sm:px-5 md:overflow-visible"
       :class="{ 'short:mt-2 short:py-3': numbered }"
     >
