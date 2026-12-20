@@ -74,6 +74,7 @@ test('topic rejection keeps the home draft and lets the user edit it', async ({
 test('a saved topic notice keeps the original plans when revision is canceled', async ({
   page
 }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
   const view: StudioView = {
     prompt,
     localMode: true,
@@ -109,11 +110,16 @@ test('a saved topic notice keeps the original plans when revision is canceled', 
     { view, ideas, savedNotice: notice }
   );
   await page.getByRole('textbox', { name: '영상 주제' }).fill(prompt);
+  await page.locator('main').evaluate((main) => main.scrollTo(0, 52));
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   const cards = page
     .getByRole('list', { name: '기획안 비교' })
     .getByRole('listitem');
   await expect(cards).toHaveCount(ideas.length);
+  await expect(page.locator('main')).toHaveJSProperty('scrollTop', 0);
+  await expect(page.getByRole('heading', { name: prompt })).toBeInViewport({
+    ratio: 1
+  });
   for (const [index, idea] of ideas.entries())
     await expect(cards.nth(index)).toContainText(idea.title);
   await expect(page.getByRole('alert')).toHaveText(notice.error);

@@ -122,8 +122,12 @@ function restore() {
     picked.value = saved.picked;
   ready.value = true;
 }
+function scrollToTop() {
+  heading.value?.closest('main')?.scrollTo({ top: 0, behavior: 'instant' });
+}
 onMounted(() => {
   restore();
+  void nextTick(scrollToTop);
   watch(() => props.ideas, restore);
   watch(
     [drafts, picked, direction],
@@ -163,7 +167,7 @@ async function pick(i: number) {
   heading.value
     ?.querySelector<HTMLElement>('h1')
     ?.focus({ preventScroll: true });
-  heading.value?.closest('main')?.scrollTo({ top: 0 });
+  scrollToTop();
 }
 function submit() {
   if (!choice.value || !plan.value || props.pending || props.savedNotice)
@@ -408,7 +412,7 @@ function submit() {
       </div>
     </div>
     <div
-      class="mx-auto mt-auto flex w-full max-w-3xl items-start justify-center gap-2 pt-6"
+      class="short:pt-2 mx-auto mt-auto flex w-full max-w-3xl items-start justify-center gap-2 pt-6"
     >
       <PlanDirection
         v-if="ideas && ready && !savedNotice"
