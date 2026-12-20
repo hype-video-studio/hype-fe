@@ -1,19 +1,18 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, shallowRef } from 'vue';
 import { ChevronLeft, ChevronRight, PenLine } from '@lucide/vue';
-import HypeCardLogo from './HypeCardLogo.vue';
 import ReelPlayer from './ReelPlayer.vue';
 
 defineProps<{ working: boolean }>();
 defineEmits<{ sample: []; inspire: [prompt: string] }>();
 const examples = [
-  '경주, 바다에서 월정교까지',
-  '강릉 안목해변, 파도 앞 커피 한 잔',
-  '부산 흰여울길의 오후',
-  '제주 성산일출봉의 첫 햇살',
-  '순천만 갈대밭에 부는 바람',
-  '전주 한옥마을, 처마 아래 하룻밤',
-  '단양강 물길 따라 도담삼봉까지'
+  { title: '경주, 바다에서 월정교까지', photo: 2603509 },
+  { title: '강릉 안목해변, 파도 앞 커피 한 잔', photo: 127722 },
+  { title: '부산 흰여울길의 오후', photo: 2684712 },
+  { title: '제주 성산일출봉의 첫 햇살', photo: 126435 },
+  { title: '순천만 갈대밭에 부는 바람', photo: 126730 },
+  { title: '전주 한옥마을, 처마 아래 하룻밤', photo: 264284 },
+  { title: '단양강 물길 따라 도담삼봉까지', photo: 125913 }
 ];
 const track = shallowRef<HTMLElement>();
 const edges = shallowRef({ start: true, end: false });
@@ -51,7 +50,7 @@ function slide(direction: number) {
 <template>
   <section
     aria-labelledby="inspiration-title"
-    class="mt-6 min-w-0 pb-6 sm:pl-7"
+    class="mt-5 min-w-0 pb-5 sm:pl-7"
   >
     <div class="mb-4 flex items-center justify-between gap-1">
       <h2
@@ -83,12 +82,17 @@ function slide(direction: number) {
       class="flex snap-x snap-mandatory gap-4 overflow-x-auto motion-safe:scroll-smooth [scrollbar-width:none]"
     >
       <article
-        v-for="(title, i) in examples"
+        v-for="({ title, photo }, i) in examples"
         :key="title"
-        class="group relative isolate flex h-[360px] max-w-[min(84vw,100%)] shrink-0 snap-start items-center justify-center overflow-hidden rounded-2xl bg-black p-6"
-        :class="i === 2 ? 'w-60' : 'w-80'"
+        class="group relative isolate flex w-[min(84vw,310px)] shrink-0 snap-start flex-col overflow-hidden rounded-2xl bg-[#25262e] sm:w-[clamp(270px,calc((100%-3rem)/4),342px)]"
       >
-        <HypeCardLogo />
+        <img
+          :src="`/images/inspiration/${photo}.jpg`"
+          alt=""
+          loading="lazy"
+          decoding="async"
+          class="aspect-[3/2] w-full object-cover"
+        />
         <ReelPlayer
           v-if="i === 0"
           :working="working"
@@ -108,22 +112,24 @@ function slide(direction: number) {
           "
         >
           <span
-            class="grid size-11 place-items-center rounded-full border border-white/25 bg-black/50 text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
+            class="absolute top-3 left-3 grid size-11 place-items-center rounded-full bg-black/70 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
           >
             <PenLine class="size-4" />
           </span>
         </button>
         <div
-          class="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-2 bg-linear-to-t from-black/75 via-black/30 to-transparent px-4 pt-6 pb-4"
+          class="pointer-events-none flex min-h-20 flex-1 items-center gap-2.5 px-3.5 py-3"
         >
-          <h3 class="min-w-0 text-sm font-medium break-keep text-white">
+          <h3
+            class="min-w-0 text-[17px] leading-snug font-semibold tracking-tight text-balance break-keep text-white"
+          >
             {{ title }}
           </h3>
           <button
             type="button"
             :disabled="working"
             :aria-label="i === 0 ? '경주 샘플 편집' : title + ' 따라하기'"
-            class="pointer-events-auto ml-auto min-h-10 shrink-0 rounded-full border border-white/25 bg-black/50 px-4 py-2 text-sm text-white backdrop-blur hover:bg-white/20"
+            class="pointer-events-auto z-10 ml-auto min-h-11 shrink-0 rounded-full bg-zinc-100 px-3.5 py-2 text-[15px] font-semibold text-[#15151b] hover:bg-sky-200 focus-visible:outline-offset-2 disabled:opacity-60"
             @click="
               i === 0
                 ? $emit('sample')
@@ -138,5 +144,15 @@ function slide(direction: number) {
         </div>
       </article>
     </div>
+    <p class="mt-2 text-[13px] text-zinc-300">
+      사진 제공 · 한국관광공사
+      <a
+        href="/images/inspiration/credits.txt"
+        target="_blank"
+        rel="noopener"
+        class="ml-1 underline underline-offset-4 hover:text-white"
+        >공공누리 제1유형 · 출처 보기</a
+      >
+    </p>
   </section>
 </template>

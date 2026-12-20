@@ -159,18 +159,18 @@ async function create() {
   <section class="flex flex-col items-center">
     <HeroMatrixLogo />
     <h1
-      class="mb-8 text-center text-[clamp(21px,7.15vw,28px)] font-medium tracking-tight break-keep text-slate-100"
+      class="mb-6 text-center text-[clamp(21px,7.15vw,28px)] font-medium tracking-tight break-keep text-slate-100"
     >
       어떤 영상을 만들고 싶나요?
     </h1>
     <div class="w-full max-w-3xl">
       <ChatComposer ref="composer" :guest="guest" :busy="working" />
       <div
-        class="mt-2 flex flex-wrap items-center justify-center gap-x-4 px-1 text-[13px] text-zinc-300 sm:gap-x-6 sm:text-sm"
+        class="mt-2 flex flex-wrap items-center justify-center gap-x-4 px-1 text-[15px] font-medium text-zinc-100 sm:gap-x-6 sm:text-base [&_svg]:size-[18px] [&_svg]:text-sky-200"
       >
         <button
           type="button"
-          class="inline-flex min-h-10 items-center gap-1.5 rounded-md hover:text-white hover:underline underline-offset-4"
+          class="inline-flex min-h-11 items-center gap-1.5 rounded-md underline-offset-4 hover:text-sky-200 hover:underline"
           :disabled="working"
           @click="setup('files')"
         >
@@ -178,7 +178,7 @@ async function create() {
         </button>
         <button
           type="button"
-          class="inline-flex min-h-10 items-center gap-1.5 rounded-md hover:text-white hover:underline underline-offset-4"
+          class="inline-flex min-h-11 items-center gap-1.5 rounded-md underline-offset-4 hover:text-sky-200 hover:underline"
           :disabled="working"
           @click="setup('sample')"
         >
@@ -187,7 +187,7 @@ async function create() {
         <a
           v-if="resume"
           :href="resume.href"
-          class="inline-flex min-h-10 items-center gap-1.5 rounded-md hover:text-white hover:underline underline-offset-4"
+          class="inline-flex min-h-11 items-center gap-1.5 rounded-md underline-offset-4 hover:text-sky-200 hover:underline"
           aria-label="최근 작업 이어서 편집"
           :title="resume.title"
           aria-describedby="resume-title"
@@ -198,7 +198,8 @@ async function create() {
             >{{ resume.title }}</span
           >
         </a>
-        <span class="whitespace-nowrap text-xs tabular-nums text-zinc-400"
+        <span
+          class="text-sm font-normal whitespace-nowrap text-zinc-300 tabular-nums"
           >세로 9:16 · 30초</span
         >
       </div>
