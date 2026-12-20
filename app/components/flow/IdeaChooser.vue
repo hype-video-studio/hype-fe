@@ -35,13 +35,16 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
       picked ? 'opacity-0 delay-350' : ''
     }`"
   >
-    <h1
-      tabindex="-1"
-      :id="headingId"
-      class="outline-none line-clamp-3 max-w-2xl px-10 text-center text-[22px] leading-snug font-medium tracking-tight text-balance whitespace-pre-wrap break-keep wrap-anywhere text-slate-100 sm:text-[26px]"
-    >
-      {{ prompt }}
-    </h1>
+    <div class="flex max-w-full items-center justify-center gap-1 px-1 sm:px-6">
+      <h1
+        tabindex="-1"
+        :id="headingId"
+        class="line-clamp-3 min-w-0 max-w-2xl text-center text-[22px] leading-snug font-medium tracking-tight text-balance whitespace-pre-wrap break-keep wrap-anywhere text-slate-100 outline-none sm:text-[26px]"
+      >
+        {{ prompt }}
+      </h1>
+      <slot name="topicAction" />
+    </div>
     <output class="mt-3 block text-[15px] break-keep text-white/65"
       ><span :key="guide" class="inline-block">{{ guide }}</span
       ><span

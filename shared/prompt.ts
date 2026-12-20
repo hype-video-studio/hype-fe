@@ -1,5 +1,7 @@
 export const destinationError =
   '지금은 여행지 관련 영상만 만들 수 있어요. ‘경주 월정교 야경’처럼 지역이나 명소 이름을 넣어 주세요.';
+export const directionError =
+  '추가 지시에는 여행 장면에 관한 내용만 적어 주세요. 예를 들어 “첫 장면은 넓게, 마지막은 천천히 줌인”처럼요.';
 
 export async function travelIssue(response: Response): Promise<string | null> {
   if (response.status !== 422) return null;
@@ -8,7 +10,7 @@ export async function travelIssue(response: Response): Promise<string | null> {
     case 'TRAVEL_DESTINATION_REQUIRED':
       return destinationError;
     case 'TRAVEL_DIRECTION_REQUIRED':
-      return '추가 지시에는 여행 장면에 관한 내용만 적어 주세요. 예를 들어 “첫 장면은 넓게, 마지막은 천천히 줌인”처럼요.';
+      return directionError;
     case 'TRAVEL_MEDIA_REQUIRED':
       return '공용 AI에서는 등록된 여행지의 추천 사진과 기본 가사를 사용해 주세요. 장면 설명과 연출 지시도 여행에 맞는지 확인해 주세요.';
     default:

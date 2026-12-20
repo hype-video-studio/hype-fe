@@ -17,6 +17,7 @@ import { useVisiblePolling } from '~/composables/useVisiblePolling';
 import type { Idea } from '#shared/types/idea';
 import {
   destinationError,
+  directionError,
   needsDestination,
   travelIssue
 } from '#shared/prompt';
@@ -718,7 +719,11 @@ async function changeVideoVersion(
           />{{ pending ? '편집기 여는 중' : '편집기로 이동' }}
         </button>
       </div>
-      <p v-if="error" role="alert" class="mt-3 text-sm text-red-300">
+      <p
+        v-if="error && error !== directionError"
+        role="alert"
+        class="mt-3 text-sm text-red-300"
+      >
         {{ error }}
       </p>
     </section>
@@ -749,7 +754,10 @@ async function changeVideoVersion(
     <PlanDirection
       v-if="ideas"
       v-model="direction"
+      class="mx-auto mt-auto w-full max-w-3xl pt-6"
       :disabled="pending || waiting"
+      :invalid="error === directionError"
+      @update:model-value="error === directionError && (error = '')"
     />
     <div v-else-if="error" class="mx-auto mt-auto w-full max-w-3xl pt-6">
       <ChatComposer

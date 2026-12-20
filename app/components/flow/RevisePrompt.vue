@@ -13,13 +13,14 @@ const props = defineProps<{
   id: string;
   prompt: string;
   busy: boolean;
-  compact?: boolean;
+  showLabel?: boolean;
 }>();
 const {
   public: { apiBaseUrl }
 } = useRuntimeConfig();
 const modal = ref<HTMLDialogElement>(),
   field = ref<HTMLTextAreaElement>();
+const editing = ref(false);
 const value = ref(props.prompt),
   error = ref(''),
   saving = ref(false);
@@ -46,8 +47,9 @@ watch(value, (text) => {
 });
 async function open() {
   error.value = '';
-  modal.value?.showModal();
+  editing.value = true;
   await nextTick();
+  modal.value?.showModal();
   field.value?.focus();
 }
 async function submit() {
@@ -94,31 +96,24 @@ async function submit() {
 }
 </script>
 <template>
-  <div
-    class="relative"
-    :class="
-      compact
-        ? ''
-        : 'inline-flex min-h-14 w-full min-w-0 items-center gap-3 rounded-[28px] bg-[#1e2127] py-2.5 pr-2.5 pl-5 text-left shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-1 ring-white/[0.06] hover:ring-white/25 sm:w-auto sm:flex-1'
-    "
+  <button
+    type="button"
+    aria-label="주제 수정"
+    title="주제 수정"
+    class="inline-flex min-h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full text-sm text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-sky-300 disabled:opacity-50"
+    :class="{ 'bg-white/10 px-4': showLabel }"
+    @click="open"
+    :disabled="busy"
   >
-    <span v-if="!compact" class="flex-1 truncate text-[#aab2c0]">{{
-      value
-    }}</span>
-    <button
-      type="button"
-      class="flex shrink-0 cursor-pointer items-center gap-2 text-sm text-zinc-100 after:absolute after:inset-0"
-      :class="compact ? 'hype-secondary' : 'rounded-full bg-white/10 px-3 py-2'"
-      @click="open"
-      :disabled="busy"
-    >
-      <PenLine :size="15" />이 기획 수정
-    </button>
-  </div>
+    <PenLine :size="17" aria-hidden="true" />
+    <span v-if="showLabel">주제 수정</span>
+  </button>
   <dialog
+    v-if="editing"
     ref="modal"
     class="fixed inset-0 m-auto w-[min(520px,92vw)] rounded-2xl border border-white/15 p-5 sm:p-6"
     aria-labelledby="revise-heading"
+    @close="editing = false"
     @cancel="saving && $event.preventDefault()"
   >
     <form class="grid gap-4" @submit.prevent="submit">

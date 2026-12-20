@@ -3,7 +3,7 @@ import { ref, computed, watch, onMounted, nextTick, onUnmounted } from 'vue';
 import { ArrowLeft, Plus, Music2, VolumeX } from '@lucide/vue';
 import type { Idea } from '#shared/types/idea';
 import type { Selection } from '#shared/studio';
-import { destinationError } from '#shared/prompt';
+import { destinationError, directionError } from '#shared/prompt';
 import {
   describeRoute,
   directedRoute,
@@ -33,19 +33,12 @@ const {
 } = useRuntimeConfig();
 const key = 'hype-plans:1:' + props.id;
 const direction = ref('');
-const noteField = ref<InstanceType<typeof PlanDirection>>();
 const previewRoutes = computed(() =>
   drafts.value.map((draft, index) => {
     const idea = props.ideas?.[index];
     return idea ? directedRoute(draft, idea, direction.value) : draft.route;
   })
 );
-const noteExample = computed(() => {
-  const stops = props.ideas?.[0]?.itinerary;
-  return stops && stops.length > 1
-    ? `첫 장면은 ${stops[0]}, 마지막은 ${stops.at(-1)}. 전체는 천천히 보여 주세요.`
-    : undefined;
-});
 const picked = ref(-1),
   ready = ref(false),
   drafts = ref<PlanDraft[]>([]),
@@ -58,6 +51,12 @@ const cards = computed(
     ) ?? []
 );
 const choice = computed(() => cards.value[picked.value]);
+const noteExample = computed(() => {
+  const stops = (props.ideas?.[picked.value] ?? props.ideas?.[0])?.itinerary;
+  return stops && stops.length > 1
+    ? `첫 장면은 ${stops[0]}, 마지막은 ${stops.at(-1)}`
+    : '첫 장면은 넓게, 마지막은 천천히 줌인';
+});
 const missingPhotos = computed(() => [
   ...new Set(
     cards.value.flatMap((idea) =>
@@ -196,6 +195,13 @@ function submit() {
       >
         다시 시도
       </button>
+      <RevisePrompt
+        v-else
+        :id="id"
+        :prompt="prompt"
+        :busy="pending"
+        show-label
+      />
     </div>
     <template v-else-if="!choice || !plan">
       <IdeaChooser
@@ -204,14 +210,16 @@ function submit() {
         :picked="null"
         numbered
         @pick="pick(cards.indexOf($event))"
-      />
-      <PlanDirection
-        v-if="ideas && ready"
-        ref="noteField"
-        v-model="direction"
-        :example="noteExample"
-        :disabled="pending"
-      />
+      >
+        <template #topicAction>
+          <RevisePrompt
+            v-if="ideas && ready"
+            :id="id"
+            :prompt="prompt"
+            :busy="pending"
+          />
+        </template>
+      </IdeaChooser>
       <details
         v-if="ideas && ready"
         class="mx-auto w-full max-w-[824px] text-sm text-zinc-300"
@@ -301,24 +309,6 @@ function submit() {
         {{ choice.treatment?.placeholders ? '장면과' : '장소와' }} 음악을 골라
         주세요
       </h1>
-      <div
-        class="mb-4 flex items-start gap-3 rounded-xl bg-white/5 px-4 py-3 text-[15px]"
-      >
-        <p
-          class="min-w-0 flex-1 whitespace-pre-line break-keep wrap-anywhere text-slate-200"
-        >
-          <strong class="mr-2 text-white">추가 지시</strong
-          >{{ direction.trim() || '원하는 연출을 덧붙일 수 있어요.' }}
-        </p>
-        <button
-          type="button"
-          :disabled="pending"
-          class="shrink-0 text-sky-200 underline underline-offset-4"
-          @click="pick(-1).then(() => noteField?.focus())"
-        >
-          {{ direction.trim() ? '지시 수정' : '지시 추가' }}
-        </button>
-      </div>
       <PlanStops
         v-if="drafts[picked]"
         v-model="plan"
@@ -373,7 +363,11 @@ function submit() {
               : '원본은 무음으로 만들어요. 나중에 편집기에서 음악을 추가할 수 있어요.'
           }}
         </p>
-        <p v-if="error" role="alert" class="text-sm text-rose-200">
+        <p
+          v-if="error && error !== directionError"
+          role="alert"
+          class="text-sm text-rose-200"
+        >
           {{ error }}
         </p>
         <div class="flex flex-wrap items-center justify-end gap-3">
@@ -394,17 +388,20 @@ function submit() {
       </div>
     </div>
     <div
-      class="mx-auto mt-auto flex w-full max-w-3xl flex-wrap items-center justify-center gap-2 pt-6"
+      class="mx-auto mt-auto flex w-full max-w-3xl items-start justify-center gap-2 pt-6"
     >
-      <RevisePrompt
-        :id="id"
-        :prompt="prompt"
-        :busy="pending || (!ideas && error !== destinationError)"
-        :compact="!!choice"
+      <PlanDirection
+        v-if="ideas && ready"
+        v-model="direction"
+        class="flex-1"
+        :example="noteExample"
+        :disabled="pending"
+        :invalid="error === directionError"
+        @update:model-value="error === directionError && emit('clear')"
       />
       <NuxtLink
         to="/"
-        class="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm text-zinc-300 hover:bg-white/10 hover:text-white"
+        class="mt-1.5 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-2 text-sm text-zinc-200 hover:bg-white/10 hover:text-white sm:px-3"
         ><Plus :size="16" />새 주제</NuxtLink
       >
     </div>
