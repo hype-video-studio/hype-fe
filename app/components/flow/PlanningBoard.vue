@@ -237,7 +237,7 @@ function pick(idea: Idea) {
           <article
             v-for="(idea, i) in cards"
             :key="i"
-            class="min-w-0 rounded-xl border border-white/10 bg-[#1c1c1e] p-4"
+            class="min-w-0 rounded-xl border border-white/10 bg-[#1c1c1e] p-4 wrap-anywhere"
           >
             <img
               v-if="cover(idea, i)"
@@ -249,9 +249,21 @@ function pick(idea: Idea) {
             <h2 class="mb-2 font-semibold text-white">
               {{ i + 1 }}안 · {{ idea.title }}
             </h2>
-            <p v-if="idea.treatment" class="leading-relaxed break-keep">
-              {{ idea.treatment.reason }}
-            </p>
+            <div class="space-y-2 leading-relaxed break-keep">
+              <p v-if="idea.treatment">{{ idea.treatment.reason }}</p>
+              <p>
+                <span class="block font-medium text-slate-100"
+                  >첫 3초<template v-if="idea.treatment">
+                    · {{ idea.treatment.style }}</template
+                  ></span
+                >
+                {{ idea.hook }}
+              </p>
+              <p v-if="idea.treatment?.transition">
+                <span class="block font-medium text-slate-100">장면 전환</span>
+                {{ idea.treatment.transition }}
+              </p>
+            </div>
             <ol
               v-if="idea.itinerary?.length"
               class="my-3 grid gap-1 border-y border-white/10 py-3"

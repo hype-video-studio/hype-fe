@@ -35,6 +35,7 @@ const list = ref<HTMLUListElement>();
 const canAdd = computed(
   () => props.recommend && !!props.ideas && props.ideas.length < MAX_IDEAS
 );
+// Count the add tile in the layout only. Never stretch a partial row to fill the list.
 const slots = computed(
   () =>
     (props.ideas?.length ?? CARD_COUNT) +
@@ -56,7 +57,10 @@ watch(
     :aria-labelledby="headingId"
     :aria-busy="!ideas"
     class="flex flex-col items-center pt-2 pb-4 transition-opacity duration-300 ease-in sm:pt-4"
-    :class="{ 'short:py-0': numbered, 'opacity-0 delay-350': picked }"
+    :class="{
+      '@container short:py-0': numbered,
+      'opacity-0 delay-350': picked
+    }"
   >
     <div class="flex max-w-full items-center justify-center gap-1 px-1 sm:px-6">
       <h1
@@ -87,11 +91,11 @@ watch(
       :class="
         numbered
           ? [
-              'mt-5 flex w-full max-w-[1760px] flex-wrap justify-center gap-4 py-3 short:mt-2 md:gap-5 [--tile:100%] min-[620px]:[--tile:calc((100%_-_1rem)/2)] min-[768px]:[--tile:calc((100%_-_1.25rem)/2)]',
-              slots !== 4 && 'min-[960px]:[--tile:calc((100%_-_2.5rem)/3)]',
+              '-mx-4 mt-5 flex w-[calc(100%+2rem)] snap-x snap-mandatory items-start justify-center-safe gap-4 overflow-x-auto px-4 py-3 short:mt-2 [scrollbar-width:none] [--tile:min(72vw,264px)] *:aspect-[5/8] *:w-(--tile) *:shrink-0 *:snap-center',
+              'lg:mx-0 lg:w-full lg:flex-wrap lg:overflow-visible lg:px-0 lg:[--tile:min(clamp(246px,24dvh_+_48px,300px),calc((100cqi_-_3rem)/4))]',
               slots === 5 || slots === 6
-                ? 'max-w-[1380px]!'
-                : 'min-[1140px]:[--tile:calc((100%_-_3.75rem)/4)]'
+                ? 'lg:max-w-[calc(3*var(--tile)_+_2rem)]'
+                : 'lg:max-w-[calc(4*var(--tile)_+_3rem)]'
             ]
           : '-mx-4 mt-6 flex w-[calc(100%+2rem)] snap-x snap-mandatory scroll-px-4 justify-center-safe gap-4 overflow-x-auto px-4 py-4 [scrollbar-width:none] sm:-mx-5 sm:mt-8 sm:w-[calc(100%+2.5rem)] sm:scroll-px-5 sm:px-5 md:overflow-visible'
       "
@@ -108,14 +112,14 @@ watch(
         "
         @pick="emit('pick', $event)"
       />
-      <li v-if="canAdd || (!ideas && numbered)" class="flex w-(--tile) min-w-0">
+      <li v-if="canAdd || (!ideas && numbered)" class="flex min-w-0">
         <button
           v-if="canAdd"
           type="button"
           :disabled="disabled || adding"
           :aria-busy="adding"
           aria-label="다른 주제 추천"
-          class="group flex min-h-[clamp(335px,44dvh,510px)] w-full flex-col items-center justify-center gap-3 rounded-[22px] border border-dashed border-white/25 bg-[#1c1c1e] p-5 text-center transition-colors hover:border-sky-300/70 hover:bg-[#1e252e] disabled:cursor-default"
+          class="group relative grid w-full cursor-pointer place-items-center rounded-[22px] border border-dashed border-white/25 bg-[#1c1c1e] p-5 text-center transition-colors hover:border-sky-300/70 hover:bg-[#1e252e] disabled:cursor-default"
           @click="emit('more')"
         >
           <span
@@ -129,12 +133,15 @@ watch(
             />
             <Plus v-else :size="32" aria-hidden="true" />
           </span>
-          <span role="status" class="text-lg font-semibold text-slate-100">{{
-            adding ? '새 주제를 찾고 있어요' : '다른 주제 추천'
-          }}</span>
-          <span class="text-sm text-slate-300">{{
-            adding ? '기존 기획안은 그대로 남아요' : '한 번에 1개 · 최대 8개'
-          }}</span>
+          <span
+            class="absolute inset-x-2 top-[calc(50%+3rem)] flex flex-col items-center gap-2 break-keep"
+            ><span role="status" class="text-lg font-semibold text-slate-100">{{
+              adding ? '새 주제를 찾고 있어요' : '다른 주제 추천'
+            }}</span>
+            <span class="text-sm text-slate-300">{{
+              adding ? '기존 기획안은 그대로 남아요' : '한 번에 1개 · 최대 8개'
+            }}</span></span
+          >
         </button>
         <div
           v-else

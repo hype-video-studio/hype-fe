@@ -44,7 +44,7 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
     @pointermove="tilt"
     @pointerleave="(event) => resetTilt(event.currentTarget as HTMLElement)"
     :style="{ '--kind': stroke } as CSSProperties"
-    class="group/card relative flex min-w-0 cursor-pointer flex-col rounded-[22px] text-center perspective-distant backface-hidden [grid-area:1/1] self-stretch"
+    class="group/card relative flex min-h-0 min-w-0 cursor-pointer flex-col rounded-[22px] text-center perspective-distant backface-hidden [grid-area:1/1] self-stretch"
   >
     <span
       :class="`pointer-events-none relative flex flex-1 flex-col overflow-clip rounded-[22px] bg-[#1c1c1e] p-2.5 ring-1 transition-[box-shadow,transform,translate,scale] duration-300 ease-out motion-safe:group-active/card:scale-[0.98] motion-safe:[transform:rotateX(var(--tilt-x,0deg))_rotateY(var(--tilt-y,0deg))] ${
@@ -57,20 +57,33 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
         aria-hidden="true"
         class="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_var(--glare-x,50%)_var(--glare-y,0%),rgb(255_255_255/0.09),transparent_60%)] opacity-0 transition-opacity duration-300 motion-safe:group-hover/card:opacity-100"
       /><span
-        class="flex flex-1 flex-col px-2 pt-4 pb-1.5 2xl:px-4 2xl:pt-6 2xl:pb-3"
+        class="flex min-h-0 flex-1 flex-col px-2 pb-1.5"
+        :class="number ? '@container pt-3' : 'pt-4 2xl:px-4 2xl:pt-6 2xl:pb-3'"
         ><span
           :id="kindId"
-          :class="`inline-flex w-fit self-center items-center gap-1.5 rounded-full px-2 py-0.5 max-w-full text-xs font-medium xl:text-sm ${chipClass}`"
-          ><component :is="Icon" aria-hidden="true" class="size-3" />{{
-            idea.topic ?? idea.title
-          }}</span
+          :class="`inline-flex w-fit max-w-full shrink-0 self-center items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${number ? '' : 'xl:text-sm'} ${chipClass}`"
+          ><component
+            :is="Icon"
+            aria-hidden="true"
+            class="size-3 shrink-0"
+          /><span class="truncate">{{ idea.topic ?? idea.title }}</span></span
         ><span
           :id="titleId"
-          class="mt-3 text-lg xl:text-xl 2xl:text-2xl leading-snug font-semibold text-pretty break-keep text-white"
+          class="font-semibold text-pretty break-keep wrap-anywhere text-white"
+          :class="
+            number
+              ? 'mt-2 line-clamp-2 shrink-0 text-[clamp(17px,8cqi,21px)] leading-snug'
+              : 'mt-3 text-lg leading-snug xl:text-xl 2xl:text-2xl'
+          "
           >{{ idea.title }}</span
         ><span
           :id="hookId"
-          class="mt-2 text-sm 2xl:text-base leading-relaxed text-pretty break-keep text-white/70"
+          class="text-pretty break-keep wrap-anywhere text-white/70"
+          :class="
+            number
+              ? 'mt-1.5 line-clamp-2 shrink-0 text-[clamp(13px,6.2cqi,15px)] leading-normal'
+              : 'mt-2 text-sm leading-relaxed 2xl:text-base'
+          "
           >{{
             number && idea.itinerary?.length
               ? idea.itinerary.join(' → ') +
@@ -80,17 +93,23 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
         ><span
           v-if="number && idea.treatment"
           :id="lyricsId"
-          class="mt-4 flex flex-col gap-2 border-t border-white/10 pt-3 text-left text-sm 2xl:text-base leading-relaxed break-keep text-white/85"
+          class="mt-3 flex min-h-0 flex-col gap-1.5 overflow-hidden border-t border-white/10 pt-2.5 text-left text-[clamp(13px,6.2cqi,15px)] leading-normal break-keep wrap-anywhere text-white/85"
         >
-          <span class="text-[13px] 2xl:text-sm font-semibold text-white/70"
+          <span
+            class="shrink-0 truncate text-[13px] font-semibold text-white/70"
             >첫 3초 · {{ idea.treatment.style }}</span
           >
-          <span>{{ idea.hook }}</span>
-          <span>{{ idea.treatment.transition }}</span> </span
+          <span class="line-clamp-2 shrink-0 @min-[205px]:line-clamp-3">{{
+            idea.hook
+          }}</span>
+          <span class="line-clamp-2 shrink-0 @min-[225px]:line-clamp-3">{{
+            idea.treatment.transition
+          }}</span> </span
         ><span
           v-else
           :id="lyricsId"
           class="mt-4 flex flex-col gap-2 border-t border-white/10 pt-3 text-left"
+          :class="{ 'min-h-0 overflow-hidden': number }"
           ><span class="text-xs font-semibold text-white/60"
             >30초 가사 · <span>{{ lyrics.title }}</span></span
           ><span
@@ -99,7 +118,9 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
             class="text-[13px] leading-relaxed whitespace-pre-line break-keep wrap-anywhere text-white/85"
             >{{ line }}</span
           ></span
-        ><span class="-mx-4.5 mt-auto flex justify-center pt-5"
+        ><span
+          class="-mx-4.5 mt-auto flex shrink-0 justify-center"
+          :class="number ? 'pt-3' : 'pt-5'"
           ><span
             :id="actionId"
             class="inline-flex min-h-11 w-1/2 items-center justify-center 2xl:text-base rounded-full bg-[#0091ff] px-2 py-2 text-sm font-semibold text-zinc-950 transition-colors group-hover/card:bg-[#269fff] group-active/card:bg-[#007edb]"

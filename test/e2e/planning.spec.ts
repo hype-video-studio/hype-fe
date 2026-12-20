@@ -234,15 +234,45 @@ test('five recommendations append to the original three, keep notes, and send th
   const field = page.getByRole('textbox', { name: '추가 지시' });
   const note = '첫 장면은 천천히 줌인';
   await expect(choose).toHaveCount(3);
-  const initialBoxes = await list
-    .getByRole('listitem')
-    .evaluateAll((items) =>
-      items.map((el) => el.getBoundingClientRect().toJSON())
+  const boxes = () =>
+    list.getByRole('listitem').evaluateAll((items) =>
+      items.map((item) => {
+        const { x, y, width, height } = item.getBoundingClientRect();
+        return { x, y, width, height };
+      })
     );
-  expect(initialBoxes).toHaveLength(4);
-  expect(
-    initialBoxes.every((b) => b.width > 264 && b.y === initialBoxes[0].y)
-  ).toBe(true);
+  const checkShape = async (columns: number, width: number) => {
+    const items = await boxes();
+    for (const box of items) {
+      expect(box.width).toBeCloseTo(width, 1);
+      expect(box.height).toBeCloseTo((box.width * 8) / 5, 1);
+    }
+    expect(items.filter((b) => b.y === items[0].y)).toHaveLength(columns);
+    const last = items.at(-1)!;
+    const previous = items.at(-2)!;
+    expect(last.y).toBe(previous.y);
+    expect(last.x).toBeGreaterThan(previous.x);
+  };
+  await expect(list.getByRole('listitem')).toHaveCount(4);
+  await checkShape(4, 264);
+  const details = page
+    .locator('details')
+    .filter({ hasText: '사진과 기획 의도, 문구 예시 비교' });
+  await details.locator('summary').click();
+  const firstPlan = details.getByRole('article').first();
+  await expect(firstPlan).toContainText(hook);
+  await expect(firstPlan).toContainText(card(0).treatment.transition);
+  await details.locator('summary').click();
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const wide = await boxes();
+  expect(wide[0].width).toBeGreaterThan(264);
+  expect(wide[0].width).toBeLessThanOrEqual(300);
+  await checkShape(4, wide[0].width);
+  await page.setViewportSize({ width: 375, height: 812 });
+  await checkShape(4, 264);
+  await more.scrollIntoViewIfNeeded();
+  await expect(more).toBeInViewport({ ratio: 0.95 });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await field.fill(note);
   await more.click();
   await expect(more).toBeDisabled();
@@ -258,6 +288,7 @@ test('five recommendations append to the original three, keep notes, and send th
     await more.click();
     await expect(choose).toHaveCount(count);
     await expect(choose.last()).toBeFocused();
+    await checkShape(count <= 5 ? 3 : 4, 264);
     await expect(list.getByRole('listitem').nth(count - 1)).toContainText(
       card(count - 1).title
     );
