@@ -1,7 +1,5 @@
-export const travelNotice = '지금은 여행지 관련 영상만 만들 수 있어요.';
-export const destinationHint =
-  '‘경주 월정교 야경’처럼 지역이나 명소 이름을 넣어 주세요.';
-export const destinationError = travelNotice + ' ' + destinationHint;
+export const destinationError =
+  '지금은 여행지 관련 영상만 만들 수 있어요. ‘경주 월정교 야경’처럼 지역이나 명소 이름을 넣어 주세요.';
 
 export async function travelIssue(response: Response): Promise<string | null> {
   if (response.status !== 422) return null;

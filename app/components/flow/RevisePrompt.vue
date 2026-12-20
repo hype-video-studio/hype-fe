@@ -4,7 +4,6 @@ import { PenLine, X } from '@lucide/vue';
 import {
   durationConflict,
   asThirtySeconds,
-  travelNotice,
   needsDestination,
   destinationError
 } from '#shared/prompt';
@@ -25,6 +24,7 @@ const value = ref(props.prompt),
   error = ref(''),
   saving = ref(false);
 const conflict = computed(() => durationConflict(value.value));
+const rejectedTopic = computed(() => error.value === destinationError);
 const key = 'hype-revise:' + props.id;
 onMounted(() => {
   try {
@@ -45,6 +45,7 @@ watch(value, (text) => {
   } catch {}
 });
 async function open() {
+  error.value = '';
   modal.value?.showModal();
   await nextTick();
   field.value?.focus();
@@ -140,8 +141,8 @@ async function submit() {
       </p>
       <textarea
         ref="field"
-        :aria-describedby="notice"
-        :aria-invalid="error === destinationError || undefined"
+        :aria-describedby="rejectedTopic ? notice : undefined"
+        :aria-invalid="rejectedTopic || undefined"
         :readonly="saving"
         v-model="value"
         class="w-full rounded-xl border border-white/30 p-3 leading-relaxed"
@@ -151,14 +152,12 @@ async function submit() {
         maxlength="2000"
       />
       <p
+        v-if="rejectedTopic"
         :id="notice"
-        :role="error === destinationError ? 'alert' : undefined"
-        class="text-[15px] leading-relaxed break-keep"
-        :class="
-          error === destinationError ? 'text-amber-200' : 'text-slate-300'
-        "
+        role="alert"
+        class="text-[15px] leading-relaxed break-keep text-amber-200"
       >
-        {{ error === destinationError ? error : travelNotice }}
+        {{ error }}
       </p>
       <p v-if="conflict" role="alert" class="text-sm text-amber-100">
         지금은 30초 영상만 만들 수 있어요.
@@ -171,7 +170,7 @@ async function submit() {
         </button>
       </p>
       <p
-        v-if="error && error !== destinationError"
+        v-if="error && !rejectedTopic"
         role="alert"
         class="text-sm text-rose-200"
       >

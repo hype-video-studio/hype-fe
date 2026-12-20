@@ -4,7 +4,6 @@ import { ArrowUp, LoaderCircle } from '@lucide/vue';
 import {
   durationConflict,
   asThirtySeconds,
-  travelNotice,
   destinationError
 } from '#shared/prompt';
 import { useStartFlow } from '~/composables/useStartFlow';
@@ -30,6 +29,7 @@ onBeforeUnmount(() =>
   smallScreen?.removeEventListener('change', resizePlaceholder)
 );
 const conflict = computed(() => durationConflict(value.value));
+const rejectedTopic = computed(() => error.value === destinationError);
 const loginPrompt = ref(false);
 const storageFailed = ref(false);
 const accessLink = ref<HTMLAnchorElement>();
@@ -89,7 +89,7 @@ async function send(event: SubmitEvent) {
     try {
       sessionStorage.removeItem(key);
     } catch {}
-  } else if (error.value === destinationError) box.value?.focus();
+  } else if (rejectedTopic.value) box.value?.focus();
 }
 function setTopic(text: string) {
   value.value = text;
@@ -114,8 +114,8 @@ defineExpose({ setTopic, useExample });
       <textarea
         ref="box"
         :id="field"
-        :aria-describedby="field + '-notice'"
-        :aria-invalid="error === destinationError || undefined"
+        :aria-describedby="rejectedTopic ? field + '-notice' : undefined"
+        :aria-invalid="rejectedTopic || undefined"
         v-model="value"
         :readonly="pending"
         name="prompt"
@@ -125,8 +125,8 @@ defineExpose({ setTopic, useExample });
         @keydown="enter"
         :placeholder="
           compact
-            ? '여행지 이름을 입력하세요'
-            : '경주 월정교의 야경처럼 여행지와 분위기를 적어 주세요'
+            ? '영상 주제를 입력하세요'
+            : '만들고 싶은 영상의 주제를 입력하세요'
         "
         class="max-h-52 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-3 py-1.5 text-base leading-6 text-slate-100 field-sizing-content placeholder:text-[#9ba7b9] focus-visible:outline-none"
       />
@@ -153,16 +153,12 @@ defineExpose({ setTopic, useExample });
       </button>
     </div>
     <p
+      v-if="rejectedTopic"
       :id="field + '-notice'"
-      :role="error === destinationError ? 'alert' : undefined"
-      class="mt-2 px-2 text-center text-[15px] leading-relaxed break-keep"
-      :class="
-        error === destinationError
-          ? 'font-medium text-amber-200'
-          : 'text-slate-300'
-      "
+      role="alert"
+      class="mt-2 px-2 text-center text-[15px] leading-relaxed font-medium break-keep text-amber-200"
     >
-      {{ error === destinationError ? error : travelNotice }}
+      {{ error }}
     </p>
     <p v-if="conflict" role="alert" class="mt-2 text-sm text-amber-200">
       {{ conflict }}를 요청하셨어요. 지금은 30초 영상을 만들 수 있어요.
@@ -240,7 +236,7 @@ defineExpose({ setTopic, useExample });
       </button>
     </p>
     <p
-      v-if="error && error !== destinationError"
+      v-if="error && !rejectedTopic"
       role="alert"
       class="mt-2 text-sm text-red-300"
     >
