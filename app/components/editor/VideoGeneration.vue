@@ -1,12 +1,6 @@
 <script setup lang="ts">
-import {
-  nextTick,
-  onMounted,
-  onBeforeUnmount,
-  ref,
-  shallowRef,
-  computed
-} from 'vue';
+import { nextTick, ref, shallowRef, computed } from 'vue';
+import { useVisiblePolling } from '~/composables/useVisiblePolling';
 import { Clapperboard, Cpu, Cloud, LoaderCircle } from '@lucide/vue';
 import DeviceDialog from '~/components/device/DeviceDialog.vue';
 import DeviceWan from '~/components/device/DeviceWan.vue';
@@ -38,56 +32,62 @@ const tab =
 const busy = ref(false);
 const task = shallowRef<NativeTask | null>();
 const toast = ref(false);
+const reconnecting = ref(false);
 const banner = computed(() =>
-  task.value?.active
-    ? 'AI 동작 · ' +
-      (stage[task.value.phase] ?? '실행 중') +
-      ' (' +
-      task.value.finished +
-      '/' +
-      task.value.cuts.length +
-      ')'
-    : task.value?.phase === 'COMPLETE'
-      ? 'AI 영상 완성 · 결과 보기'
-      : 'AI 동작 · 상태 보기'
+  reconnecting.value && task.value?.active
+    ? 'AI 동작 · 상태 다시 확인 중'
+    : task.value?.active
+      ? 'AI 동작 · ' +
+        (stage[task.value.phase] ?? '실행 중') +
+        ' (' +
+        task.value.finished +
+        '/' +
+        task.value.cuts.length +
+        ')'
+      : task.value?.phase === 'COMPLETE'
+        ? 'AI 영상 완성 · 결과 보기'
+        : 'AI 동작 · 상태 보기'
 );
-let poll: ReturnType<typeof setTimeout> | undefined;
-const lifetime = new AbortController();
 function onStatus(status: NativeTask | null) {
-  if (lifetime.signal.aborted) return;
-  clearTimeout(poll);
+  reconnecting.value = false;
   if (task.value?.active && !status?.active && !visible.value)
     toast.value = true;
   task.value = status;
-  if (!visible.value && status?.active) poll = setTimeout(statusCheck, 3000);
 }
-async function statusCheck() {
-  try {
-    const response = await fetch(props.endpoint + '/wan/status', {
-      mode: 'same-origin',
-      redirect: 'error',
-      signal: lifetime.signal,
-      cache: 'no-store'
-    });
-    if (!response.ok) return;
-    const data = (await response.json()) as { latest: NativeTask | null };
-    if (!visible.value) onStatus(data.latest);
-  } catch {
-    /* The user can still open the editor after a dropped status read. */
+// Only the open Wan dialog polls while it is visible. A dropped background
+// status read must not leave an endless spinner or resubmit any generation.
+useVisiblePolling(
+  () => (visible.value ? null : props.endpoint + '/wan/status'),
+  {
+    initialDelay: 0,
+    interval: 3000,
+    poll: async (url, signal) => {
+      const response = await fetch(url, {
+        mode: 'same-origin',
+        redirect: 'error',
+        signal,
+        cache: 'no-store'
+      });
+      if (!response.ok) {
+        if (!task.value?.active) return false;
+        throw new Error('Status request failed');
+      }
+      const data = (await response.json()) as { latest: NativeTask | null };
+      if (signal.aborted || visible.value) return false;
+      onStatus(data.latest);
+      return !!data.latest?.active;
+    },
+    onError: () => {
+      reconnecting.value = true;
+    }
   }
-}
-onMounted(statusCheck);
-onBeforeUnmount(() => {
-  lifetime.abort();
-  clearTimeout(poll);
-});
+);
 function top() {
   void nextTick(() => modal.value?.top());
 }
 function open() {
   if (task.value?.active || toast.value) local.value = 'wan';
   toast.value = false;
-  clearTimeout(poll);
   external.value = false;
   visible.value = true;
   emit('pause');
@@ -97,7 +97,6 @@ function open() {
 function closed() {
   visible.value = false;
   busy.value = false;
-  if (local.value === 'wan' || task.value?.active) void statusCheck();
 }
 </script>
 <template>

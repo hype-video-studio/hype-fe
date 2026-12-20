@@ -1,47 +1,49 @@
 import { expect, test } from '@playwright/test';
 import type { StudioView } from '../../shared/studio';
+import type { NativeTask } from '../../app/utils/device/wan';
+
+const id = '00000000-0000-4000-8000-000000000042';
+const cuts = ['불국사', '첨성대'].map((place, index) => ({
+  title: place,
+  place,
+  scene: place + '의 아침',
+  motion: '다가가기',
+  photo: {
+    url: 'urn:hype:card:' + index,
+    sourceUrl: null,
+    credit: 'Hype',
+    license: '장소 카드'
+  },
+  lyric: null,
+  continuePrevious: false,
+  startSecond: index * 15,
+  endSecond: (index + 1) * 15
+}));
+const view: StudioView = {
+  prompt: '경주 여행',
+  status: 'REVIEW',
+  localMode: true,
+  canGenerateShots: true,
+  selection: {
+    kind: 'kind1',
+    title: '경주',
+    hook: '경주 여행',
+    audioMode: 'SILENT'
+  },
+  scriptRevision: 'saved',
+  scriptEditable: true,
+  videoPlan: null,
+  readyAssets: 0,
+  totalAssets: 0,
+  uploadedAudio: false,
+  errorCode: null,
+  script: { title: '경주', musicStyle: null, cuts }
+};
 
 test('free video is default and only reviewed, explicitly selected shots can reach a model', async ({
   page
 }) => {
-  const id = '00000000-0000-4000-8000-000000000042';
   const jobId = '00000000-0000-4000-8000-000000000043';
-  const cuts = ['불국사', '첨성대'].map((place, index) => ({
-    title: place,
-    place,
-    scene: place + '의 아침',
-    motion: '다가가기',
-    photo: {
-      url: 'urn:hype:card:' + index,
-      sourceUrl: null,
-      credit: 'Hype',
-      license: '장소 카드'
-    },
-    lyric: null,
-    continuePrevious: false,
-    startSecond: index * 15,
-    endSecond: (index + 1) * 15
-  }));
-  const view: StudioView = {
-    prompt: '경주 여행',
-    status: 'REVIEW',
-    localMode: true,
-    canGenerateShots: true,
-    selection: {
-      kind: 'kind1',
-      title: '경주',
-      hook: '경주 여행',
-      audioMode: 'SILENT'
-    },
-    scriptRevision: 'saved',
-    scriptEditable: true,
-    videoPlan: null,
-    readyAssets: 0,
-    totalAssets: 0,
-    uploadedAudio: false,
-    errorCode: null,
-    script: { title: '경주', musicStyle: null, cuts }
-  };
   const offered = cuts.map((cut, index) => ({
     index,
     title: cut.title,
@@ -210,3 +212,110 @@ test('free video is default and only reviewed, explicitly selected shots can rea
     await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))
   ).not.toContain(key);
 });
+
+for (const { name, width, height, phase, terminal } of [
+  {
+    name: 'desktop',
+    width: 1366,
+    height: 768,
+    phase: 'COMPLETE',
+    terminal: 'AI 영상 완성 · 결과 보기'
+  },
+  {
+    name: 'mobile',
+    width: 390,
+    height: 844,
+    phase: 'CANCELLED',
+    terminal: 'AI 동작 · 상태 보기'
+  }
+]) {
+  test(`background Wan status recovers without resubmitting on ${name}`, async ({
+    page
+  }) => {
+    const job: NativeTask = {
+      id: '00000000-0000-4000-8000-000000000044',
+      requestId: '00000000-0000-4000-8000-000000000045',
+      profile: 'COMPACT',
+      phase: 'DENOISE',
+      finished: 0,
+      cuts: [0],
+      started: Date.now(),
+      active: true
+    };
+    const calls: string[] = [];
+    let reads = 0;
+    await page.route('**/api/start', (route) =>
+      route.fulfill({ json: { id } })
+    );
+    await page.route('**/api/workspace?*', (route) =>
+      route.fulfill({ json: { view } })
+    );
+    await page.route('**/api/flows/**/studio/**', (route) => {
+      const request = route.request();
+      const name = new URL(request.url()).pathname.split('/studio/')[1];
+      if (name === 'wan' || name.startsWith('wan/')) {
+        calls.push(request.method() + ' ' + name);
+        if (request.method() !== 'GET' || name !== 'wan/status')
+          return route.abort();
+        reads++;
+        if (reads === 2) return route.fulfill({ status: 503 });
+        return route.fulfill({
+          json: {
+            latest:
+              reads === 1
+                ? job
+                : {
+                    ...job,
+                    phase,
+                    active: false,
+                    finished: phase === 'COMPLETE' ? 1 : 0
+                  }
+          }
+        });
+      }
+      if (name === 'audio-edit')
+        return route.fulfill({
+          json: {
+            media: [],
+            arrangement: { revision: 0, clips: [], keepOriginal: true }
+          }
+        });
+      if (name.startsWith('photos/'))
+        return route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="40"/>'
+        });
+      return route.abort();
+    });
+    await page.setViewportSize({ width, height });
+    await page.clock.install();
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
+    await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
+    const spinner = page.locator('svg[class*="animate-spin"]');
+    const active = page.getByRole('button', {
+      name: 'AI 동작 · 움직임 생성 중 (0/1)',
+      exact: true
+    });
+    await expect(active.filter({ has: spinner })).toBeVisible();
+    await expect(
+      page.getByRole('dialog', { name: 'AI 영상 만들기' })
+    ).toHaveCount(0);
+
+    await page.clock.fastForward(3000);
+    const reconnecting = page.getByRole('button', {
+      name: 'AI 동작 · 상태 다시 확인 중',
+      exact: true
+    });
+    await expect(reconnecting.filter({ has: spinner })).toBeVisible();
+
+    await page.clock.fastForward(6000);
+    const result = page.getByRole('button', { name: terminal, exact: true });
+    await expect(result.first()).toBeVisible();
+    await expect(result.filter({ has: spinner })).toHaveCount(0);
+    await expect(reconnecting).toHaveCount(0);
+
+    await page.clock.fastForward(30000);
+    expect(calls).toEqual(Array(3).fill('GET wan/status'));
+  });
+}
