@@ -52,7 +52,7 @@ test('one selection opens the editor and only a confirmed place change writes a 
       'Access-Control-Allow-Origin': new URL(page.url()).origin,
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type'
+      'Access-Control-Allow-Headers': 'Content-Type, X-CSRF-TOKEN'
     };
     const json = (json: unknown) => route.fulfill({ headers, json });
     if (method === 'OPTIONS') return route.fulfill({ headers, status: 204 });
@@ -102,7 +102,7 @@ test('one selection opens the editor and only a confirmed place change writes a 
       choiceReads++;
       if (!searchParams.has('quick')) await candidates.promise;
       else expect(searchParams.get('quick')).toBe('true');
-      return json([
+      const photos = [
         {
           id: 'place',
           timeOfDay: '밤',
@@ -114,7 +114,17 @@ test('one selection opens the editor and only a confirmed place change writes a 
           }
         },
         { id: 'text', photo: view.script!.cuts[0].photo }
-      ]);
+      ];
+      return json(
+        searchParams.has('quick')
+          ? {
+              choices: photos,
+              csrf: 'fixture',
+              generationAvailable: true,
+              timeOfDay: '밤'
+            }
+          : photos
+      );
     }
     if (pathname.startsWith(endpoint + '/photos/') && method === 'GET') {
       return route.fulfill({
@@ -340,6 +350,7 @@ test('an explicit image request previews a single AI candidate without replacing
   const posted: unknown[] = [];
   const applied: string[] = [];
   const unexpected: string[] = [];
+  let cachedAlternative = false;
   const generated = Promise.withResolvers<void>();
   const remote = Promise.withResolvers<void>();
   let status = 200;
@@ -352,7 +363,7 @@ test('an explicit image request previews a single AI candidate without replacing
       'Access-Control-Allow-Origin': new URL(page.url()).origin,
       'Access-Control-Allow-Credentials': 'true',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type'
+      'Access-Control-Allow-Headers': 'Content-Type, X-CSRF-TOKEN'
     };
     const json = (json: unknown) => route.fulfill({ headers, json });
     if (method === 'OPTIONS') return route.fulfill({ status: 204, headers });
@@ -366,10 +377,22 @@ test('an explicit image request previews a single AI candidate without replacing
         arrangement: { revision: 0, clips: [], keepOriginal: true }
       });
     if (path === endpoint + '/photos/0/choices' && method === 'GET') {
-      if (!url.searchParams.has('quick')) await remote.promise;
-      return json([{ id: 'own', photo: upload, timeOfDay: '밤' }]);
+      const photos = [{ id: 'own', photo: upload, timeOfDay: '밤' }];
+      if (url.searchParams.has('quick'))
+        return json({
+          choices: cachedAlternative
+            ? [{ id: 'generated', photo: image }, ...photos]
+            : photos,
+          alternativeId: cachedAlternative ? 'generated' : null,
+          csrf: 'fixture',
+          timeOfDay: '밤',
+          generationAvailable: true
+        });
+      await remote.promise;
+      return json(photos);
     }
     if (path === endpoint + '/photos/0/generate' && method === 'POST') {
+      expect(req.headers()['x-csrf-token']).toBe('fixture');
       posted.push(req.postDataJSON());
       if (status !== 200)
         return route.fulfill({
@@ -378,6 +401,7 @@ test('an explicit image request previews a single AI candidate without replacing
           body: 'private provider error'
         });
       await generated.promise;
+      cachedAlternative = true;
       return json({ id: 'generated', photo: image, timeOfDay: '밤' });
     }
     if (path.startsWith(endpoint + '/photos/0/choices/') && method === 'PUT') {
@@ -451,6 +475,11 @@ test('an explicit image request previews a single AI candidate without replacing
     Array.from({ length: 6 }, () => ({ revision: 'original' }))
   );
   expect(applied).toEqual([]);
+  await cut.getByRole('button', { name: '컷 1 사진 후보 닫기' }).click();
+  await open.click();
+  await expect(cut).toContainText('OpenAI 이미지가 준비됐어요');
+  await expect(generate).toHaveCount(0);
+  expect(posted).toHaveLength(6);
   await choices.getByRole('button', { name: 'AI 이미지 사용' }).click();
   await expect(cut).toContainText('AI 생성 이미지 · OpenAI');
   await cut.getByRole('button', { name: '이전 사진 복원' }).click();

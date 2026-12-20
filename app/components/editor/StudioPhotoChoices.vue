@@ -7,12 +7,20 @@ type PhotoChoice = { id: string; photo: Photo; timeOfDay?: string | null };
 // Only keep pending operations. The server owns the finished candidates.
 const pending = new Map<string, Promise<PhotoChoice | string>>();
 
-async function requestImage(url: string, revision: string) {
+type PhotoMenu = {
+  choices: PhotoChoice[];
+  timeOfDay: string;
+  alternativeId?: string | null;
+  generationAvailable: boolean;
+  csrf: string;
+};
+
+async function requestImage(url: string, revision: string, csrf: string) {
   try {
     const result = await fetch(url + '/generate', {
       method: 'POST',
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf },
       body: JSON.stringify({ revision })
     });
     switch (result.status) {
@@ -57,6 +65,8 @@ const key = props.url + ':' + props.revision;
 const choicesUrl = props.url + '/choices';
 const cached = shallowRef<PhotoChoice[]>([]);
 const found = shallowRef<PhotoChoice[]>([]);
+const photoMenu = shallowRef<PhotoMenu>();
+const menuFailed = shallowRef(false);
 const generated = shallowRef<PhotoChoice>();
 const searching = shallowRef(true);
 const generating = shallowRef(false);
@@ -73,17 +83,31 @@ async function load(quick: boolean) {
       signal: lifetime.signal
     });
     if (!response.ok) throw new Error();
-    const photos: PhotoChoice[] = await response.json();
-    if (!Array.isArray(photos)) throw new Error();
+    const result = await response.json();
     if (lifetime.signal.aborted) return;
-    if (quick) cached.value = photos;
-    else found.value = photos;
+    if (quick) {
+      const menu: PhotoMenu = result;
+      if (!Array.isArray(menu.choices) || !menu.csrf) throw new Error();
+      photoMenu.value = menu;
+      cached.value = menu.choices;
+      if (menu.alternativeId) {
+        generated.value ??= menu.choices.find(
+          (choice) => choice.id === menu.alternativeId
+        );
+      }
+    } else {
+      if (!Array.isArray(result)) throw new Error();
+      found.value = result;
+    }
   } catch {
-    if (!quick && !lifetime.signal.aborted) lookupFailed.value = true;
+    if (lifetime.signal.aborted) return;
+    if (quick) menuFailed.value = true;
+    else lookupFailed.value = true;
   }
 }
 async function search() {
   lookupFailed.value = false;
+  menuFailed.value = false;
   searching.value = true;
   await Promise.all([props.local ? load(true) : undefined, load(false)]);
   if (!lifetime.signal.aborted) searching.value = false;
@@ -105,15 +129,19 @@ async function showImage(request: Promise<PhotoChoice | string>) {
 function generate() {
   if (
     !props.local ||
+    !photoMenu.value?.generationAvailable ||
+    !photoMenu.value.csrf ||
     pending.has(key) ||
     generating.value ||
     generated.value ||
     props.saving
   )
     return;
-  const request = requestImage(props.url, props.revision).finally(() =>
-    pending.delete(key)
-  );
+  const request = requestImage(
+    props.url,
+    props.revision,
+    photoMenu.value.csrf
+  ).finally(() => pending.delete(key));
   pending.set(key, request);
   void showImage(request);
 }
@@ -135,7 +163,9 @@ const photoChoices = computed(() => {
     }));
 });
 const timeOfDay = computed(
-  () => photoChoices.value.find((choice) => choice.timeOfDay)?.timeOfDay
+  () =>
+    photoMenu.value?.timeOfDay ||
+    photoChoices.value.find((choice) => choice.timeOfDay)?.timeOfDay
 );
 async function choose(id: string) {
   error.value = '';
@@ -188,10 +218,16 @@ async function choose(id: string) {
             : 'OpenAI 이미지가 준비됐어요. 첫 번째 후보를 선택하면 이 컷에 적용돼요.'
         }}
       </output>
+      <p v-else-if="menuFailed" role="alert">
+        이미지 생성 준비 중 연결이 끊겼어요. 사진 후보를 다시 열어 주세요.
+      </p>
+      <p v-else-if="photoMenu?.generationAvailable === false">
+        이 작업실에서 OpenAI 이미지 생성을 사용할 수 없어요.
+      </p>
       <div v-else class="space-y-1">
         <button
           type="button"
-          :disabled="saving || generating"
+          :disabled="saving || generating || !photoMenu?.csrf"
           :aria-busy="generating"
           :aria-describedby="noticeId"
           class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md bg-sky-400/10 px-2.5 text-sm font-medium text-(--edit-accent) hover:bg-sky-400/20 focus-visible:outline-(--edit-accent) disabled:cursor-default"

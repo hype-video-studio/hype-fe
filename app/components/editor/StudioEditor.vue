@@ -2926,7 +2926,8 @@ async function dropMediaFiles(event: DragEvent) {
             }}<span v-if="audioEditor.draft.clips.length">
               · 음악 트랙은 편집본에 포함돼요.</span
             ><span v-if="readyCards && editable" class="block"
-              >사진을 올리지 않으면 글자 카드가 영상에 나와요.</span
+              >이전 글자 카드는 사진 후보에서 교체하거나 내 사진을 올릴 수
+              있어요.</span
             >
           </p>
           <div class="flex flex-wrap justify-end gap-2">

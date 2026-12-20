@@ -10,6 +10,7 @@ export type Photo = {
   licenseUrl?: string | null;
   contentHash?: string | null;
   origin?: 'AI' | 'UPLOAD' | null;
+  selected?: boolean | null;
 };
 
 export type ScriptCut = {

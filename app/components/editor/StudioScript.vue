@@ -460,13 +460,16 @@ function checkPhoto(image: unknown, index: number) {
         <p
           v-if="
             local &&
-            cut.place.trim() !== saved.place &&
-            saved.photo?.origin !== 'UPLOAD'
+            saved.photo?.origin !== 'UPLOAD' &&
+            (cut.place.trim() !== saved.place ||
+              (!saved.photo?.selected &&
+                (cut.scene.trim() !== saved.scene ||
+                  cut.motion.trim() !== saved.motion)))
           "
           class="text-xs leading-relaxed text-(--edit-secondary)"
         >
-          저장하면 대본의 시간대에 맞는 실제 사진을 먼저 찾아요. 등록 장소에
-          맞는 사진이 없으면 OpenAI 이미지 생성 비용이 들 수 있어요.
+          장소나 시간대가 바뀌면 실제 사진을 먼저 찾아요. 맞는 사진이 없으면
+          OpenAI 이미지 생성 비용이 들 수 있어요.
         </p>
         <label :class="label"
           >장면 설명<textarea
@@ -501,7 +504,7 @@ function checkPhoto(image: unknown, index: number) {
         ><label
           v-if="index > 0"
           class="flex cursor-pointer items-center gap-2 text-xs text-(--edit-secondary)"
-          title="같은 장소에서 동작을 이어갈 때 바로 앞 컷의 참조 사진을 공유해요."
+          title="같은 장소에서 시간대가 맞으면 바로 앞 컷의 사진을 공유해요."
           ><input
             type="checkbox"
             :checked="Boolean(cut.continuePrevious)"
