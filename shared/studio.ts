@@ -74,6 +74,8 @@ export type VideoPlan = {
 
 export function videoProviderName(provider?: string | null) {
   switch (provider) {
+    case 'local-photo':
+      return '내 PC에서 사진 합성';
     case 'agnes-video-2.5-flash':
       return 'Agnes Video 2.5 Flash';
     case 'byteplus-seedance-1.0-pro':
@@ -108,6 +110,12 @@ export type StudioView = {
   audioRecoverable?: boolean;
   localPhotoVideo?: boolean;
   localMode?: boolean;
+  creation?: {
+    openAiScript: boolean;
+    instrumental: boolean;
+    vocal: boolean;
+    scriptSource?: string | null;
+  } | null;
   canCopyStoryboard?: boolean;
   canGenerateShots?: boolean;
   generationRevision?: string | null;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, useId, watch } from 'vue';
+import { nextTick, ref, useId, watch } from 'vue';
 import { directionError } from '#shared/prompt';
 const direction = defineModel<string>({ required: true });
 const props = defineProps<{
@@ -19,11 +19,13 @@ function showDirection() {
 watch(direction, showDirection, { flush: 'post' });
 watch(
   () => props.invalid,
-  (invalid) => {
-    if (invalid) {
-      field.value?.focus({ preventScroll: true });
-      showDirection();
-    }
+  async (invalid) => {
+    if (!invalid) return;
+    // The music step closes and the hidden planning board becomes visible in the same update.
+    await nextTick();
+    if (!props.invalid) return;
+    field.value?.focus({ preventScroll: true });
+    showDirection();
   },
   { flush: 'post' }
 );

@@ -25,6 +25,7 @@ test('one selection opens the editor and only a confirmed place change writes a 
   const view: StudioView = {
     prompt: '경주 여행',
     localMode: true,
+    creation: { openAiScript: false, instrumental: true, vocal: false },
     status: null,
     selection: null,
     script: null,
@@ -59,6 +60,7 @@ test('one selection opens the editor and only a confirmed place change writes a 
     if (pathname === '/api/workspace')
       return json({ view, ideas: view.selection ? null : ideas });
     if (pathname === endpoint + '/script' && method === 'POST') {
+      expect(searchParams.get('writer')).toBe('local');
       const input = req.postDataJSON() as Selection;
       creates.push(input);
       view.selection = input;
@@ -159,6 +161,14 @@ test('one selection opens the editor and only a confirmed place change writes a 
     .fill('첫 장면은 천천히');
   const cards = page.getByRole('list', { name: '기획안 비교' });
   await cards.getByRole('button', { name: '선택', exact: true }).last().click();
+  const next = page.getByRole('button', { name: '편집기로 이동' });
+  await expect(next).toBeDisabled();
+  await expect(page.getByText(/OpenAI 대본을 사용할 수 없어/)).toBeVisible();
+  await expect(
+    page.getByRole('radio', { name: '가사 있는 노래' })
+  ).toBeDisabled();
+  await page.getByRole('radio', { name: '무음' }).check();
+  await next.click();
   await expect(page).toHaveURL(new RegExp('/edit\\?flow=' + id));
   const progress = page.getByRole('progressbar', { name: '대본과 사진 준비' });
   await expect(progress).toHaveAttribute(
@@ -239,7 +249,7 @@ test('one selection opens the editor and only a confirmed place change writes a 
   const viewer = page.locator('[data-pane="viewer"]');
   await expect(viewer.getByText('다리 위의 별빛')).toBeVisible();
   await expect(
-    page.getByRole('button', { name: '사진 바로 합치기' })
+    page.getByRole('button', { name: '영상 생성', exact: true })
   ).toBeDisabled();
   await title.press('Escape');
   await expect(viewer.getByText('다리 위의 별빛')).toHaveCount(0);

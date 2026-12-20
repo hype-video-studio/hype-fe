@@ -24,7 +24,7 @@ const props = defineProps<{
   savedNotice?: TopicNotice | null;
 }>();
 const emit = defineEmits<{
-  choose: [selection: Selection];
+  choose: [selection: Omit<Selection, 'audioMode'>, displayTitle: string];
   retry: [];
   clear: [];
 }>();
@@ -122,14 +122,17 @@ function pick(idea: Idea) {
   emit('clear');
   // Identify the original card even when a direction changes the route preview.
   const { title, kind, hook } = saved;
-  emit('choose', {
-    kind,
-    title,
-    hook,
-    ...(direction.value.trim() ? { direction: direction.value.trim() } : {}),
-    itinerary: [...previewRoutes.value[index]],
-    audioMode: 'SILENT'
-  });
+  emit(
+    'choose',
+    {
+      kind,
+      title,
+      hook,
+      ...(direction.value.trim() ? { direction: direction.value.trim() } : {}),
+      itinerary: [...previewRoutes.value[index]]
+    },
+    idea.title
+  );
 }
 </script>
 <template>

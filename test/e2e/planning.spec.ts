@@ -9,6 +9,7 @@ test('one inline direction follows a plan from comparison to the script request'
   const view: StudioView = {
     prompt: '경주 월정교 야경',
     localMode: true,
+    creation: { openAiScript: true, instrumental: true, vocal: true },
     status: null,
     selection: null,
     script: null,
@@ -35,7 +36,7 @@ test('one inline direction follows a plan from comparison to the script request'
       placeholders: true
     }
   }));
-  const scripts: Selection[] = [];
+  const scripts: { selection: Selection; writer: string | null }[] = [];
   await page.route('**/api/**', (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -52,7 +53,10 @@ test('one inline direction follows a plan from comparison to the script request'
     if (request.method() === 'OPTIONS')
       return route.fulfill({ status: 204, headers });
     if (path !== '/api/flows/' + id + '/studio/script') return route.abort();
-    scripts.push(request.postDataJSON());
+    scripts.push({
+      selection: request.postDataJSON(),
+      writer: new URL(request.url()).searchParams.get('writer')
+    });
     return route.fulfill({
       status: 422,
       headers,
@@ -81,27 +85,54 @@ test('one inline direction follows a plan from comparison to the script request'
   await expect(page.getByRole('group', { name: '배경음악' })).toHaveCount(0);
   await expect(page.locator('main audio')).toHaveCount(0);
   expect(scripts).toHaveLength(0);
+  await choicesUI.nth(1).click();
+  const submit = page.getByRole('button', { name: '편집기로 이동' });
+  await expect(submit).toBeDisabled();
+  await expect(page.getByRole('radio', { name: '무음' })).not.toBeChecked();
+  await expect(page.getByRole('radio', { name: 'OpenAI 대본' })).toBeChecked();
+  expect(scripts).toHaveLength(0);
+  await page.getByRole('button', { name: '기획안 다시 비교' }).click();
+  await expect(field).toHaveValue(note);
+  await expect(compare.getByRole('listitem').nth(1)).toContainText(
+    '경주 불국사 → 경주 첨성대 → 경주 석굴암 → 월정교'
+  );
+
   await field.fill(note + ', 코드 작성');
   await choicesUI.nth(1).click();
-  await expect(
-    page.getByRole('button', { name: '대본 편집 시작' })
-  ).toHaveCount(0);
+  await page.getByRole('radio', { name: '가사 있는 노래' }).check();
+  await submit.click();
   await expect(field).toBeFocused();
   await expect(field).toHaveAttribute('aria-invalid', 'true');
   await expect(
     page.getByRole('alert').filter({ hasText: '추가 지시에는' })
   ).toBeInViewport({ ratio: 1 });
-  expect(scripts).toMatchObject([
-    {
-      kind: 'kind2',
-      audioMode: 'SILENT',
-      title: ideas[1].title,
-      direction: note + ', 코드 작성',
-      itinerary: [choices[2], choices[1], choices[3], choices[0]]
-    }
-  ]);
+
   await field.fill(note);
   await expect(field).not.toHaveAttribute('aria-invalid');
-  await expect(choicesUI.nth(1)).toBeVisible();
-  await expect(field).toHaveValue(note);
+  await choicesUI.nth(1).click();
+  await page.getByRole('radio', { name: '배경음악' }).check();
+  await page.getByRole('radio', { name: '기본 대본' }).check();
+  await submit.click();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  expect(scripts).toMatchObject([
+    {
+      writer: 'openai',
+      selection: {
+        kind: 'kind2',
+        audioMode: 'VOCAL',
+        title: ideas[1].title,
+        direction: note + ', 코드 작성',
+        itinerary: [choices[2], choices[1], choices[3], choices[0]]
+      }
+    },
+    {
+      writer: 'local',
+      selection: {
+        kind: 'kind2',
+        audioMode: 'INSTRUMENTAL',
+        direction: note,
+        itinerary: [choices[2], choices[1], choices[3], choices[0]]
+      }
+    }
+  ]);
 });

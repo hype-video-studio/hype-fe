@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router';
-import { shallowRef, watch, onMounted, computed } from 'vue';
+import { shallowRef, watch, onMounted, computed, nextTick } from 'vue';
 import {
   ArrowLeft,
   AudioLines,
@@ -76,6 +76,66 @@ onMounted(() => {
 const audio = shallowRef<AudioMode | null>(
   props.initial.selection?.audioMode ?? null
 );
+const localPlan = shallowRef<{
+  selection: Omit<Selection, 'audioMode'>;
+  displayTitle: string;
+}>();
+const localWriter = shallowRef(false);
+const musicHeading = shallowRef<HTMLElement>();
+const audioTitle = computed(
+  () => localPlan.value?.displayTitle ?? idea.value?.title
+);
+const canUseOpenAi = computed(() => view.value.creation?.openAiScript === true);
+function unavailableAudio(mode: AudioMode) {
+  if (!view.value.localMode || mode === 'SILENT') return '';
+  if (mode === 'VOCAL' && view.value.creation?.vocal !== true)
+    return '보컬 생성 서비스에 연결되면 가사 있는 노래를 선택할 수 있어요.';
+  if (mode === 'INSTRUMENTAL' && view.value.creation?.instrumental === false)
+    return '이 PC에 연주 생성기와 모델을 준비하면 선택할 수 있어요.';
+  return '';
+}
+function planMusic(
+  selection: Omit<Selection, 'audioMode'>,
+  displayTitle: string
+) {
+  localPlan.value = { selection, displayTitle };
+  audio.value = null;
+  localWriter.value = false;
+  void nextTick(() => musicHeading.value?.focus());
+}
+function goBackToIdeas() {
+  localPlan.value = undefined;
+  idea.value = null;
+  audio.value = null;
+  error.value = '';
+}
+function beginScript() {
+  const mode = audio.value;
+  if (mode === null || unavailableAudio(mode) || waiting.value) return;
+  const plan = localPlan.value?.selection;
+  if (plan) {
+    void request(
+      'script',
+      { ...plan, audioMode: mode },
+      localWriter.value || view.value.creation?.openAiScript === false
+    );
+  } else if (idea.value) {
+    const { kind, title, hook } = idea.value;
+    void request('script', {
+      kind,
+      title,
+      hook,
+      ...(direction.value.trim() ? { direction: direction.value.trim() } : {}),
+      audioMode: mode
+    });
+  }
+}
+function retryScript(basic = false) {
+  const selection = view.value.selection;
+  if (!selection) return;
+  const source = view.value.creation?.scriptSource;
+  void request('script', selection, basic || source !== 'openai');
+}
 const ideas = shallowRef<Idea[] | null>(props.initialIdeas ?? null);
 const topicProblem = shallowRef<TopicNotice | null>(null);
 const pending = shallowRef(false);
@@ -198,7 +258,8 @@ useVisiblePolling(() => (props.editing && waiting.value ? url.value : null), {
 
 async function request(
   action: 'script' | 'video',
-  body: Selection | { confirmed: true; revision: string | null }
+  body: Selection | { confirmed: true; revision: string | null },
+  useLocalWriter = false
 ) {
   if (pending.value || uploading.value || saving.value || recovering.value)
     return;
@@ -206,7 +267,14 @@ async function request(
   error.value = '';
   const endpoint = url.value;
   try {
-    const response = await fetch(endpoint + '/' + action, {
+    // A legacy tab with no explicit writer must not start a billable script request.
+    const writer =
+      action === 'script' && view.value.localMode
+        ? useLocalWriter || !canUseOpenAi.value
+          ? '?writer=local'
+          : '?writer=openai'
+        : '';
+    const response = await fetch(endpoint + '/' + action + writer, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -215,13 +283,21 @@ async function request(
     const issue = await travelIssue(response);
     if (response.status === 401) {
       error.value = '로그인한 뒤 다시 시도해 주세요.';
-    } else if (response.status === 429 && view.value.localMode) {
+    } else if (
+      response.status === 429 &&
+      action === 'video' &&
+      view.value.localMode
+    ) {
       error.value =
         '다른 영상을 처리하는 중이에요. 잠시 후 다시 시도해 주세요.';
     } else if (response.status === 409 && action === 'script') {
       error.value =
         '다른 창에서 주제나 선택한 안을 바꿨어요. 새로고침해 확인해 주세요.';
     } else if (issue) {
+      if (action === 'script' && issue === directionError && localPlan.value) {
+        localPlan.value = undefined;
+        audio.value = null;
+      }
       error.value = issue;
     } else if (response.status === 422 && view.value.localMode) {
       error.value =
@@ -234,7 +310,9 @@ async function request(
     } else if (response.status === 503) {
       if (action === 'video' && (await restoreVideoReceipt(endpoint))) return;
       error.value = view.value.localMode
-        ? '이 PC에서 작업을 시작하지 못했어요. 잠시 후 다시 시도해 주세요.'
+        ? action === 'script'
+          ? '대본 또는 음악을 준비할 수 없어요. 작성 방식과 음악 선택을 확인해 주세요.'
+          : '이 PC에서 작업을 시작하지 못했어요. 음악과 영상 설정을 확인해 주세요.'
         : action === 'script'
           ? '대본 생성 서비스가 아직 연결되지 않았어요.'
           : '영상 또는 음악 생성 서비스에 연결할 수 없어요. 편집 화면에서 MP3를 넣을 수 있어요.';
@@ -625,6 +703,51 @@ async function changeVideoVersion(
   }
   return false;
 }
+const linkedVersion = computed(() => {
+  const version = router.currentRoute.value.query.version;
+  return typeof version === 'string' ? version : undefined;
+});
+function showVersion(version: string) {
+  const route = router.currentRoute.value;
+  if (
+    !props.editing ||
+    !view.value.renders?.versions.some((entry) => entry.id === version)
+  )
+    return;
+  void router.replace({ query: { ...route.query, version }, hash: route.hash });
+}
+async function refreshVersions(version: string) {
+  const endpoint = url.value;
+  const previous = view.value;
+  if (
+    pending.value ||
+    saving.value ||
+    previous.renders?.versions.some((entry) => entry.id === version)
+  )
+    return;
+  try {
+    const response = await fetch(endpoint, {
+      credentials: 'include',
+      cache: 'no-store'
+    });
+    if (!response.ok) throw new Error();
+    const latest = (await response.json()) as StudioView;
+    if (
+      endpoint !== url.value ||
+      previous !== view.value ||
+      pending.value ||
+      saving.value
+    )
+      return;
+    if (!latest.renders?.versions.some((entry) => entry.id === version))
+      throw new Error();
+    view.value = latest;
+  } catch {
+    if (endpoint === url.value && previous === view.value)
+      error.value =
+        '새 영상 버전을 불러오지 못했어요. 저장 후 새로고침해 주세요.';
+  }
+}
 </script>
 <template>
   <template v-if="view.selection"
@@ -644,7 +767,10 @@ async function changeVideoVersion(
             revision
           })
       "
-      :onRetryScript="() => request('script', view.selection!)"
+      :onRetryScript="retryScript"
+      :initial-version="linkedVersion"
+      :on-version-ready="refreshVersions"
+      :on-version-pick="showVersion"
       :saving="saving"
       :onSave="saveScript"
       :onSaveOrder="saveScriptOrder"
@@ -663,7 +789,8 @@ async function changeVideoVersion(
       :onPublishVersion="(id) => changeVideoVersion('publish', id)"
   /></template>
   <PlanningBoard
-    v-else-if="view.localMode"
+    v-if="!view.selection && view.localMode"
+    v-show="!localPlan"
     :key="id"
     :id="id"
     :prompt="view.prompt"
@@ -671,70 +798,123 @@ async function changeVideoVersion(
     :saved-notice="savedNotice ?? topicProblem"
     :pending="pending"
     :error="error"
-    @choose="request('script', $event)"
+    @choose="planMusic"
     @clear="error = ''"
     @retry="
       error = '';
       attemptState++;
     "
   />
-  <div v-else class="dark flex flex-1 flex-col">
-    <section v-if="idea" class="mx-auto w-full max-w-xl pt-5 sm:pt-10">
+  <div
+    v-if="!view.selection && (!view.localMode || localPlan)"
+    class="dark flex flex-1 flex-col"
+  >
+    <section v-if="audioTitle" class="mx-auto w-full max-w-xl pt-1 sm:pt-10">
       <button
         type="button"
         :disabled="pending || waiting"
-        class="mb-7 inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm text-white/65 hover:text-white disabled:opacity-40"
-        @click="
-          () => {
-            idea = null;
-            audio = null;
-            error = '';
-          }
-        "
+        class="mb-3 sm:mb-7 inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm text-white/65 hover:text-white disabled:opacity-40"
+        @click="goBackToIdeas"
       >
-        <ArrowLeft :size="16" />소재 다시 선택
+        <ArrowLeft :size="16" aria-hidden="true" />{{
+          localPlan ? '기획안 다시 비교' : '소재 다시 선택'
+        }}
       </button>
-      <p class="mb-2 text-sm text-white/65">{{ idea.title }}</p>
-      <h1 class="text-2xl font-semibold tracking-tight">
+      <p class="mb-2 text-sm text-white/65">{{ audioTitle }}</p>
+      <h1
+        ref="musicHeading"
+        tabindex="-1"
+        class="text-2xl font-semibold tracking-tight"
+      >
         영상에 어떤 음악을 넣을까요?
       </h1>
       <fieldset
         aria-label="영상 음악"
         :disabled="pending || waiting"
-        class="mt-6 grid gap-2 sm:grid-cols-3 sm:gap-3"
+        class="mt-4 grid gap-2 sm:mt-6 sm:grid-cols-3 sm:gap-3"
       >
         <label
           v-for="{ mode, label, Icon } in audioOptions"
           :key="mode"
-          class="flex min-h-14 cursor-pointer sm:min-h-20 items-center gap-2 rounded-xl border border-white/10 bg-[#1c1c1e] px-3 text-sm font-medium text-white/75 has-checked:border-[#0091ff] has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-[#0091ff] sm:px-4"
+          class="relative flex min-h-12 cursor-pointer sm:min-h-20 items-center gap-2 rounded-xl border border-white/10 bg-[#1c1c1e] px-3 text-sm font-medium text-white/75 has-disabled:cursor-default has-disabled:opacity-50 has-checked:border-[#0091ff] has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-[#0091ff] sm:px-4"
           ><input
-            class="sr-only"
+            class="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-default"
             name="audio"
             type="radio"
             :checked="audio === mode"
+            :disabled="!!unavailableAudio(mode)"
+            :aria-describedby="
+              unavailableAudio(mode) ? id + '-' + mode : undefined
+            "
             @change="() => (audio = mode)"
           /><component :is="Icon" :size="17" aria-hidden="true" />{{
             label
           }}</label
         >
       </fieldset>
-      <div class="mt-6 flex justify-end">
+      <template v-if="localPlan">
+        <p
+          v-for="{ mode } in audioOptions.filter(({ mode }) =>
+            unavailableAudio(mode)
+          )"
+          :id="id + '-' + mode"
+          :key="mode"
+          class="mt-2 text-sm leading-relaxed text-zinc-300"
+        >
+          {{ unavailableAudio(mode) }}
+        </p>
+        <p class="mt-2 text-sm leading-relaxed text-zinc-300">
+          <template v-if="audio === 'INSTRUMENTAL'"
+            >영상 생성 시 이 PC에서 ACE-Step 연주곡을 만들어요. 음악은 약 2~3분
+            걸려요.</template
+          >
+          <template v-else>내 음악은 편집기에서 올릴 수 있어요.</template>
+        </p>
+        <fieldset
+          v-if="canUseOpenAi"
+          class="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm accent-[#0091ff]"
+          :disabled="pending || waiting"
+        >
+          <legend class="mb-1 font-semibold">대본 작성 방식</legend>
+          <label class="flex min-h-9 cursor-pointer items-center gap-2">
+            <input
+              v-model="localWriter"
+              type="radio"
+              name="writer"
+              :value="false"
+            />
+            OpenAI 대본
+          </label>
+          <label class="flex min-h-9 cursor-pointer items-center gap-2">
+            <input
+              v-model="localWriter"
+              type="radio"
+              name="writer"
+              :value="true"
+            />
+            기본 대본
+          </label>
+        </fieldset>
+        <p v-else class="mt-4 text-sm text-zinc-300">
+          OpenAI 대본을 사용할 수 없어 이 PC에서 기본 대본을 준비해요.
+        </p>
+        <p class="mt-2 text-sm leading-relaxed text-zinc-300">
+          저장된 사진이 없으면 실제 장소 사진을 검색해요.
+          {{
+            canUseOpenAi && !localWriter
+              ? 'OpenAI 대본 작성과 사진이 없는 컷의 이미지 생성에는 API 비용이 들 수 있어요.'
+              : '사진이 없는 컷은 OpenAI 이미지 생성 비용이 들 수 있어요.'
+          }}
+        </p>
+      </template>
+      <div class="mt-4 flex justify-end sm:mt-6">
         <button
           type="button"
           :class="primary"
-          :disabled="audio === null || pending || waiting"
-          @click="
-            () => {
-              if (audio !== null && idea)
-                void request('script', {
-                  kind: idea.kind,
-                  title: idea.title,
-                  hook: idea.hook,
-                  ...(direction.trim() ? { direction: direction.trim() } : {}),
-                  audioMode: audio
-                });
-            }
+          :disabled="
+            audio === null || !!unavailableAudio(audio) || pending || waiting
           "
+          @click="beginScript"
         >
           <LoaderCircle
             v-if="pending || waiting"
@@ -776,14 +956,17 @@ async function changeVideoVersion(
         @pick="idea = $event"
     /></template>
     <PlanDirection
-      v-if="ideas"
+      v-if="!view.localMode && ideas"
       v-model="direction"
       class="mx-auto mt-auto w-full max-w-3xl pt-6"
       :disabled="pending || waiting"
       :invalid="error === directionError"
       @update:model-value="error === directionError && (error = '')"
     />
-    <div v-else-if="error" class="mx-auto mt-auto w-full max-w-3xl pt-6">
+    <div
+      v-else-if="!view.localMode && error"
+      class="mx-auto mt-auto w-full max-w-3xl pt-6"
+    >
       <ChatComposer
         :busy="pending || waiting || (!ideas && !isTopicError(error))"
       />

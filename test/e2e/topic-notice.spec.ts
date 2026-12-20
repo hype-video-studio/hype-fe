@@ -123,6 +123,11 @@ test('a saved topic notice keeps the original plans when revision is canceled', 
   for (const [index, idea] of ideas.entries())
     await expect(cards.nth(index)).toContainText(idea.title);
   await expect(page.getByRole('alert')).toHaveText(notice.error);
+  for (const card of await cards.all())
+    await expect(
+      card.getByRole('button', { name: '선택', exact: true })
+    ).toBeDisabled();
+  await expect(page.getByRole('group', { name: '영상 음악' })).toHaveCount(0);
 
   const revise = page.getByRole('button', { name: '주제 수정', exact: true });
   const dialog = page.getByRole('dialog', { name: '이 작업의 주제 수정' });
