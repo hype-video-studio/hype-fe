@@ -39,6 +39,8 @@ import {
 } from '~/utils/device/wan';
 import DeviceMotionFrame from './DeviceMotionFrame.vue';
 import DeviceMemory from './DeviceMemory.vue';
+import GenerationTime from '~/components/editor/GenerationTime.vue';
+import { wanEstimate } from '~/utils/generation-time';
 import { memoryCheck, memoryReference } from '~/utils/device/wanMemory';
 
 const { screening } = useWorkspaceAccess();
@@ -134,6 +136,29 @@ const runnable = computed(
     !!requestedProfile.value &&
     !!machine.value?.profiles.includes(requestedProfile.value)
 );
+const estimate = computed(() => {
+  if (!runnable.value || !selectedCuts.value.length) return undefined;
+  return wanEstimate(
+    requestedProfile.value,
+    selectedCuts.value.map((cut) => cut.seconds),
+    enhance.value,
+    job.value ?? undefined
+  );
+});
+const ongoingEstimate = computed(() => {
+  const run = job.value;
+  if (!run?.active || run.phase === 'STOPPING') return undefined;
+  const lengths = run.cuts.map(
+    (index) => menu.value?.cuts.find((cut) => cut.index === index)?.seconds ?? 5
+  );
+  return wanEstimate(
+    run.profile,
+    lengths,
+    !!run.enhancementRequested,
+    run,
+    true
+  );
+});
 const memoryGuide = computed(() => {
   const device = machine.value;
   if (!device) return undefined;
@@ -418,12 +443,25 @@ onBeforeUnmount(() => {
             배경을 추적하기 어렵거나 후처리를 건너뛴 컷은 그대로 뒀어요.
           </span>
         </p>
-        <p v-if="job.active" class="text-xs text-blue-200 tabular-nums">
-          <template
-            v-if="job.finished < job.cuts.length && job.phase !== 'ASSEMBLE'"
-            >{{ job.cuts[job.finished] + 1 }}번 컷 · </template
-          >{{ duration(seconds) }} 경과
-        </p>
+        <template v-if="job.active">
+          <p
+            v-if="
+              job.finished < job.cuts.length &&
+              !['ASSEMBLE', 'STOPPING'].includes(job.phase)
+            "
+            class="text-[13px] text-zinc-300"
+          >
+            {{ job.cuts[job.finished] + 1 }}번 컷 처리 중
+          </p>
+          <GenerationTime
+            v-if="ongoingEstimate"
+            :estimate="ongoingEstimate"
+            :elapsed="seconds"
+          />
+          <p v-else class="text-xs text-blue-200 tabular-nums">
+            {{ duration(seconds) }} 경과
+          </p>
+        </template>
         <p
           v-else-if="job.elapsedMillis != null"
           class="text-[13px] text-blue-200 tabular-nums"
@@ -652,37 +690,30 @@ onBeforeUnmount(() => {
             role="status"
             class="rounded-lg bg-amber-300/10 p-2.5 text-xs leading-5 break-keep text-amber-100"
           >
-            Wan 2.2를 단계별로 실행해요. RTX 2080에서 해변 한 컷의 동작 생성에
-            약 24~31분이 걸렸어요. GPU 메모리를 거의 다 써서 다른 앱이 느려질 수
-            있어요.
+            Wan 2.2를 단계별로 실행해요. GPU 메모리를 거의 다 써서 다른 앱이
+            느려질 수 있어요.
           </p>
           <p
             v-else-if="profile === 'STAGED_HD'"
             class="rounded-lg bg-amber-300/10 p-2.5 text-xs leading-5 break-keep text-amber-100"
           >
             작은 무늬를 보여 주는 2~3초 컷에 추천해요. 긴 컷은 동작이 느려질 수
-            있어요. RTX 2080에서 3초 한 컷의 동작 생성에 약 17분<span
-              v-if="enhance"
-              >, FHD 보정에 약 1~3분</span
-            >이 걸렸어요.
+            있어요.
           </p>
           <p
             v-else-if="profile === 'STAGED_HD_45'"
             class="rounded-lg bg-amber-300/10 p-2.5 text-xs leading-5 break-keep text-amber-100"
           >
             걸음처럼 동작이 이어지는 3초 컷에 추천해요. 29장과 같은 모델을 써요.
-            RTX 2080에서 한 컷의 동작 생성에 약 27분<span v-if="enhance"
-              >, FHD 보정에 약 2분</span
-            >이 걸렸어요. 다른 앱이 느려질 수 있어요.
+            다른 앱이 느려질 수 있어요.
           </p>
           <p
             v-else-if="profile === 'STAGED'"
             role="status"
             class="rounded-lg bg-amber-300/10 p-2.5 text-xs leading-5 break-keep text-amber-100"
           >
-            모델을 나눠서 실행해요. RTX 2080으로 5초짜리 한 컷을 만들 때 동작
-            생성에 13~16분<span v-if="enhance">, FHD 보정에 약 2분</span>이
-            걸렸어요. 다른 앱이 느려질 수 있어 처음엔 한 컷을 추천해요.
+            모델을 나눠서 실행해요. 다른 앱이 느려질 수 있어 처음엔 한 컷을
+            추천해요.
           </p>
           <p v-else-if="machine.profiles.includes('STAGED')" :class="note">
             발걸음처럼 이어지는 동작에는 Wan 2.2 단계별 모드를 추천해요.
@@ -921,14 +952,12 @@ onBeforeUnmount(() => {
             aria-hidden="true"
           />
           <span>
-            <template v-if="profile !== 'STAGED' && !isWanHd(profile)">
-              컷마다 수 분이 걸리고 GPU 사용량이 높아져요.
-            </template>
             얼굴과 글자가 달라질 수 있어요. 선택한 컷만 움직이는 새 작업으로
             저장해요.
           </span>
         </p>
         <Teleport v-if="actions" :to="actions">
+          <GenerationTime v-if="estimate" :estimate="estimate" class="mb-2" />
           <button
             type="button"
             :class="blue"

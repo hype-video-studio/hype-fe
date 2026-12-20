@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import GenerationTime from '~/components/editor/GenerationTime.vue';
+import { photoEstimate } from '~/utils/generation-time';
+import { useGenerationTimer } from '~/composables/useGenerationTimer';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Check, ExternalLink, LoaderCircle, Play, Pause } from '@lucide/vue';
 import { studioEditorHref } from '#shared/studio';
@@ -33,6 +36,7 @@ const selected = computed(() => selectedFrames(choices.value));
 const challenge = ref('');
 const loading = ref(true);
 const saving = ref(false);
+const elapsed = useGenerationTimer(() => saving.value);
 const error = ref('');
 const result = ref('');
 const progress = ref(0);
@@ -342,6 +346,11 @@ async function save() {
         원본에 남아요.
       </p>
       <Teleport v-if="actions" :to="actions">
+        <GenerationTime
+          v-if="selected.length"
+          :estimate="photoEstimate"
+          class="mb-2"
+        />
         <button type="button" :class="primary" :disabled="!valid" @click="save">
           {{
             selected.length
@@ -351,5 +360,10 @@ async function save() {
         </button>
       </Teleport>
     </template>
+    <GenerationTime
+      v-if="saving"
+      :estimate="photoEstimate"
+      :elapsed="elapsed"
+    />
   </div>
 </template>

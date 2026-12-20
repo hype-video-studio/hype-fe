@@ -13,6 +13,13 @@ import { depthInput, encodeDepth } from '~/utils/device/depth';
 import { useDeviceTask, type ModelRun } from '~/composables/useDeviceAI';
 import { describe, type ModelId } from '~/utils/device/models';
 import DeviceRun from './DeviceRun.vue';
+import GenerationTime from '~/components/editor/GenerationTime.vue';
+import {
+  depthEstimate,
+  depthPreviewEstimate,
+  rangeLabel
+} from '~/utils/generation-time';
+import { useGenerationTimer } from '~/composables/useGenerationTimer';
 
 const props = defineProps<{
   endpoint: string;
@@ -45,6 +52,9 @@ const id = ref('');
 const sample = ref('');
 const error = ref('');
 const message = ref('');
+const previewing = ref(false);
+const elapsed = useGenerationTimer(() => !!message.value);
+const estimate = computed(() => depthEstimate(clips.value.length));
 const disabled = computed(
   () =>
     !clips.value.length ||
@@ -107,6 +117,7 @@ async function render(preview: boolean) {
   if (disabled.value || !plan.value) return;
   error.value = '';
   const signal = lifetime.signal;
+  previewing.value = preview;
   emit('busy', true);
   release();
   emit('top');
@@ -238,6 +249,10 @@ async function render(preview: boolean) {
           aria-hidden="true"
         />{{ message }}
       </p>
+      <GenerationTime
+        :estimate="previewing ? depthPreviewEstimate : estimate"
+        :elapsed="elapsed"
+      />
       <DeviceRun v-if="active" :job="task" />
       <p v-else class="text-[13px] text-zinc-300">
         이 PC에서 영상을 합치고 있어요. 원본은 그대로 남아요.
@@ -362,11 +377,20 @@ async function render(preview: boolean) {
             <Play :size="13" aria-hidden="true" />4초 미리보기
           </button>
         </div>
+        <p v-if="clips.length" class="text-xs text-[#acd4ff]">
+          미리보기 준비 예상 {{ rangeLabel(depthPreviewEstimate) }}
+        </p>
         <p class="text-xs leading-relaxed break-keep text-zinc-300">
           선택한 컷의 사진을 세로로 맞춰요. 완성본의 다른 구간과 소리는
           유지해요. 타임라인 편집 내역은 원본에 남아요.
         </p>
         <Teleport v-if="actions" :to="actions">
+          <GenerationTime
+            v-if="estimate"
+            class="mb-2"
+            :estimate="estimate"
+            :label="clips.length + '컷 적용 예상'"
+          />
           <button
             type="button"
             :class="blue"

@@ -51,7 +51,8 @@ test('free video is default and only reviewed, explicitly selected shots can rea
     seconds: 15,
     billableSeconds: 15,
     prompt: 'Keep the lighting stable.',
-    upload: false
+    upload: false,
+    available: true
   }));
   const quote = {
     scriptRevision: 'saved',
@@ -107,6 +108,23 @@ test('free video is default and only reviewed, explicitly selected shots can rea
     const data = (json: unknown) => route.fulfill({ json });
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204 });
     if (name === 'wan/status') return data({ latest: null });
+    if (name === 'wan')
+      return data({
+        revision: 'saved',
+        cuts: offered,
+        csrf: 'test',
+        latest: null,
+        machine: {
+          gpu: 'RTX 2080',
+          memory: 8192,
+          free: 6500,
+          ram: 16384,
+          available: 8000,
+          profiles: ['STAGED'],
+          enhancement: true,
+          problem: null
+        }
+      });
     if (name === 'motion')
       return data({ revision: 'saved', cuts: offered, csrf: 'test' });
     if (name === 'audio-edit')
@@ -181,7 +199,7 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   const photos = button('사진 바로 합치기');
   const effects = button('컷별 AI 효과 설정');
   await expect(photos).toHaveAccessibleDescription(
-    /사진을 한 장씩 천천히 확대.*무료/
+    /사진을 한 장씩 천천히 확대.*예상 15~40초.*무료/
   );
   await expect(effects).toHaveAccessibleDescription(
     /고른 컷에 입체감이나 동작.*내 PC 무료.*Google Gemini 유료/
@@ -190,6 +208,10 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   await photos.click();
   const composing = button('영상 만드는 중');
   await expect(composing).toBeDisabled();
+  await expect(page.getByText(/남은 시간 약/)).toBeVisible();
+  await expect(
+    page.getByRole('dialog', { name: '영상 생성 계획' })
+  ).toHaveCount(0);
   await expect(composing.locator('svg')).toHaveClass(/animate-spin/);
   const timeline = page.getByRole('list', { name: '대본 장면 타임라인' });
   await expect(timeline.getByText('영상 합성 중')).toHaveCount(cuts.length);
@@ -200,6 +222,7 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   finishPoll.resolve();
   await expect(button('사진 바로 합치기')).toBeEnabled();
   await expect(page.getByText(/영상을 합치지 못했어요/)).toBeVisible();
+  await expect(page.getByText(/남은 시간 약/)).toHaveCount(0);
   expect(localPosts).toBe(1);
   await expect(timeline.getByText('영상 합성 중')).toHaveCount(0);
   await effects.click();
@@ -209,7 +232,19 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   await expect(page.getByText(/대본 사진에서 원하는 컷/)).toBeVisible();
   expect(localPosts).toBe(1);
   await expect(button('내 PC · 무료')).toHaveAttribute('aria-pressed', 'true');
-  await expect(button('AI 동작 생성')).toBeVisible();
+  await expect(page.getByText(/미리보기 준비 예상 3~10초/)).toBeVisible();
+  await expect(page.getByText(/2컷 적용 예상/)).toBeVisible();
+  await button('전체 해제').click();
+  await expect(page.getByText(/컷 적용 예상/)).toHaveCount(0);
+  await button('AI 동작 생성').click();
+  await expect(page.getByText(/1컷 · AI 후처리 포함/)).toBeVisible();
+  const total = page.getByText(/예상 소요 시간/);
+  const single = await total.innerText();
+  await page.getByRole('checkbox', { name: '2번 컷 첨성대' }).check();
+  await expect(page.getByText(/2컷 · AI 후처리 포함/)).toBeVisible();
+  expect(await total.innerText()).not.toBe(single);
+  await page.getByRole('checkbox', { name: /AI 동작 보간/ }).uncheck();
+  await expect(page.getByText(/2컷 · 기본 보간 포함/)).toBeVisible();
   expect(requests).toHaveLength(0);
   await button('Google Gemini · 유료').click();
   const next = button('전송 내용과 요금 확인');
@@ -221,12 +256,20 @@ test('free video is default and only reviewed, explicitly selected shots can rea
     .getByRole('radio', { name: 'Gemini Omni 1.2 Flash · 720p' })
     .check();
   await page.getByRole('checkbox', { name: '2번 컷 선택' }).check();
+  const estimate = page.getByText('예상 소요 시간 약 30초~4분');
+  await expect(estimate).toBeVisible();
+  await page.getByRole('checkbox', { name: '1번 컷 선택' }).check();
+  await expect(page.getByText('예상 소요 시간 약 1~7분')).toBeVisible();
+  await page.getByRole('checkbox', { name: '1번 컷 선택' }).uncheck();
   await page.getByText('사진 확인 · 지시문 편집').nth(1).click();
   const edit = page.getByRole('textbox', { name: '2번 컷 지시문' });
   await edit.fill('  ');
+  await expect(estimate).toHaveCount(0);
   await expect(next).toBeDisabled();
   await edit.fill(prompt);
   await next.click();
+  await expect(estimate).toBeVisible();
+  await expect(page.getByText(/계획용 추정치/)).toBeVisible();
   const pay = button(/Google 영상 생성 · 약 \$1\.043/);
   const password = page.getByLabel('Google Gemini API 키');
   const consent = page.getByRole('checkbox', { name: /요금이 발생/ });
@@ -247,9 +290,11 @@ test('free video is default and only reviewed, explicitly selected shots can rea
     .getByRole('status')
     .filter({ hasText: '2번 컷 요청 중' });
   await expect(rendering.locator('svg')).toHaveClass(/animate-spin/);
+  await expect(page.getByText(/남은 시간 약/)).toBeVisible();
   googleRender.resolve();
   await expect(rendering).toHaveCount(0);
   await expect(page.getByText('접수 내역 확인이 필요해요')).toBeVisible();
+  await expect(page.getByText(/남은 시간 약/)).toHaveCount(0);
   expect(requests.map((r) => r.name)).toEqual([
     'external',
     'external/jobs',
@@ -408,3 +453,84 @@ for (const { name, width, height, phase, terminal } of [
     expect(calls).toEqual(Array(3).fill('GET wan/status'));
   });
 }
+
+test('the original provider flow keeps the plan, cancellation, revision and one explicit approval', async ({
+  page
+}) => {
+  const original: StudioView = {
+    ...view,
+    localMode: false,
+    canGenerateShots: false,
+    videoRevision: 'plan-1',
+    videoPlan: {
+      provider: 'agnes-video-2.5-flash',
+      maximumSeconds: 15,
+      maximumReferences: 5,
+      readySegments: 1,
+      segmentStatuses: ['READY', 'WAITING'],
+      segments: cuts.map(({ startSecond, endSecond }, cutIndex) => ({
+        startSecond,
+        endSecond,
+        renderSeconds: 15,
+        shots: [{ cutIndex, startSecond, endSecond }]
+      })),
+      estimatedTotalUsd: 1.25
+    }
+  };
+  const writes: unknown[] = [];
+  const answer = Promise.withResolvers<void>();
+  await page.route('**/api/start', (route) => route.fulfill({ json: { id } }));
+  await page.route('**/api/workspace?*', (route) =>
+    route.fulfill({ json: { view: original } })
+  );
+  await page.route('**/api/flows/**/studio/**', async (route) => {
+    const req = route.request(),
+      path = new URL(req.url()).pathname;
+    if (req.method() === 'POST') {
+      expect(path).toBe('/api/flows/' + id + '/studio/video');
+      writes.push(req.postDataJSON());
+      await answer.promise;
+      return route.fulfill({
+        json: { ...original, status: 'VIDEO_FAILED', errorCode: 'VIDEO_FAILED' }
+      });
+    }
+    if (path.endsWith('/audio-edit'))
+      return route.fulfill({
+        json: {
+          media: [],
+          arrangement: { revision: 0, clips: [], keepOriginal: true }
+        }
+      });
+    if (path.includes('/photos/'))
+      return route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="40"/>'
+      });
+    return route.abort();
+  });
+  await page.clock.install();
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.getByRole('textbox', { name: '영상 주제' }).fill(original.prompt);
+  await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
+  const open = page.getByRole('button', { name: '영상 생성', exact: true });
+  await expect(open).toBeEnabled();
+  await open.click();
+  const dialog = page.getByRole('dialog', { name: '영상 생성 계획' });
+  await expect(dialog.getByText('새 영상 요청 1건 · 15초')).toBeVisible();
+  await expect(dialog.getByText('예상 소요 시간 약 3~11분')).toBeVisible();
+  await expect(dialog.getByText(/이번 요청 예상 정가 \$1\.25/)).toBeVisible();
+  await dialog.getByRole('button', { name: '취소' }).click();
+  expect(writes).toEqual([]);
+  await open.click();
+  await dialog.getByRole('button', { name: '생성 시작' }).click();
+  await expect(page.getByText(/남은 시간 약/)).toBeVisible();
+  await page.clock.fastForward(12 * 60 * 1000);
+  await expect(page.getByText(/예상보다 오래 걸리고 있어요/)).toBeVisible();
+  expect(writes).toEqual([{ confirmed: true, revision: 'plan-1' }]);
+  answer.resolve();
+  await expect(
+    page.getByRole('button', { name: '영상 다시 시도' })
+  ).toBeVisible();
+  await expect(page.getByText(/예상보다 오래 걸리고 있어요/)).toHaveCount(0);
+  expect(writes).toHaveLength(1);
+});

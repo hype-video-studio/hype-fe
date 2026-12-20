@@ -8,6 +8,8 @@ import {
 } from '@lucide/vue';
 import { studioEditorHref } from '#shared/studio';
 import { useExternalVideo } from '~/composables/useExternalVideo';
+import { useGenerationTimer } from '~/composables/useGenerationTimer';
+import { exportEstimate, googleEstimate } from '~/utils/generation-time';
 import {
   estimate,
   isOmniTier,
@@ -19,6 +21,7 @@ import {
   videoEndpoint,
   type VideoJob
 } from '~/utils/external-video';
+import GenerationTime from '~/components/editor/GenerationTime.vue';
 import VideoCutList from './VideoCutList.vue';
 
 const props = defineProps<{
@@ -96,6 +99,24 @@ const showKey = computed(() =>
 const amount = computed(() =>
   pending.value ? remainingPrice.value : price.value
 );
+const selectionEstimate = computed(() =>
+  rate.value && price.value && !invalidCut.value
+    ? googleEstimate(selectedCuts.value, tier.value)
+    : undefined
+);
+function estimateResume() {
+  const model = pending.value?.model;
+  if (!model || !isOmniTier(model)) return;
+  if (operation.value === 'compose')
+    return exportEstimate(model === 'OMNI_1080P');
+  if (!showKey.value) return;
+  return googleEstimate(remaining.value, model, operation.value === 'poll');
+}
+const resumeEstimate = computed(() =>
+  pending.value?.error ? undefined : estimateResume()
+);
+const activeEstimate = ref<ReturnType<typeof googleEstimate>>();
+const elapsed = useGenerationTimer(() => running.value);
 const primary =
   'inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1972cf] px-3 py-2 font-semibold text-white hover:bg-[#155faa] disabled:cursor-default disabled:bg-white/10 disabled:text-zinc-400';
 const secondary =
@@ -163,8 +184,16 @@ watch(
 watch(running, (value) => {
   emit('busy', value);
   if (value) {
+    // Snapshot the approved selection before individual clips change state.
+    activeEstimate.value = abandon.value
+      ? undefined
+      : pending.value
+        ? estimateResume()
+        : selectionEstimate.value;
     confirm.value = false;
     newRequest.value = false;
+  } else {
+    activeEstimate.value = undefined;
   }
   emit('top');
 });
@@ -200,6 +229,11 @@ onMounted(load);
           class="animate-spin motion-reduce:animate-none"
         />{{ activity }}
       </p>
+      <GenerationTime
+        v-if="activeEstimate"
+        :estimate="activeEstimate"
+        :elapsed="elapsed"
+      />
       <template v-if="pending">
         <progress
           aria-label="받은 컷"
@@ -337,6 +371,10 @@ onMounted(load);
               readonly
             />
           </details>
+          <GenerationTime
+            v-if="resumeEstimate && !abandon"
+            :estimate="resumeEstimate"
+          />
           <button
             v-if="operation === 'compose'"
             type="button"
@@ -424,6 +462,10 @@ onMounted(load);
               <span v-else>{{ selectedCuts.length }}컷 · 영상 출력 예상</span
               ><strong class="text-base tabular-nums">{{ usd(price) }}</strong>
             </p>
+            <GenerationTime
+              v-if="selectionEstimate"
+              :estimate="selectionEstimate"
+            />
             <p v-if="invalidCut" class="text-xs text-amber-200" role="alert">
               {{ invalidCut.index + 1 }}번 컷의 지시문을 1~1,500자로 입력해
               주세요.
@@ -457,6 +499,10 @@ onMounted(load);
               {{ selectedCuts.reduce((s, c) => s + c.billableSeconds, 0) }}초 ×
               {{ usdRate(rate.usdMicrosPerSecond) }} · 영상 출력 기준
             </p>
+            <GenerationTime
+              v-if="selectionEstimate"
+              :estimate="selectionEstimate"
+            />
             <details>
               <summary class="cursor-pointer py-1 text-[13px] text-[#9acfff]">
                 보낼 사진과 지시문 확인
