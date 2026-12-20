@@ -170,7 +170,16 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   const button = (name: string | RegExp) =>
     page.getByRole('button', { name, exact: true });
-  await button('사진으로 영상 만들기').click();
+  const photos = button('사진 바로 합치기');
+  const effects = button('컷별 AI 효과 설정');
+  await expect(photos).toHaveAccessibleDescription(
+    /모든 사진을 천천히 확대.*무료/
+  );
+  await expect(effects).toHaveAccessibleDescription(
+    /고른 컷에 입체감이나 동작.*내 PC 무료.*외부 API 유료/
+  );
+  await expect(effects).toHaveAttribute('aria-haspopup', 'dialog');
+  await photos.click();
   const composing = button('영상 만드는 중');
   await expect(composing).toBeDisabled();
   await expect(composing.locator('svg')).toHaveClass(/animate-spin/);
@@ -181,11 +190,16 @@ test('free video is default and only reviewed, explicitly selected shots can rea
   await expect(composing.locator('svg')).toHaveClass(/animate-spin/);
   await expect(timeline.getByText('영상 합성 중')).toHaveCount(cuts.length);
   finishPoll.resolve();
-  await expect(button('사진으로 영상 만들기')).toBeEnabled();
+  await expect(button('사진 바로 합치기')).toBeEnabled();
   await expect(page.getByText(/영상을 합치지 못했어요/)).toBeVisible();
   expect(localPosts).toBe(1);
   await expect(timeline.getByText('영상 합성 중')).toHaveCount(0);
-  await button('AI 영상 만들기').click();
+  await effects.click();
+  await expect(
+    page.getByRole('dialog', { name: '컷별 AI 효과 설정' })
+  ).toBeVisible();
+  await expect(page.getByText(/대본 사진에서 원하는 컷/)).toBeVisible();
+  expect(localPosts).toBe(1);
   await expect(button('내 PC · 무료')).toHaveAttribute('aria-pressed', 'true');
   await expect(button('AI 동작 생성')).toBeVisible();
   expect(requests).toHaveLength(0);
@@ -329,7 +343,7 @@ for (const { name, width, height, phase, terminal } of [
     });
     await expect(active.filter({ has: spinner })).toBeVisible();
     await expect(
-      page.getByRole('dialog', { name: 'AI 영상 만들기' })
+      page.getByRole('dialog', { name: '컷별 AI 효과 설정' })
     ).toHaveCount(0);
 
     await page.clock.fastForward(3000);

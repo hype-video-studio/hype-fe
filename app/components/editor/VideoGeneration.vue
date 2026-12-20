@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { nextTick, ref, shallowRef, computed } from 'vue';
 import { useVisiblePolling } from '~/composables/useVisiblePolling';
-import { Clapperboard, Cpu, Cloud, LoaderCircle } from '@lucide/vue';
+import { WandSparkles, Cpu, Cloud, LoaderCircle } from '@lucide/vue';
 import DeviceDialog from '~/components/device/DeviceDialog.vue';
 import DeviceWan from '~/components/device/DeviceWan.vue';
 import DeviceFraming from '~/components/device/DeviceFraming.vue';
 import DeviceDepth from '~/components/device/DeviceDepth.vue';
 import ExternalVideo from './ExternalVideo.vue';
 import GeneratedVideo from './GeneratedVideo.vue';
+import StudioVideoAction from './StudioVideoAction.vue';
 import type { ScriptCut } from '#shared/studio';
 import { stage, type NativeTask } from '~/utils/device/wan';
 
@@ -19,6 +20,7 @@ const props = defineProps<{
   revision: string;
   photoSource: (index: number) => string;
   disabled: boolean;
+  compare: boolean;
 }>();
 const emit = defineEmits<{ pause: [] }>();
 const modal = ref<InstanceType<typeof DeviceDialog>>();
@@ -100,11 +102,18 @@ function closed() {
 }
 </script>
 <template>
+  <StudioVideoAction
+    v-if="compare && !task?.active && !toast"
+    mode="effects"
+    :disabled="disabled"
+    @click="open"
+  />
   <button
+    v-else
     type="button"
     class="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-(--edit-separator) px-2.5 text-xs font-semibold text-zinc-100 hover:bg-white/5 disabled:cursor-default disabled:opacity-45"
     aria-haspopup="dialog"
-    title="내 PC 무료 모델과 외부 영상 API 선택"
+    title="대본 사진을 골라 입체 효과나 AI 동작을 설정해요"
     :disabled="disabled"
     @click="open"
   >
@@ -114,8 +123,8 @@ function closed() {
       aria-hidden="true"
       class="motion-safe:animate-spin"
     />
-    <Clapperboard v-else :size="15" aria-hidden="true" />{{
-      task?.active || toast ? banner : 'AI 영상 만들기'
+    <WandSparkles v-else :size="15" aria-hidden="true" />{{
+      task?.active || toast ? banner : '컷별 AI 효과 설정'
     }}
   </button>
   <Teleport v-if="mobileJobs && (task?.active || toast)" :to="mobileJobs">
@@ -136,10 +145,20 @@ function closed() {
   <DeviceDialog
     ref="modal"
     v-slot="{ actions }"
-    title="AI 영상 만들기"
+    title="컷별 AI 효과 설정"
     @closed="closed"
   >
     <template v-if="visible">
+      <p
+        v-if="!busy && !task?.active"
+        class="text-[13px] leading-relaxed break-keep text-zinc-300"
+      >
+        대본 사진에서 원하는 컷을 고르면 효과를 적용한 30초 영상을 새 작업에
+        저장해요.
+        <template v-if="original">
+          타임라인에서 추가한 자막·음악·겹친 미디어는 원본에 남아요.
+        </template>
+      </p>
       <div
         class="grid grid-cols-2 gap-1 rounded-xl bg-black/30 p-1"
         role="group"
@@ -206,6 +225,13 @@ function closed() {
           <span aria-hidden="true" class="text-xs font-normal">9:16 · FHD</span>
         </button>
       </div>
+      <p
+        v-if="!external && local === 'wan' && !busy && !task?.active"
+        class="text-[13px] leading-relaxed break-keep text-zinc-300"
+      >
+        파도가 밀려오거나 구름이 흐르는 동작을 AI가 새로 그려요. 컷마다 수 분
+        이상 걸릴 수 있어요.
+      </p>
       <component
         :is="
           external

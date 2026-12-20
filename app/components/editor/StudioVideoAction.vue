@@ -1,0 +1,66 @@
+<script setup lang="ts">
+import { useId } from 'vue';
+import { ChevronRight, Images, WandSparkles } from '@lucide/vue';
+
+defineProps<{
+  mode: 'photos' | 'effects';
+  hint?: string;
+}>();
+const label = useId();
+const description = useId();
+</script>
+
+<template>
+  <button
+    type="button"
+    :aria-labelledby="label"
+    :aria-describedby="[description, hint].filter(Boolean).join(' ')"
+    :aria-haspopup="mode === 'effects' ? 'dialog' : undefined"
+    class="flex min-w-0 flex-1 basis-[136px] cursor-pointer flex-col items-start gap-1 rounded-lg border px-2.5 py-2 text-left break-keep hover:brightness-110 disabled:cursor-default disabled:opacity-50"
+    :class="
+      mode === 'photos'
+        ? 'border-transparent bg-(--edit-accent) text-white'
+        : 'border-(--edit-separator) bg-white/5 text-white'
+    "
+  >
+    <span
+      :id="label"
+      class="flex w-full items-center gap-1.5 text-sm leading-5 font-semibold"
+    >
+      <Images
+        v-if="mode === 'photos'"
+        :size="16"
+        class="shrink-0"
+        aria-hidden="true"
+      />
+      <WandSparkles
+        v-else
+        :size="16"
+        class="shrink-0 text-[#9dd1ff]"
+        aria-hidden="true"
+      />
+      {{ mode === 'photos' ? '사진 바로 합치기' : '컷별 AI 효과 설정' }}
+      <ChevronRight
+        v-if="mode === 'effects'"
+        :size="14"
+        class="ml-auto hidden shrink-0 min-[400px]:block"
+        aria-hidden="true"
+      />
+    </span>
+    <span
+      :id="description"
+      class="flex flex-1 flex-col gap-1 text-xs leading-[1.45]"
+    >
+      <template v-if="mode === 'photos'">
+        <span>모든 사진을 천천히 확대하며 이어요.</span>
+        <span class="mt-auto font-medium">내 PC에서 빠르게 · 무료</span>
+      </template>
+      <template v-else>
+        <span>고른 컷에 입체감이나 동작을 더해요.</span>
+        <span class="mt-auto font-medium text-[#9dd1ff]"
+          >내 PC 무료 · 외부 API 유료</span
+        >
+      </template>
+    </span>
+  </button>
+</template>

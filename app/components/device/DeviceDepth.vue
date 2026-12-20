@@ -247,8 +247,8 @@ async function render(preview: boolean) {
       <div>
         <h3 class="mb-1 font-semibold">사진에 깊이 더하기</h3>
         <p class="text-[13px] leading-relaxed break-keep text-zinc-300">
-          AI가 사진 속 거리를 추정해 앞뒤 풍경에 다른 속도로 카메라 움직임을
-          줘요. 피사체 자체는 움직이지 않아요.
+          가까운 나무와 먼 산이 서로 다른 속도로 지나가요. 파도나 구름 자체를
+          움직이려면 ‘AI 동작 생성’을 선택하세요.
         </p>
       </div>
       <div

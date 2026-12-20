@@ -342,7 +342,8 @@ onMounted(load);
               Kling 3.0 <span class="font-normal text-zinc-400">· fal</span>
             </h3>
             <p :class="note">
-              선택한 컷만 바꿔요. 완성본의 다른 구간과 소리는 유지해요.
+              선택한 사진과 지시문을 외부 모델에 보내 움직임을 만들어요. 전송
+              전에 예상 요금을 확인해요.
             </p>
           </div>
           <fieldset class="grid grid-cols-2 gap-2">

@@ -34,6 +34,7 @@ import {
   X
 } from '@lucide/vue';
 import VideoGeneration from './VideoGeneration.vue';
+import StudioVideoAction from './StudioVideoAction.vue';
 import Cell from '~/components/grid/Cell.vue';
 import Grid from '~/components/grid/Grid.vue';
 import Gridline from '~/components/grid/Gridline.vue';
@@ -1298,6 +1299,16 @@ const storyboardLane = shallowRef<InstanceType<
 > | null>(null);
 const generationRevision = computed(
   () => props.view.videoRevision ?? props.view.scriptRevision
+);
+const showVideoAction = computed(
+  () =>
+    !preparing.value &&
+    !!props.script &&
+    props.view.status !== 'SCRIPT_FAILED' &&
+    (!complete.value || props.view.status === 'VIDEO_FAILED')
+);
+const compareVideoActions = computed(
+  () => props.view.localMode && showVideoAction.value && !busy.value
 );
 const canGenerate = computed(
   () =>
@@ -2743,11 +2754,8 @@ async function dropMediaFiles(event: DragEvent) {
             {{ view.uploadedAudio ? '내 MP3' : '원본 무음'
             }}<span v-if="audioEditor.draft.clips.length">
               · 음악 트랙은 편집본에 포함돼요.</span
-            ><br /><template v-if="readyCards && editable"
-              >사진을 올리지 않으면 글자 카드가 영상에 나와요.</template
-            >
-            <template v-else
-              >영상으로 합친 뒤에는 타임라인에서 컷과 자막을 편집해요.</template
+            ><span v-if="readyCards && editable" class="block"
+              >사진을 올리지 않으면 글자 카드가 영상에 나와요.</span
             >
           </p>
           <div class="flex flex-wrap justify-end gap-2">
@@ -2763,8 +2771,15 @@ async function dropMediaFiles(event: DragEvent) {
               v-if="view.localMode && view.canGenerateShots && !displayDefault"
               class="text-xs leading-relaxed text-(--edit-secondary)"
             >
-              이 버전에서 AI 영상을 만들려면 먼저 기본으로 설정해 주세요.
+              이 버전에 AI 효과를 적용하려면 먼저 기본으로 설정해 주세요.
             </p>
+            <StudioVideoAction
+              v-if="compareVideoActions"
+              mode="photos"
+              :hint="draft ? editHintId : undefined"
+              :disabled="!canGenerate"
+              @click="showGenerationReview"
+            />
             <VideoGeneration
               v-if="
                 view.localMode &&
@@ -2774,6 +2789,7 @@ async function dropMediaFiles(event: DragEvent) {
                 (view.canGenerateShots ?? (review || view.canCopyStoryboard))
               "
               :key="url + (view.generationRevision ?? view.scriptRevision)"
+              :compare="!!compareVideoActions"
               :endpoint="url"
               :revision="view.generationRevision ?? view.scriptRevision"
               :photo-source="photoSrc"
@@ -2868,12 +2884,7 @@ async function dropMediaFiles(event: DragEvent) {
               </a>
             </Teleport>
             <button
-              v-if="
-                !preparing &&
-                script &&
-                view.status !== 'SCRIPT_FAILED' &&
-                (!complete || view.status === 'VIDEO_FAILED')
-              "
+              v-if="showVideoAction && !compareVideoActions"
               :class="action"
               type="button"
               @click="showGenerationReview"
@@ -2888,11 +2899,9 @@ async function dropMediaFiles(event: DragEvent) {
               />{{
                 busy
                   ? '영상 만드는 중'
-                  : view.localMode
-                    ? '사진으로 영상 만들기'
-                    : view.status === 'VIDEO_FAILED'
-                      ? '영상 다시 시도'
-                      : '영상 생성'
+                  : view.status === 'VIDEO_FAILED'
+                    ? '영상 다시 시도'
+                    : '영상 생성'
               }}
             </button>
             <StudioGenerationReview
