@@ -67,6 +67,9 @@ describe('generation time in the Hype editor', () => {
   it('separates playback from preview, full composition and export time', () => {
     expect(depthEstimate(0)).toBeUndefined();
     expect(rangeLabel(depthPreviewEstimate)).toBe('3~10초');
+    expect(rangeLabel(exportEstimate(false))).toBe('3~15초');
+    expect(rangeLabel(exportEstimate(true))).toBe('10~40초');
+    expect(rangeLabel(exportEstimate(false), 3)).toBe('15초 이내');
     expect(depthEstimate(4)!.high).toBeGreaterThan(depthEstimate(1)!.high);
     expect(exportEstimate(true).high).toBeGreaterThan(
       exportEstimate(false).high

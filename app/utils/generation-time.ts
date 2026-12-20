@@ -29,7 +29,8 @@ export function rangeLabel(estimate: TimeEstimate, elapsed = 0) {
   const high = estimate.high - elapsed;
   if (high <= 0) return '';
   if (high <= 60) {
-    const step = high <= 10 ? 1 : 5;
+    // Keep a short lower bound (for example 3–15 s) when rounding longer jobs.
+    const step = high <= 10 || (low > 0 && low < 5) ? 1 : 5;
     const end = Math.ceil(high / step) * step;
     const start = Math.floor(low / step) * step;
     if (!start) return end + '초 이내';
