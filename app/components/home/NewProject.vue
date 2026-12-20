@@ -159,7 +159,7 @@ async function create() {
   <section class="flex flex-col items-center">
     <HeroMatrixLogo />
     <h1
-      class="mb-6 text-center text-[clamp(21px,7.15vw,28px)] font-medium tracking-tight break-keep text-slate-100"
+      class="mb-8 text-center text-[clamp(21px,7.15vw,28px)] font-medium tracking-tight break-keep text-slate-100"
     >
       어떤 영상을 만들고 싶나요?
     </h1>
@@ -205,11 +205,13 @@ async function create() {
       </div>
     </div>
   </section>
-  <InspirationCarousel
-    :working="working"
-    @sample="setup('sample')"
-    @inspire="composer?.useExample($event)"
-  />
+  <div class="pt-7">
+    <InspirationCarousel
+      :working="working"
+      @sample="setup('sample')"
+      @inspire="composer?.useExample($event)"
+    />
+  </div>
   <dialog
     ref="dialog"
     class="fixed inset-0 m-auto max-h-[90dvh] w-[min(540px,94vw)] overflow-y-auto rounded-2xl border border-white/15 p-5 sm:p-6"
@@ -239,7 +241,7 @@ async function create() {
         }}
       </p>
       <a :href="entry" class="hype-primary">{{
-        offline ? '작업실 열기' : '로그인'
+        offline ? '작업실 열기' : 'Google로 로그인'
       }}</a>
       <a class="ml-3 text-[#8bc7ff] underline" href="/edit">편집기 둘러보기</a>
     </template>
@@ -371,7 +373,9 @@ async function create() {
           target="_blank"
           rel="noopener"
           class="underline underline-offset-4"
-          >{{ offline ? '새 탭에서 작업실 열기' : '새 탭에서 로그인' }}</a
+          >{{
+            offline ? '새 탭에서 작업실 열기' : '새 탭에서 Google로 로그인'
+          }}</a
         >
         후 이 창에서 다시 시도해 주세요.
       </p>

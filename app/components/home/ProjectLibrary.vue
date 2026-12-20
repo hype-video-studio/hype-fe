@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { ref, computed, nextTick, watch, onMounted, onUnmounted } from 'vue';
+import {
+  ref,
+  computed,
+  nextTick,
+  watch,
+  onMounted,
+  onUnmounted,
+  resolveComponent
+} from 'vue';
 import {
   Search,
   Trash2,
@@ -10,8 +18,6 @@ import {
   History,
   Check,
   ListChecks,
-  ChevronLeft,
-  ChevronRight,
   X
 } from '@lucide/vue';
 import type { RecentFlow, RecentResult } from '#shared/types/recent';
@@ -24,35 +30,54 @@ import {
 import HypeCardLogo from './HypeCardLogo.vue';
 import TrashReview from './TrashReview.vue';
 import { useVisiblePolling } from '~/composables/useVisiblePolling';
+const NuxtLink = resolveComponent('NuxtLink');
 const emit = defineEmits<{ changed: [] }>();
-const props = defineProps<{ initial: RecentResult; initialTrash: boolean }>();
+const props = withDefaults(
+  defineProps<{
+    initial: RecentResult;
+    initialTrash: boolean;
+    initialPage?: number;
+  }>(),
+  { initialPage: 1 }
+);
 const {
   public: { apiBaseUrl }
 } = useRuntimeConfig();
 const statusLabels: Record<NonNullable<StudioView['status']>, string> = {
   SCRIPT_PENDING: '대본 준비 중',
-  SCRIPT_FAILED: '대본 확인',
-  REVIEW: '대본 편집',
+  SCRIPT_FAILED: '대본 다시 시도',
+  REVIEW: '대본 검토',
   VIDEO_PENDING: '영상 생성 중',
-  VIDEO_FAILED: '다시 편집',
-  VIDEO_UNCERTAIN: '상태 확인',
+  VIDEO_FAILED: '영상 다시 시도',
+  VIDEO_UNCERTAIN: '영상 확인 필요',
   COMPLETE: '영상 완성'
 };
 const target = (item: RecentFlow) =>
-  item.status ? studioEditorHref(item.id) : '/flow/' + item.id;
+  item.status
+    ? studioEditorHref(item.id)
+    : '/flow/' + encodeURIComponent(item.id);
 const cover = (item: RecentFlow) =>
   item.coverCutIndex === null
     ? null
     : studioUrl(item.id, apiBaseUrl) + '/photos/' + item.coverCutIndex;
 const trash = ref(props.initialTrash),
   search = ref(''),
-  page = ref(1),
+  page = ref(props.initialPage),
   term = ref('');
 const data = ref(props.initial),
   pending = ref(false),
   loading = ref(false),
   message = ref(''),
   error = ref('');
+function recentHref(number: number, showTrash = trash.value) {
+  const query = [
+    ...(number > 1 ? ['recentPage=' + number] : []),
+    ...(showTrash ? ['trash=1'] : [])
+  ];
+  return (
+    '/' + (query.length ? '?' + query.join('&') : '') + '#recent-hype-title'
+  );
+}
 const items = computed(() =>
   data.value.kind === 'ready' ? data.value.items : []
 );
@@ -69,8 +94,11 @@ const pageSelected = computed(
     selectable.value.length > 0 &&
     selectable.value.every((item) => selected.value.has(item.id))
 );
+function canSelect(item: RecentFlow) {
+  return !loading.value && selectable.value.some(({ id }) => id === item.id);
+}
 function toggleSelection(item: RecentFlow) {
-  if (loading.value || !selectable.value.includes(item)) return;
+  if (!canSelect(item)) return;
   if (selected.value.has(item.id)) selected.value.delete(item.id);
   else selected.value.set(item.id, item);
 }
@@ -90,10 +118,10 @@ async function batchChanged(status?: string) {
   if (status) {
     message.value = status;
     emit('changed');
-    page.value = 1;
-    if (trash.value) {
-      clearTimeout(timer);
-      search.value = term.value = '';
+    if (trash.value) clearSearch();
+    if (page.value !== 1) {
+      await navigateTo(recentHref(1), { replace: true });
+      return;
     }
   }
   await refresh();
@@ -101,14 +129,13 @@ async function batchChanged(status?: string) {
 const dialog = ref<HTMLDialogElement>(),
   current = ref<RecentFlow>(),
   name = ref('');
-const action = ref<'menu' | 'name' | 'copies' | 'delete' | 'restore'>('menu');
+const action = ref<'menu' | 'name' | 'copies' | 'restore'>('menu');
 const title = computed(
   () =>
     ({
       menu: '작업 관리',
       name: '작업 이름 변경',
       copies: '사본 만들기',
-      delete: '휴지통으로 이동',
       restore: '작업 복원'
     })[action.value]
 );
@@ -153,23 +180,32 @@ const refresh = async (quiet = false) => {
     if (turn !== token) return;
     if (next.kind === 'error') throw Error();
     data.value = next;
-    if (next.kind === 'ready' && !next.items.length && page.value > 1) {
-      page.value--;
-      void refresh();
-    }
   } catch {
     if (turn === token && !quiet) data.value = { kind: 'error' };
   } finally {
     if (turn === token) loading.value = false;
   }
 };
+function clearSearch() {
+  clearTimeout(timer);
+  term.value = search.value = '';
+}
+watch(
+  [() => props.initialPage, () => props.initialTrash],
+  ([nextPage, nextTrash]) => {
+    if (trash.value !== nextTrash) stopSelecting();
+    page.value = nextPage;
+    trash.value = nextTrash;
+    void refresh();
+  }
+);
 watch(search, (val) => {
   clearTimeout(timer);
   if (val.trim() === term.value) return;
   timer = setTimeout(() => {
     term.value = val.trim();
-    page.value = 1;
-    void refresh();
+    if (page.value === 1) void refresh();
+    else void navigateTo(recentHref(1), { replace: true });
   }, 220);
 });
 onUnmounted(() => {
@@ -181,7 +217,8 @@ useVisiblePolling(
   () =>
     !trash.value &&
     !loading.value &&
-    items.value.some((i) => studioPending(i.status))
+    (data.value.kind === 'error' ||
+      items.value.some((i) => studioPending(i.status)))
       ? page.value
       : null,
   {
@@ -189,16 +226,24 @@ useVisiblePolling(
     interval: 5000,
     async poll() {
       await refresh(true);
-      return items.value.some((i) => studioPending(i.status));
+      return (
+        data.value.kind === 'error' ||
+        items.value.some((i) => studioPending(i.status))
+      );
     }
   }
 );
 function changeList() {
-  stopSelecting();
-  trash.value = !trash.value;
-  page.value = 1;
   message.value = '';
-  void refresh();
+  void navigateTo(recentHref(1, !trash.value));
+}
+async function moveToTrash(item: RecentFlow) {
+  if (!canSelect(item)) return;
+  if (dialog.value?.open) {
+    dialog.value.close();
+    await nextTick();
+  }
+  review.value?.move([item]);
 }
 async function manage(item: RecentFlow, kind: typeof action.value) {
   current.value = item;
@@ -216,17 +261,16 @@ async function submit() {
   const item = current.value;
   const kind = action.value;
   if (pending.value || !item || kind === 'menu') return;
-  const deleting = kind === 'delete';
   pending.value = true;
   error.value = '';
   try {
     const response = await fetch(
-      apiBaseUrl + '/api/flows/' + item.id + (deleting ? '' : '/' + kind),
+      apiBaseUrl + '/api/flows/' + item.id + '/' + kind,
       {
-        method: deleting ? 'DELETE' : kind === 'copies' ? 'POST' : 'PUT',
+        method: kind === 'copies' ? 'POST' : 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: deleting ? undefined : JSON.stringify({ name: name.value.trim() })
+        body: JSON.stringify({ name: name.value.trim() })
       }
     );
     if (response.status === 409)
@@ -239,19 +283,15 @@ async function submit() {
       );
     dialog.value?.close();
     message.value = {
-      delete: '휴지통으로 옮겼어요. 휴지통에서 복원할 수 있어요.',
       copies: '사본을 만들었어요.',
       name: '작업 이름을 바꿨어요.',
       restore: '최근 작업으로 복원했어요.'
     }[kind];
-    if (!deleting) {
-      clearTimeout(timer);
-      page.value = 1;
-      search.value = term.value = '';
-      trash.value = false;
-    }
+    clearSearch();
     emit('changed');
-    await refresh();
+    if (page.value !== 1 || trash.value)
+      await navigateTo(recentHref(1, false), { replace: true });
+    else await refresh();
   } catch (cause) {
     error.value =
       cause instanceof Error ? cause.message : '다시 시도해 주세요.';
@@ -268,22 +308,15 @@ onMounted(() => {
 </script>
 <template>
   <section
-    :aria-label="trash ? '휴지통' : '최근 작업'"
+    aria-labelledby="recent-hype-title"
     class="mt-12 min-w-0 scroll-mt-4 pb-6 sm:pl-7"
   >
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <h2
-          id="recent-hype-title"
-          class="scroll-mt-4 text-[21px] font-normal sm:text-2xl"
-        >
-          {{ trash ? '휴지통' : '최근 제작한 Hype' }}
-        </h2>
-        <span class="text-[13px] text-zinc-400">{{
-          trash ? '삭제한 순서' : '수정한 순서'
-        }}</span>
-      </div>
+      <h2 id="recent-hype-title" class="scroll-mt-4 text-2xl font-normal">
+        {{ trash && data.kind !== 'login' ? '휴지통' : '최근 제작한 Hype' }}
+      </h2>
       <div
+        v-if="data.kind === 'ready'"
         class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 max-sm:w-full max-sm:justify-between"
       >
         <label
@@ -334,7 +367,7 @@ onMounted(() => {
       </div>
     </div>
     <div
-      v-if="selectionMode"
+      v-if="selectionMode && data.kind === 'ready'"
       class="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-sky-300/25 bg-sky-300/5 px-4 py-2"
     >
       <p
@@ -383,25 +416,49 @@ onMounted(() => {
     <p v-if="message" class="mb-4 text-sm text-[#8bc7ff]" role="status">
       {{ message }}
     </p>
-    <p v-if="data.kind === 'error'" class="py-8 text-zinc-300">
-      작업을 불러오지 못했어요.
-      <button class="hype-secondary" @click="refresh()">다시 시도</button>
-    </p>
-    <p
-      v-else-if="!items.length"
-      class="rounded-xl border border-dashed border-slate-600 py-9 text-center text-[15px] text-zinc-300"
-      role="status"
-    >
-      {{
-        loading
-          ? '불러오는 중…'
-          : term
-            ? '일치하는 작업이 없어요. 다른 단어를 입력해 보세요.'
-            : trash
-              ? '휴지통이 비어 있어요.'
-              : '처음 만든 영상이 여기에 저장돼요.'
-      }}
-    </p>
+    <template v-if="data.kind !== 'ready' || !items.length">
+      <div
+        class="relative isolate flex h-[360px] w-80 max-w-full items-center justify-center overflow-hidden rounded-2xl bg-black p-6"
+      >
+        <HypeCardLogo />
+        <p
+          role="status"
+          class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 via-black/40 to-transparent px-4 pt-6 pb-4 text-sm font-medium text-white"
+        >
+          {{
+            loading
+              ? '불러오는 중…'
+              : data.kind === 'login'
+                ? '로그인하면 최근 작업을 볼 수 있어요.'
+                : data.kind === 'error'
+                  ? '최근 작업을 불러오지 못했어요.'
+                  : term
+                    ? '일치하는 작업이 없어요. 다른 단어를 입력해 보세요.'
+                    : page > 1
+                      ? '이 페이지에는 작업이 없어요.'
+                      : trash
+                        ? '휴지통이 비어 있어요.'
+                        : '아직 제작한 Hype가 없습니다.'
+          }}
+        </p>
+      </div>
+      <button
+        v-if="data.kind === 'error'"
+        type="button"
+        class="mt-4 hype-secondary"
+        @click="refresh()"
+      >
+        다시 시도
+      </button>
+      <NuxtLink
+        v-else-if="data.kind === 'ready' && page > 1"
+        :href="recentHref(1)"
+        class="mt-4 inline-block text-sm text-white/75 underline underline-offset-4"
+        >{{
+          trash ? '휴지통 첫 페이지로 돌아가기' : '최근 작업으로 돌아가기'
+        }}</NuxtLink
+      >
+    </template>
     <ul
       v-else
       :aria-busy="loading"
@@ -409,10 +466,11 @@ onMounted(() => {
     >
       <li v-for="item in items" :key="item.id" class="relative min-w-0">
         <component
-          :is="trash || selectionMode ? 'button' : 'a'"
+          :is="trash || selectionMode ? 'button' : NuxtLink"
           :type="trash || selectionMode ? 'button' : undefined"
           :href="trash || selectionMode ? undefined : target(item)"
-          :disabled="selectionMode && (loading || !selectable.includes(item))"
+          :prefetch="trash || selectionMode ? undefined : false"
+          :disabled="selectionMode && !canSelect(item)"
           :aria-pressed="selectionMode ? selected.has(item.id) : undefined"
           :aria-label="
             selectionMode
@@ -420,7 +478,7 @@ onMounted(() => {
               : undefined
           "
           :title="item.title + ' · ' + modified(item)"
-          class="group relative isolate flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl bg-black p-4 text-left focus-visible:outline-offset-2 sm:p-6"
+          class="group relative isolate flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl bg-black p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3182f6] sm:p-6"
           :class="
             trash
               ? 'grayscale'
@@ -446,7 +504,7 @@ onMounted(() => {
             @error="($event.currentTarget as HTMLImageElement).hidden = true"
           />
           <div
-            class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/95 via-black/80 to-transparent px-2 pt-7 pb-2 text-white sm:px-4 sm:pb-3"
+            class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/95 via-black/75 to-transparent px-3 pt-8 pb-3 text-white sm:px-4"
           >
             <span class="flex items-center gap-x-2 text-xs text-white/90">
               <span class="shrink-0">{{
@@ -454,7 +512,7 @@ onMounted(() => {
                   ? '복원하기'
                   : item.status
                     ? statusLabels[item.status]
-                    : '기획 중'
+                    : '소재 선택'
               }}</span>
               <span v-if="names.has(item.title)" class="shrink-0 text-white"
                 >#{{ item.id.slice(0, 4) }}</span
@@ -466,7 +524,7 @@ onMounted(() => {
               >
             </span>
             <span
-              class="mt-1 line-clamp-1 text-sm font-semibold break-keep wrap-anywhere sm:line-clamp-2"
+              class="mt-1 line-clamp-2 text-sm font-semibold break-keep wrap-anywhere"
               >{{ item.title }}</span
             >
           </div>
@@ -483,47 +541,59 @@ onMounted(() => {
             <Check v-if="selected.has(item.id)" :size="19" :stroke-width="3" />
           </span>
         </component>
-        <button
+        <div
           v-if="!trash && !selectionMode"
-          type="button"
-          class="absolute top-1 right-1 grid size-9 place-items-center rounded-lg bg-black/70 text-white shadow-sm hover:bg-black/90 sm:top-2 sm:right-2 sm:size-10"
-          :aria-label="
-            item.title +
-            (names.has(item.title) ? ' #' + item.id.slice(0, 4) : '') +
-            ' 작업 관리'
-          "
-          @click="manage(item, 'menu')"
-          aria-haspopup="dialog"
+          class="absolute top-2 right-2 z-10 flex gap-1"
         >
-          <Ellipsis :size="19" />
-        </button>
+          <button
+            type="button"
+            class="inline-grid size-10 place-items-center rounded-lg bg-black/70 text-white shadow-sm hover:bg-black/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3182f6]"
+            :aria-label="
+              item.title +
+              (names.has(item.title) ? ' #' + item.id.slice(0, 4) : '') +
+              ' 작업 관리'
+            "
+            @click="manage(item, 'menu')"
+            aria-haspopup="dialog"
+          >
+            <Ellipsis :size="19" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            class="inline-grid size-10 place-items-center rounded-lg bg-black/70 text-white shadow-sm hover:bg-black/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3182f6] disabled:opacity-50"
+            :aria-label="
+              item.title +
+              (names.has(item.title) ? ' #' + item.id.slice(0, 4) : '') +
+              ' 휴지통으로 이동'
+            "
+            :disabled="!canSelect(item)"
+            aria-haspopup="dialog"
+            @click="moveToTrash(item)"
+          >
+            <Trash2 :size="17" aria-hidden="true" />
+          </button>
+        </div>
       </li>
     </ul>
     <nav
-      v-if="data.kind === 'ready' && (page > 1 || data.hasMore)"
-      class="mt-6 flex items-center justify-center gap-4"
-      aria-label="작업 페이지"
+      v-if="data.kind === 'ready' && items.length && (page > 1 || data.hasMore)"
+      class="mt-4 flex gap-4 text-sm text-white/75"
+      :aria-label="trash ? '휴지통 페이지' : '최근 제작 목록 페이지'"
     >
-      <button
-        class="hype-secondary"
-        :disabled="page === 1 || loading"
-        @click="
-          page--;
-          refresh();
-        "
+      <NuxtLink
+        v-if="page > 1"
+        :href="recentHref(page - 1)"
+        class="underline underline-offset-4"
       >
-        <ChevronLeft :size="16" />이전</button
-      >{{ page }}
-      <button
-        class="hype-secondary"
-        :disabled="!data.hasMore || loading"
-        @click="
-          page++;
-          refresh();
-        "
+        더 최근 작업
+      </NuxtLink>
+      <NuxtLink
+        v-if="data.hasMore"
+        :href="recentHref(page + 1)"
+        class="underline underline-offset-4"
       >
-        다음<ChevronRight :size="16" />
-      </button>
+        이전 작업
+      </NuxtLink>
     </nav>
     <dialog
       ref="dialog"
@@ -562,16 +632,23 @@ onMounted(() => {
           <button
             v-for="option in [
               ['name', '이름 변경', FilePenLine],
-              ['copies', '복제', Copy],
-              ['delete', '휴지통으로 이동', Trash2]
+              ['copies', '복제', Copy]
             ] as const"
             :key="option[0]"
             type="button"
             class="flex min-h-11 items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-white/10"
-            :class="option[0] === 'delete' ? 'text-rose-300' : ''"
             @click="manage(current, option[0])"
           >
             <component :is="option[2]" :size="17" />{{ option[1] }}
+          </button>
+          <button
+            type="button"
+            class="flex min-h-11 items-center gap-3 rounded-lg px-3 text-left text-sm text-rose-300 hover:bg-white/10 disabled:opacity-50"
+            :disabled="!canSelect(current)"
+            aria-haspopup="dialog"
+            @click="moveToTrash(current)"
+          >
+            <Trash2 :size="17" aria-hidden="true" />휴지통으로 이동
           </button>
         </div>
         <template v-else>
@@ -584,9 +661,6 @@ onMounted(() => {
               maxlength="100"
               required
           /></label>
-          <p v-else-if="action === 'delete'" class="text-sm text-zinc-300">
-            작업 목록에서 사라집니다. 휴지통에서 복원할 수 있어요.
-          </p>
           <p v-else class="text-sm text-zinc-300">
             이 작업을 최근 작업으로 되돌릴까요?
           </p>
@@ -607,15 +681,7 @@ onMounted(() => {
               "
               class="hype-primary"
             >
-              {{
-                pending
-                  ? '처리 중…'
-                  : action === 'delete'
-                    ? '이동하기'
-                    : action === 'name'
-                      ? '저장'
-                      : title
-              }}
+              {{ pending ? '처리 중…' : action === 'name' ? '저장' : title }}
             </button>
           </div>
         </template>

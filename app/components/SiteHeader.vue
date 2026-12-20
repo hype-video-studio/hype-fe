@@ -31,11 +31,12 @@ defineProps<{ email: string | null }>();
       >
     </div>
     <div v-if="email" class="flex items-center gap-1 sm:gap-2">
-      <DeviceSettings :offline="offline" />
+      <DeviceSettings v-if="offline" :offline="offline" />
       <a
+        v-if="offline"
         href="/#recent-hype-title"
         class="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-white/80 hover:bg-white/10"
-        ><Folders :size="16" />내 작업</a
+        ><Folders :size="16" aria-hidden="true" />내 작업</a
       >
       <button
         type="button"
@@ -61,6 +62,15 @@ defineProps<{ email: string | null }>();
         <p v-else class="truncate px-2.5 py-2 text-sm text-zinc-300">
           {{ email }}
         </p>
+        <div v-if="!offline">
+          <a
+            href="/#recent-hype-title"
+            class="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium hover:bg-white/10"
+          >
+            <Folders :size="16" aria-hidden="true" />내 작업
+          </a>
+          <DeviceSettings :offline="offline" />
+        </div>
         <a
           v-if="screening"
           :href="screening.reel"
@@ -106,7 +116,7 @@ defineProps<{ email: string | null }>();
       ><a
         :href="entry"
         class="inline-flex min-h-8 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-[#3182f6] px-3 py-1.5 text-sm leading-4 font-semibold text-white"
-        >{{ offline ? '작업실 열기' : '로그인' }}</a
+        >{{ offline ? '작업실 열기' : 'Google로 로그인' }}</a
       >
     </div>
   </header>
