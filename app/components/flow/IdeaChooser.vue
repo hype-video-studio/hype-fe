@@ -1,6 +1,14 @@
 <script setup lang="ts">
-import { useId, computed, ref, watch, nextTick } from 'vue';
-import { LoaderCircle, Plus } from '@lucide/vue';
+import {
+  useId,
+  computed,
+  ref,
+  watch,
+  nextTick,
+  onMounted,
+  onBeforeUnmount
+} from 'vue';
+import { ChevronLeft, ChevronRight, LoaderCircle, Plus } from '@lucide/vue';
 import { MAX_IDEAS } from '#shared/types/idea';
 import type { Idea } from '#shared/types/idea';
 import IdeaCard from './IdeaCard.vue';
@@ -17,6 +25,7 @@ type IdeaChooserProps = {
 };
 const props = defineProps<IdeaChooserProps>();
 const headingId = useId();
+const listId = useId();
 const guide = computed(() =>
   !props.ideas
     ? '아이디어를 준비하고 있어요'
@@ -35,20 +44,53 @@ const list = ref<HTMLUListElement>();
 const canAdd = computed(
   () => props.recommend && !!props.ideas && props.ideas.length < MAX_IDEAS
 );
-// Count the add tile in the layout only. Never stretch a partial row to fill the list.
-const slots = computed(
-  () =>
-    (props.ideas?.length ?? CARD_COUNT) +
-    (canAdd.value || (!props.ideas && props.numbered) ? 1 : 0)
-);
+const atStart = ref(true);
+const atEnd = ref(true);
+function updateEdges() {
+  const row = list.value;
+  if (!props.numbered || !row) return;
+  atStart.value = row.scrollLeft < 2;
+  atEnd.value = row.scrollLeft + row.clientWidth >= row.scrollWidth - 2;
+}
+let observer: ResizeObserver | undefined;
+onMounted(() => {
+  if (!props.numbered || !list.value) return;
+  observer = new ResizeObserver(updateEdges);
+  observer.observe(list.value);
+  if (list.value.firstElementChild)
+    observer.observe(list.value.firstElementChild);
+  updateEdges();
+});
+onBeforeUnmount(() => observer?.disconnect());
+
+function slide(direction: number) {
+  const row = list.value;
+  if (!row || row.children.length < 2) return;
+  const step =
+    row.children[1].getBoundingClientRect().left -
+    row.children[0].getBoundingClientRect().left;
+  row.scrollBy({ left: step * direction });
+}
+
 watch(
   () => props.ideas?.length,
   async (count, before) => {
-    if (!props.recommend || !count || !before || count <= before) return;
+    if (!props.numbered) return;
     await nextTick();
-    const item = list.value?.children[before];
-    item?.querySelector('button')?.focus({ preventScroll: true });
-    item?.scrollIntoView({ block: 'nearest', inline: 'center' });
+    const row = list.value;
+    if (!row) return;
+    if (count && before && count > before) {
+      const item = row.children[before];
+      item.querySelector('button')?.focus({ preventScroll: true });
+      // Only move the row. Center the new card if showing + would push it out of view.
+      const box = item.getBoundingClientRect();
+      const start =
+        row.scrollLeft + box.left - row.getBoundingClientRect().left;
+      const end = row.scrollWidth - row.clientWidth;
+      row.scrollLeft =
+        start < end ? start - (row.clientWidth - box.width) / 2 : end;
+    }
+    updateEdges();
   }
 );
 </script>
@@ -72,30 +114,55 @@ watch(
       </h1>
       <slot name="topicAction" />
     </div>
-    <output
-      class="mt-3 block text-[15px] break-keep text-white/65"
-      :class="{ 'short:mt-1.5': numbered }"
-      ><span :key="guide" class="inline-block">{{ guide }}</span
-      ><span
-        v-if="numbered"
-        class="mt-1 block text-center text-xs tabular-nums text-white/60"
-        >세로 9:16 · 30초<template v-if="ideas && recommend">
-          · {{ ideas.length }} / {{ MAX_IDEAS }}개</template
-        ></span
-      ></output
+    <div
+      class="mt-3"
+      :class="{
+        'relative w-[calc(100%+2rem)] max-w-[344px] px-10 short:mt-1.5':
+          numbered
+      }"
     >
+      <output
+        class="block text-center text-[15px] text-balance break-keep text-white/65"
+        :class="{ 'max-[360px]:text-sm': numbered }"
+        ><span :key="guide" class="inline-block">{{ guide }}</span
+        ><span
+          v-if="numbered"
+          class="mt-1 block text-center text-xs tabular-nums text-white/60"
+          >세로 9:16 · 30초<template v-if="ideas && recommend">
+            · {{ ideas.length }} / {{ MAX_IDEAS }}개</template
+          ></span
+        ></output
+      >
+      <template v-if="numbered">
+        <button
+          v-for="[direction, Icon, label, hidden] in [
+            [-1, ChevronLeft, '이전 기획안 보기', atStart],
+            [1, ChevronRight, '다음 기획안 보기', atEnd]
+          ] as const"
+          :key="label"
+          v-show="!hidden"
+          type="button"
+          :aria-label="label"
+          :aria-controls="listId"
+          class="absolute top-1/2 z-20 grid size-9 sm:size-10 -translate-y-1/2 cursor-pointer place-items-center rounded-full border border-white/20 bg-[#191b22]/95 text-white shadow-lg hover:bg-[#333845] focus-visible:outline-offset-2"
+          :class="direction < 0 ? 'left-0' : 'right-0'"
+          @click="slide(direction)"
+        >
+          <component :is="Icon" :size="21" aria-hidden="true" />
+        </button>
+      </template>
+    </div>
     <ul
+      :id="listId"
+      @scroll.passive="updateEdges"
       :aria-label="numbered ? '기획안 비교' : undefined"
       :inert="picked !== null"
       ref="list"
       :class="
         numbered
           ? [
-              '-mx-4 mt-5 flex w-[calc(100%+2rem)] snap-x snap-mandatory items-start justify-center-safe gap-4 overflow-x-auto px-4 py-3 short:mt-2 [scrollbar-width:none] [--tile:min(72vw,264px)] *:aspect-[5/8] *:w-(--tile) *:shrink-0 *:snap-center',
-              'lg:mx-0 lg:w-full lg:flex-wrap lg:overflow-visible lg:px-0 lg:[--tile:min(clamp(246px,24dvh_+_48px,300px),calc((100cqi_-_3rem)/4))]',
-              slots === 5 || slots === 6
-                ? 'lg:max-w-[calc(3*var(--tile)_+_2rem)]'
-                : 'lg:max-w-[calc(4*var(--tile)_+_3rem)]'
+              '-mx-4 mt-5 flex w-[calc(100%+2rem)] snap-x snap-mandatory flex-nowrap scroll-px-4 items-start justify-center-safe gap-4 overflow-x-auto px-4 py-3 short:mt-2 [scrollbar-width:none] [--tile:min(72vw,264px)] *:aspect-[5/8] *:w-(--tile) *:shrink-0 *:snap-center',
+              'lg:[--tile:min(clamp(246px,24dvh_+_48px,300px),calc((100cqi_-_3rem)/4))] lg:*:snap-start'
             ]
           : '-mx-4 mt-6 flex w-[calc(100%+2rem)] snap-x snap-mandatory scroll-px-4 justify-center-safe gap-4 overflow-x-auto px-4 py-4 [scrollbar-width:none] sm:-mx-5 sm:mt-8 sm:w-[calc(100%+2.5rem)] sm:scroll-px-5 sm:px-5 md:overflow-visible'
       "

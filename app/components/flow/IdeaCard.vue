@@ -26,10 +26,12 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
     :style="{ transitionDelay: idea ? undefined : `${index * 80}ms` }"
   >
     <div
-      :class="`grid w-full grid-cols-1 ${numbered ? 'min-h-0 grid-rows-1' : ''} transform-3d transition-transform duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none ${
+      :class="`grid w-full grid-cols-1 ${numbered ? 'min-h-0 grid-rows-1 duration-300' : 'duration-700'} transform-3d transition-transform ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none ${
         idea ? '' : 'rotate-y-180'
       }`"
-      :style="{ transitionDelay: `${Math.min(index, 2) * 110}ms` }"
+      :style="{
+        transitionDelay: `${Math.min(index, 2) * (numbered ? 40 : 110)}ms`
+      }"
     >
       <CardBack :index="index" /><CardFront
         v-if="idea"

@@ -237,21 +237,21 @@ test('five recommendations append to the original three, keep notes, and send th
   const boxes = () =>
     list.getByRole('listitem').evaluateAll((items) =>
       items.map((item) => {
-        const { x, y, width, height } = item.getBoundingClientRect();
-        return { x, y, width, height };
+        const { x, width, height } = item.getBoundingClientRect();
+        return { x, y: (item as HTMLElement).offsetTop, width, height };
       })
     );
-  const checkShape = async (columns: number, width: number) => {
+  const checkShape = async (count: number, width: number) => {
     const items = await boxes();
     for (const box of items) {
       expect(box.width).toBeCloseTo(width, 1);
       expect(box.height).toBeCloseTo((box.width * 8) / 5, 1);
     }
-    expect(items.filter((b) => b.y === items[0].y)).toHaveLength(columns);
-    const last = items.at(-1)!;
-    const previous = items.at(-2)!;
-    expect(last.y).toBe(previous.y);
-    expect(last.x).toBeGreaterThan(previous.x);
+    expect(items).toHaveLength(count);
+    for (const [i, item] of items.entries()) {
+      expect(item.y).toBe(items[0].y);
+      if (i) expect(item.x).toBeGreaterThan(items[i - 1].x);
+    }
   };
   await expect(list.getByRole('listitem')).toHaveCount(4);
   await checkShape(4, 264);
@@ -288,7 +288,9 @@ test('five recommendations append to the original three, keep notes, and send th
     await more.click();
     await expect(choose).toHaveCount(count);
     await expect(choose.last()).toBeFocused();
-    await checkShape(count <= 5 ? 3 : 4, 264);
+    await checkShape(Math.min(count + 1, 8), 264);
+    await expect(choose.last()).toBeInViewport({ ratio: 0.95 });
+    if (count < 8) await expect(more).toBeInViewport({ ratio: 0.95 });
     await expect(list.getByRole('listitem').nth(count - 1)).toContainText(
       card(count - 1).title
     );
@@ -297,6 +299,12 @@ test('five recommendations append to the original three, keep notes, and send th
   expect(attempts).toBe(6);
   await expect(more).toHaveCount(0);
   await expect(list.getByRole('listitem')).toHaveCount(8);
+  const prev = page.getByRole('button', { name: '이전 기획안 보기' });
+  const next = page.getByRole('button', { name: '다음 기획안 보기' });
+  await prev.click();
+  await expect(next).toBeEnabled();
+  await next.click();
+  await expect(choose.last()).toBeInViewport({ ratio: 0.95 });
   await choose.last().click();
   const summary = page.getByRole('complementary', { name: '선택한 기획안' });
   await expect(summary).toContainText(card(7).title);
