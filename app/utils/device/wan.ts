@@ -8,6 +8,15 @@ export type WanProfile =
   | 'STAGED_HD_45'
   | 'STAGED_FHD_AREA'
   | 'CINEMA';
+// All capacity readings and inclusive minimums from the local runner are MiB.
+export type WanRequirements = {
+  memory: number;
+  ram: number;
+  free: number;
+  available: number;
+  commit: number;
+  loadBelow: number;
+};
 export type NativeMachine = {
   gpu: string;
   memory: number;
@@ -15,6 +24,8 @@ export type NativeMachine = {
   ram: number;
   available: number;
   load?: number;
+  commit?: number | null;
+  requirements?: Partial<Record<WanProfile, WanRequirements>>;
   profiles: WanProfile[];
   installedProfiles?: WanProfile[];
   enhancement?: boolean;
@@ -162,8 +173,9 @@ export const stage: Record<string, string> = {
   PARTIAL: '받은 컷으로 영상을 완성했어요',
   CANCELLED: '생성을 중지했어요',
   FAILED: '로컬 생성을 마치지 못했어요',
-  BUSY: '메모리가 부족해 생성을 멈췄어요'
+  BUSY: 'GPU나 메모리에 여유가 없어 생성을 멈췄어요'
 };
+// Compatibility text for older runners without per-profile requirements.
 export function capacityHint(machine: NativeMachine) {
   if (machine.problem !== 'BUSY') return '';
   const stagedOnly =

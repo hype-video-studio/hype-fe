@@ -9,6 +9,8 @@ import {
 } from '@lucide/vue';
 import type { ModelInstall } from '~/composables/useModelInstall';
 import { storageSize } from '~/utils/device/models';
+import type { NativeMachine } from '~/utils/device/wan';
+import { installationReference } from '~/utils/device/wanMemory';
 import {
   driveName,
   family,
@@ -20,13 +22,15 @@ import {
 } from '~/utils/device/installation';
 import DeviceInstallList from './DeviceInstallList.vue';
 import DeviceStorage from './DeviceStorage.vue';
+import DeviceMemory from './DeviceMemory.vue';
 
 const props = defineProps<{
   store: ModelInstall;
   actions?: HTMLElement;
-  gpuMemory?: number;
+  machine?: NativeMachine;
+  probing?: boolean;
 }>();
-const emit = defineEmits<{ settings: [] }>();
+const emit = defineEmits<{ settings: []; probe: [] }>();
 const { catalog, job, active, acknowledge, detail, pending, ready, error } =
   props.store;
 const single = ref(false);
@@ -43,12 +47,18 @@ const budget = computed(() =>
     ? storageBudget(detail.value, catalog.value.reserve)
     : undefined
 );
+const gpuMemory = computed(() => props.machine?.memory);
+const reference = computed(() =>
+  props.machine && detail.value
+    ? installationReference(props.machine, detail.value.id)
+    : undefined
+);
 const needsMoreGpu = computed(
   () =>
-    props.gpuMemory &&
+    gpuMemory.value &&
     detail.value &&
     (family(detail.value.id) === 'wan' || detail.value.id === 'wan-finish') &&
-    props.gpuMemory < (detail.value.id === 'wan-cinema' ? 11200 : 7400)
+    gpuMemory.value < (detail.value.id === 'wan-cinema' ? 11200 : 7400)
 );
 const retry = () => {
   props.store.reset();
@@ -217,9 +227,22 @@ const retry = () => {
         <dd>{{ storageSize(detail.peak, 'required') }}</dd>
       </div>
     </dl>
+    <DeviceMemory
+      v-if="machine && reference"
+      :machine="machine"
+      :profile="reference"
+      :pending="!!probing"
+      installing
+      @refresh="emit('probe')"
+    />
     <div class="grid gap-2 text-xs leading-5 text-zinc-300">
       <p v-if="info.files">{{ info.files }}</p>
-      <p v-if="needsMoreGpu" class="text-amber-200">
+      <p
+        v-if="
+          needsMoreGpu && !(reference && machine?.requirements?.[reference])
+        "
+        class="text-amber-200"
+      >
         <template v-if="detail.id === 'wan-cinema' && (gpuMemory ?? 0) >= 7400">
           이 PC에서는 호환되는 Windows 실행기와 충분한 여유 메모리가 있을 때
           단계별 모드로 실행할 수 있어요. 한 컷에 10분 이상 걸릴 수 있어요.

@@ -10,6 +10,7 @@ import {
   Sparkles
 } from '@lucide/vue';
 import { useDeviceAI } from '~/composables/useDeviceAI';
+import { memoryCheck, memoryReference } from '~/utils/device/wanMemory';
 import {
   describe,
   installedModels,
@@ -20,15 +21,16 @@ import {
 } from '~/utils/device/models';
 import {
   capacityHint,
-  chooseWan,
   installedWanModels,
   profiles,
-  type NativeMachine
+  type NativeMachine,
+  type WanProfile
 } from '~/utils/device/wan';
 
 const props = defineProps<{
   offline: boolean;
   machine?: NativeMachine;
+  suggestion?: WanProfile;
   probing: boolean;
 }>();
 const ai = useDeviceAI();
@@ -78,15 +80,18 @@ const rows = computed(() => {
 });
 const inventory = computed(() => installedModels(installed.value));
 const videoModels = computed(() => installedWanModels(props.machine));
-const wan = computed(() =>
-  chooseWan(props.machine?.profiles ?? [], settings.value.mode === 'quality')
-);
+const wan = computed(() => props.suggestion);
 const motionStatus = computed(() => {
   if (settings.value.cpuOnly) return 'Wan은 GPU 전용';
   if (props.probing) return 'GPU 확인 중';
   switch (props.machine?.problem) {
-    case 'BUSY':
-      return capacityHint(props.machine);
+    case 'BUSY': {
+      const id = memoryReference(props.machine);
+      const issues = id && memoryCheck(props.machine, id)?.issues;
+      return issues
+        ? issues.join(' · ') || '실행 조건 확인 필요'
+        : capacityHint(props.machine);
+    }
     case 'NOT_INSTALLED':
       return 'Wan 설치 필요';
     case 'HARDWARE':

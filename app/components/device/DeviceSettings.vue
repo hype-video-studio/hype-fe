@@ -18,6 +18,7 @@ import {
 import DeviceDialog from './DeviceDialog.vue';
 import DeviceModelList from './DeviceModelList.vue';
 import DeviceInstall from './DeviceInstall.vue';
+import DeviceMemory from './DeviceMemory.vue';
 import { useDeviceAI } from '~/composables/useDeviceAI';
 import { useModelInstall } from '~/composables/useModelInstall';
 import {
@@ -27,7 +28,7 @@ import {
   phases
 } from '~/utils/device/installation';
 import { storageSize, workerThreads, type Mode } from '~/utils/device/models';
-import type { NativeMachine } from '~/utils/device/wan';
+import { suggestWan, type NativeMachine } from '~/utils/device/wan';
 const props = defineProps<{ offline: boolean }>();
 const ai = useDeviceAI();
 const { settings, profile, available, checking, loading, busy, ephemeral } = ai;
@@ -142,6 +143,9 @@ function goBack() {
   else settingsPage();
 }
 const device = shallowRef<NativeMachine>();
+const suggestion = computed(() =>
+  suggestWan(device.value, settings.value.mode)
+);
 const probing = ref(false);
 const motionAvailable = computed(
   () =>
@@ -157,12 +161,14 @@ function cancelProbe() {
   device.value = undefined;
 }
 async function probe() {
-  cancelProbe();
+  request?.abort();
   if (
     !motionAvailable.value ||
     !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
-  )
+  ) {
+    cancelProbe();
     return;
+  }
   request = new AbortController();
   const signal = request.signal;
   probing.value = true;
@@ -174,12 +180,12 @@ async function probe() {
       redirect: 'error',
       signal
     });
-    if (response.ok) {
-      const data = (await response.json()) as NativeMachine;
-      if (!signal.aborted) device.value = data;
-    }
+    if (!response.ok) throw response.status;
+    const data = (await response.json()) as NativeMachine;
+    if (!signal.aborted) device.value = data;
   } catch {
     /* Browser models are independent of the optional local video runner. */
+    if (!signal.aborted) device.value = undefined;
   } finally {
     if (!signal.aborted) probing.value = false;
   }
@@ -215,7 +221,11 @@ onMounted(() => void ai.init());
         : '내 PC AI 모델'
     "
     aria-haspopup="dialog"
-    title="기능별 로컬 모델과 기기 설정 보기"
+    :title="
+      offline
+        ? '로컬 모델과 여유 RAM, 그래픽 메모리 확인'
+        : '기능별 로컬 모델과 기기 설정 보기'
+    "
     @click="open"
     class="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-1.5 text-sm font-medium text-white/80 hover:bg-white/10 sm:px-2.5"
   >
@@ -249,7 +259,9 @@ onMounted(() => void ai.init());
       v-if="offline && managing"
       :store="installer"
       :actions="actions"
-      :gpu-memory="device?.memory"
+      :machine="device"
+      :probing="probing"
+      @probe="probe"
       @settings="settingsPage"
     />
     <template v-else>
@@ -311,10 +323,40 @@ onMounted(() => void ai.init());
         </p>
       </div>
       <template v-if="settings.mode !== 'off'">
+        <div
+          v-if="
+            motionAvailable && (!device || device.problem === 'UNAVAILABLE')
+          "
+          role="status"
+          class="flex flex-wrap items-center justify-between gap-x-2 text-xs leading-5 text-zinc-300"
+        >
+          <template v-if="probing"
+            >영상 생성에 쓸 수 있는 메모리 확인 중</template
+          >
+          <template v-else>
+            영상 생성용 메모리를 확인하지 못했어요.
+            <button
+              type="button"
+              class="min-h-9 rounded px-1 text-[#9dd1ff]"
+              aria-label="메모리 다시 확인"
+              @click="probe"
+            >
+              다시 확인
+            </button>
+          </template>
+        </div>
+        <DeviceMemory
+          v-else-if="motionAvailable && device"
+          :machine="device"
+          :profile="suggestion"
+          :pending="probing"
+          @refresh="probe"
+        />
         <DeviceModelList
           v-if="opened"
           :offline="offline"
           :machine="device"
+          :suggestion="suggestion"
           :probing="probing"
         />
         <details
