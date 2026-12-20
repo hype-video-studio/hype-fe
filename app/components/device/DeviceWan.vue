@@ -27,6 +27,7 @@ import {
   errors,
   installedWanModels,
   isWanHd,
+  fullFrameProfiles,
   motions,
   manualMotion,
   motionText,
@@ -115,6 +116,15 @@ const onlyCut = computed(() =>
 const areaActive = computed(
   () => framing.value === 'area' && areaAvailable.value && onlyCut.value != null
 );
+const fullWidth = ref(false);
+const canUseFullWidth = computed(
+  () =>
+    areaActive.value && !!machine.value?.profiles.includes('STAGED_FHD_AREA')
+);
+const useFullWidth = computed(() => canUseFullWidth.value && fullWidth.value);
+watch([canUseFullWidth, profile, onlyCut], () => {
+  fullWidth.value = false;
+});
 const comparison = computed(() => {
   if (areaActive.value) return { id: 'area', label: '부분 동작 비교' };
   if (profile.value && isWanHd(profile.value))
@@ -221,6 +231,7 @@ async function load(fresh = false) {
     await ai.init();
     if (disabled.value) return;
     const data = await send<NativeMenu>('');
+    fullWidth.value = false;
     menu.value = data;
     profile.value = suggestion.value;
     picked.value = data.cuts
@@ -255,7 +266,7 @@ async function act(cancel = false) {
       : await send<NativeTask>('', {
           requestId: crypto.randomUUID(),
           revision: props.revision,
-          profile: profile.value,
+          profile: useFullWidth.value ? 'STAGED_FHD_AREA' : profile.value,
           cuts: [...picked.value].sort((a, b) => a - b),
           motion: directions.value ? undefined : instruction.value,
           directions: directions.value,
@@ -323,7 +334,11 @@ onBeforeUnmount(() => {
             class="motion-safe:animate-spin"
             aria-hidden="true"
             :size="17"
-          />{{ stage[job.phase] || '준비 중' }}
+          />{{
+            job.profile === 'STAGED_FHD_AREA' && job.phase === 'ENHANCE'
+              ? 'RIFE로 동작 보간 · 원본 사진에 합성 중'
+              : stage[job.phase] || '준비 중'
+          }}
         </h3>
         <p class="flex flex-wrap items-center gap-x-2 text-[13px]">
           <span class="text-xs text-[#9dd1ff]">{{
@@ -332,11 +347,19 @@ onBeforeUnmount(() => {
           <strong>{{ profiles[job.profile].name }} · GPU</strong>
         </p>
         <p :class="note">
-          <template v-if="job.areaTop != null">부분 동작 · 848×480 · </template>
+          <template v-if="job.profile === 'STAGED_FHD_AREA'">
+            1080×612 · 확대 없이 합성 ·
+          </template>
+          <template v-else-if="job.areaTop != null"
+            >부분 동작 · 848×480 ·
+          </template>
           {{ job.finished }} / {{ job.cuts.length }}컷 완료
         </p>
         <p v-if="job.enhancementRequested && job.finished" :class="note">
-          RIFE 4.25 · Real-ESRGAN x2plus 적용 {{ job.enhanced ?? 0 }}컷
+          RIFE 4.25<template v-if="job.profile !== 'STAGED_FHD_AREA'">
+            · Real-ESRGAN x2plus</template
+          >
+          적용 {{ job.enhanced ?? 0 }}컷
           <span
             v-if="job.finished > (job.enhanced ?? 0)"
             class="block text-amber-100"
@@ -497,27 +520,45 @@ onBeforeUnmount(() => {
           <label class="grid gap-1.5 text-[13px]"
             >사용할 영상 모델
             <select v-model="profile" :class="field">
-              <option v-for="p in machine.profiles" :key="p" :value="p">
+              <option
+                v-for="p in fullFrameProfiles(machine.profiles)"
+                :key="p"
+                :value="p"
+              >
                 {{ profiles[p].name }}{{ p === suggestion ? ' · 추천' : '' }}
               </option>
             </select>
           </label>
           <p class="text-xs text-zinc-300">
             {{
-              areaActive
-                ? profile === 'STAGED'
-                  ? '848×480 · 65프레임'
-                  : '848×480 · 81프레임'
-                : profiles[profile].detail
+              useFullWidth
+                ? profiles.STAGED_FHD_AREA.detail
+                : areaActive
+                  ? profile === 'STAGED'
+                    ? '848×480 · 65프레임'
+                    : '848×480 · 81프레임'
+                  : profiles[profile].detail
             }}
             생성
-            <span v-if="enhance" class="inline-block text-sky-200">
+            <span v-if="useFullWidth" class="inline-block text-sky-200">
+              → 1080×1920 FHD에 합성
+            </span>
+            <span v-else-if="enhance" class="inline-block text-sky-200">
               → 1080×1920 FHD로 보정
             </span>
             <span v-else class="inline-block">→ 720×1280 HD로 보간</span>
           </p>
           <p
-            v-if="profile === 'STAGED_HD'"
+            v-if="useFullWidth"
+            role="status"
+            class="rounded-lg bg-amber-300/10 p-2.5 text-xs leading-5 break-keep text-amber-100"
+          >
+            Wan 2.2를 단계별로 실행해요. RTX 2080에서 3초 한 컷의 동작 생성에 약
+            31분이 걸렸어요. GPU 메모리를 거의 다 써서 다른 앱이 느려질 수
+            있어요.
+          </p>
+          <p
+            v-else-if="profile === 'STAGED_HD'"
             class="rounded-lg bg-amber-300/10 p-2.5 text-xs leading-5 break-keep text-amber-100"
           >
             작은 무늬를 보여 주는 2~3초 컷에 추천해요. 긴 컷은 동작이 느려질 수
@@ -568,17 +609,27 @@ onBeforeUnmount(() => {
             class="mt-0.5 size-4 shrink-0 accent-[#1e75c7]"
           />
           <span class="grid min-w-0 gap-1 text-[13px] leading-5 break-keep">
-            <strong>AI 동작 보간과 선명도 보정</strong>
+            <strong>{{
+              useFullWidth
+                ? 'AI 동작 보간과 사진 합성'
+                : 'AI 동작 보간과 선명도 보정'
+            }}</strong>
             <span class="text-xs leading-5 text-zinc-300">
-              <template v-if="isWanHd(profile)">
+              <template v-if="useFullWidth">
+                RIFE 4.25로 중간 프레임을 만들고 선택한 부분을 원본 크기로
+                합성해요.
+              </template>
+              <template v-else-if="isWanHd(profile)">
                 Real-ESRGAN x2plus로 원본을 확대하고 RIFE 4.25로 중간 프레임을
                 만들어요.
               </template>
               <template v-else>
                 RIFE 4.25로 중간 프레임을 만들고 Real-ESRGAN x2plus로 확대해요.
               </template>
-              FHD 원본과 편집용 HD 사본을 함께 저장해요. 컷마다 몇 분 더 걸릴 수
-              있어요.
+              FHD 원본과 편집용 HD 사본을 함께 저장해요.
+              <template v-if="!useFullWidth"
+                >컷마다 몇 분 더 걸릴 수 있어요.</template
+              >
             </span>
           </span>
         </label>
@@ -628,6 +679,33 @@ onBeforeUnmount(() => {
           :area-available="areaAvailable"
           :source="onlyCut == null ? undefined : photoSource(onlyCut)"
         />
+        <label
+          v-if="canUseFullWidth"
+          class="flex cursor-pointer items-start gap-2 rounded-lg border border-sky-300/25 bg-sky-300/5 p-3 text-[13px]"
+        >
+          <input
+            v-model="fullWidth"
+            type="checkbox"
+            aria-label="가로 1080픽셀로 직접 생성"
+            class="mt-0.5 size-4 shrink-0 accent-[#1e75c7]"
+          />
+          <span class="grid gap-1 break-keep">
+            <strong class="text-sky-200">가로 1080픽셀로 직접 생성</strong>
+            <span class="text-xs leading-5 text-zinc-300">
+              밝은 영역 1080×612를 확대 없이 합성해요. 2~3초 컷에 추천해요. 한
+              컷에 약 31분이 걸렸어요.
+            </span>
+          </span>
+        </label>
+        <p
+          v-else-if="
+            areaActive && machine.installedProfiles?.includes('STAGED_FHD_AREA')
+          "
+          :class="note"
+        >
+          가로 1080픽셀로 직접 생성하려면 여유 VRAM 약 6.9GB와 여유 RAM 약
+          6.5GB가 필요해요. 지금은 848×480에서 확대해요.
+        </p>
         <label
           v-if="picked.length > 1 || separate"
           class="flex min-h-9 cursor-pointer items-center gap-2 text-[13px] font-semibold"

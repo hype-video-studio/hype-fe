@@ -1,7 +1,13 @@
 import type { Mode } from './models';
 
 export type WanProfile =
-  'COMPACT' | 'DETAIL' | 'STAGED' | 'STAGED_HD' | 'STAGED_HD_45' | 'CINEMA';
+  | 'COMPACT'
+  | 'DETAIL'
+  | 'STAGED'
+  | 'STAGED_HD'
+  | 'STAGED_HD_45'
+  | 'STAGED_FHD_AREA'
+  | 'CINEMA';
 export type NativeMachine = {
   gpu: string;
   memory: number;
@@ -55,6 +61,10 @@ export const profiles = {
   STAGED_HD_45: {
     name: 'Wan 2.2 I2V A14B · 720p 45장',
     detail: '720×1280 · 45프레임'
+  },
+  STAGED_FHD_AREA: {
+    name: 'Wan 2.2 I2V A14B · FHD 부분 동작',
+    detail: '1088×704 · 49프레임'
   },
   STAGED: { name: 'Wan 2.2 I2V A14B · 단계별', detail: '480×848 · 65프레임' },
   CINEMA: { name: 'Wan 2.2 I2V A14B', detail: '480×848 · 81프레임' }
@@ -172,10 +182,15 @@ export function capacityHint(machine: NativeMachine) {
 export function isWanHd(profile: WanProfile) {
   return profile === 'STAGED_HD' || profile === 'STAGED_HD_45';
 }
+export function fullFrameProfiles(options: WanProfile[]) {
+  // A full-width strip is an explicit choice inside the single-cut area tool.
+  return options.filter((id) => id !== 'STAGED_FHD_AREA');
+}
 export function chooseWan(options: WanProfile[], quality: boolean) {
   // Both HD takes are opt-in. Favor the longer motion for general scenes.
-  const regular = options.filter((id) => !isWanHd(id));
-  return (quality ? regular.at(-1) : regular[0]) ?? options[0];
+  const full = fullFrameProfiles(options);
+  const regular = full.filter((id) => !isWanHd(id));
+  return (quality ? regular.at(-1) : regular[0]) ?? full[0];
 }
 // Recommend a full-resolution finish only when it is installed. The user
 // still reviews the selected model, timing and shots before generation.

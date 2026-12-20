@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   capacityHint,
   chooseWan,
+  fullFrameProfiles,
   defaultEnhancement,
   suggestWan,
   duration,
@@ -114,6 +115,34 @@ describe('local motion settings', () => {
     expect(defaultEnhancement('quality')).toBe(true);
     expect(defaultEnhancement('fast')).toBe(false);
     expect(defaultEnhancement('off')).toBe(false);
+  });
+  it('keeps the full-width shot inside the area tool and shares the existing model', () => {
+    const options: WanProfile[] = [
+      'COMPACT',
+      'STAGED',
+      'STAGED_HD_45',
+      'STAGED_FHD_AREA'
+    ];
+    expect(fullFrameProfiles(options)).toEqual([
+      'COMPACT',
+      'STAGED',
+      'STAGED_HD_45'
+    ]);
+    expect(chooseWan(options, true)).toBe('STAGED');
+    expect(chooseWan(options, false)).toBe('COMPACT');
+    expect(chooseWan(['STAGED_FHD_AREA'], true)).toBeUndefined();
+    expect(settings.STAGED_FHD_AREA.detail).toBe('1088×704 · 49프레임');
+    expect(
+      installedWanModels({
+        gpu: 'GPU',
+        memory: 8192,
+        free: 7400,
+        ram: 16000,
+        available: 8100,
+        problem: null,
+        profiles: options
+      })
+    ).toEqual(['Wan 2.1 Fun 1.3B', 'Wan 2.2 I2V A14B']);
   });
   it('keeps the short high-resolution take opt-in when other profiles are available', () => {
     expect(chooseWan(['STAGED', 'STAGED_HD'], true)).toBe('STAGED');
