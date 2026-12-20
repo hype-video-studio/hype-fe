@@ -32,8 +32,11 @@ defineExpose({ focus: () => field.value?.focus() });
       :id="id + '-hint'"
       class="mt-2 text-sm leading-relaxed break-keep text-slate-300"
     >
-      선택한 기획안의 대본에 함께 저장해요. 첫 장면이나 마지막 장면에 원하는
-      장소와 움직임을 적어 보세요.
+      <template v-if="example"
+        >후보에 있는 장소를 첫 장면이나 마지막 장면으로 지정하면 위 카드에서
+        순서를 확인할 수 있어요.
+      </template>
+      선택한 기획안의 대본에 지시를 함께 저장해요.
     </p>
   </div>
 </template>

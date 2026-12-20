@@ -40,6 +40,19 @@ export function validatePlan(idea: Idea, value: unknown): PlanDraft {
   };
 }
 
+// Keep these cue positions aligned with LocalStoryboards, including 한글 ordinals.
+function cueIndex(text: string, length: number) {
+  const number = text.match(/(?<!\d)([1-8])\s*(?:번|컷|장면)/u);
+  if (number) return Number(number[1]) - 1;
+  const ordinal = text.match(/(첫|두|세|네|다섯|여섯|일곱|여덟)\s*번째/u);
+  if (ordinal)
+    return ['첫', '두', '세', '네', '다섯', '여섯', '일곱', '여덟'].indexOf(
+      ordinal[1]
+    );
+  if (/마지막|마무리|엔딩|끝\s*(컷|장면)/u.test(text)) return length - 1;
+  return /첫|시작|오프닝/u.test(text) ? 0 : -1;
+}
+
 // Use the same allowed choices as PlanStops. A deliberate manual edit wins over
 // an unchanged note. A place can never displace a locked stop or appear twice.
 export function directedRoute(plan: PlanDraft, idea: Idea, direction: string) {
@@ -54,14 +67,8 @@ export function directedRoute(plan: PlanDraft, idea: Idea, direction: string) {
     return plan.route;
   const route = [...plan.route];
   for (const part of note.split(/[,，.!?。;\n]+|(?<=하고)\s+/u)) {
-    const numbered = part.match(/(?<!\d)([1-8])\s*(?:번|컷|장면)/u);
-    const index = /마지막|마무리|엔딩|끝\s*(컷|장면)/u.test(part)
-      ? route.length - 1
-      : /첫|시작|오프닝/u.test(part)
-        ? 0
-        : numbered
-          ? Number(numbered[1]) - 1
-          : -1;
+    if (/빼|제외|말고|넣지|않|아닌|아니라|대신/u.test(part)) continue;
+    const index = cueIndex(part, route.length);
     if (index < 0 || index >= route.length || plan.locked[index]) continue;
     const compact = part.replaceAll(/\s/g, '');
     const names = choices.filter((place) =>

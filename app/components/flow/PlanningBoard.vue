@@ -58,10 +58,20 @@ const cards = computed(
     ) ?? []
 );
 const choice = computed(() => cards.value[picked.value]);
+// Selecting a card previews its route. Persist the preview only if the user
+// deliberately changes a stop or locks it. Clearing a note undoes its preview.
 const plan = computed({
-  get: () => drafts.value[picked.value],
+  get: () => {
+    const draft = drafts.value[picked.value];
+    return draft
+      ? { ...draft, route: previewRoutes.value[picked.value] }
+      : draft;
+  },
   set: (next) => {
-    drafts.value[picked.value] = next;
+    drafts.value[picked.value] = {
+      ...next,
+      reviewedDirection: direction.value.trim()
+    };
   }
 });
 const sceneTimes = ['0–6초', '6–14초', '14–22초', '22–30초'];
@@ -141,13 +151,6 @@ async function pick(i: number) {
   if (props.pending) return;
   emit('clear');
   audio.value?.pause();
-  if (i >= 0 && drafts.value[i]) {
-    drafts.value[i] = {
-      ...drafts.value[i],
-      route: [...previewRoutes.value[i]],
-      reviewedDirection: direction.value.trim()
-    };
-  }
   picked.value = i;
   await nextTick();
   heading.value
@@ -305,7 +308,7 @@ function submit() {
       </div>
       <PlanStops
         v-if="drafts[picked]"
-        v-model="drafts[picked]"
+        v-model="plan"
         :key="choice.kind"
         :idea="choice"
         :busy="pending"
@@ -321,7 +324,7 @@ function submit() {
             <input
               type="radio"
               name="score"
-              v-model="plan.audio"
+              v-model="drafts[picked].audio"
               :value="option.mode"
               :aria-label="option.label"
               class="absolute inset-0 z-10 size-full cursor-pointer opacity-0"

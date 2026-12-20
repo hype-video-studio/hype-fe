@@ -68,6 +68,19 @@ it('previews a requested opening, numbered stop and ending using only approved d
   ]);
 });
 
+it('understands Korean shot numbers and never promotes an excluded place', () => {
+  const draft = initialPlan(idea);
+  const note =
+    '첫 장면은 시장 빼 주세요. 두 번째 컷은 전망대에서 시작해 줘. 세번째는 바다';
+  expect(directedRoute(draft, idea, note)).toEqual([
+    '항구',
+    '전망대',
+    '바다',
+    '모래'
+  ]);
+  expect(directedRoute(draft, idea, '')).toEqual(idea.itinerary);
+});
+
 it('can swap the same two existing stops and accepts an unambiguous short name', () => {
   const stops = ['경주 불국사', '경주 첨성대', '월정교', '경주 보문관광단지'];
   const saved = {

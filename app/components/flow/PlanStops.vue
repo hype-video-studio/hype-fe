@@ -61,9 +61,10 @@ function undo() {
   status.value = '직전 장면으로 되돌렸어요.';
 }
 function toggle(i: number) {
-  plan.value.locked[i] = !plan.value.locked[i];
+  const locked = !plan.value.locked[i];
+  plan.value = { ...plan.value, locked: plan.value.locked.with(i, locked) };
   before.value = undefined;
-  status.value = `${i + 1}번 장면 ${plan.value.locked[i] ? '고정' : '고정 해제'}`;
+  status.value = `${i + 1}번 장면 ${locked ? '고정' : '고정 해제'}`;
 }
 </script>
 <template>
