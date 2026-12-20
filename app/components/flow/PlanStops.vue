@@ -36,7 +36,7 @@ function change(place: string) {
     return;
   update(
     plan.value.route.with(i, place),
-    `${i + 1}번 장소 변경 완료. 새 장소는 ${place}입니다.`
+    `${i + 1}번 장면을 ${place}(으)로 바꿨어요.`
   );
   picker.value?.close();
 }
@@ -51,19 +51,19 @@ function shuffle() {
   ];
   update(
     exchangeStops(plan.value, pool).route,
-    '고정하지 않은 장소를 바꿨어요.'
+    '고정하지 않은 장면을 바꿨어요.'
   );
 }
 function undo() {
   if (!before.value) return;
   plan.value = { ...plan.value, route: before.value };
   before.value = undefined;
-  status.value = '직전 장소로 되돌렸어요.';
+  status.value = '직전 장면으로 되돌렸어요.';
 }
 function toggle(i: number) {
   plan.value.locked[i] = !plan.value.locked[i];
   before.value = undefined;
-  status.value = `${i + 1}번 장소 ${plan.value.locked[i] ? '고정' : '고정 해제'}`;
+  status.value = `${i + 1}번 장면 ${plan.value.locked[i] ? '고정' : '고정 해제'}`;
 }
 </script>
 <template>
@@ -110,7 +110,7 @@ function toggle(i: number) {
             class="size-full object-cover"
             alt=""
           />
-          <span v-else class="text-xs text-slate-200">장소 카드</span>
+          <span v-else class="text-xs text-slate-200">글자 카드</span>
           <span
             class="absolute top-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-xs font-semibold"
             >{{ i + 1 }}</span
@@ -128,7 +128,7 @@ function toggle(i: number) {
             v-if="before && before[i] !== stop"
             class="mt-0.5 text-xs text-zinc-300"
           >
-            이전 장소 <s>{{ before[i] }}</s>
+            이전 장면 <s>{{ before[i] }}</s>
           </p>
         </div>
         <div
@@ -137,8 +137,8 @@ function toggle(i: number) {
         >
           <button
             type="button"
-            :aria-label="`${i + 1}번 장소 고정`"
-            :title="plan.locked[i] ? '고정 해제' : '이 장소 고정'"
+            :aria-label="`${i + 1}번 장면 고정`"
+            :title="plan.locked[i] ? '고정 해제' : '이 장면 고정'"
             :aria-pressed="plan.locked[i]"
             :disabled="busy"
             @click="toggle(i)"
@@ -148,7 +148,7 @@ function toggle(i: number) {
           </button>
           <button
             type="button"
-            :aria-label="`${i + 1}번 장소 교체`"
+            :aria-label="`${i + 1}번 장면 교체`"
             :disabled="busy || plan.locked[i]"
             @click="
               picking = i;
@@ -167,10 +167,12 @@ function toggle(i: number) {
     <p class="mt-2 text-[13px] leading-relaxed text-zinc-300">
       {{
         plan.route.some((x) => !photo(x))
-          ? '장소 카드는 편집기에서 내 사진으로 교체할 수 있어요.'
-          : '사진 제공 · 한국관광공사, 공공누리 제1유형 ·'
+          ? '사진을 올리지 않으면 글자 카드가 영상에 그대로 나와요. 대본에서 ‘내 사진 올리기’로 바꿀 수 있어요.'
+          : '사진 제공 · 한국관광공사, 공공누리 제1유형'
       }}
-      장면 순서는 실제 이동 경로와 다를 수 있어요.
+      <span v-if="!idea.treatment?.placeholders"
+        >장면 순서는 실제 이동 경로와 다를 수 있어요.</span
+      >
     </p>
     <dialog
       ref="picker"
@@ -181,13 +183,13 @@ function toggle(i: number) {
         class="sticky top-0 z-10 mb-2 flex items-center justify-between bg-[#202027] py-3"
       >
         <h3 id="pick-place" class="text-lg font-bold">
-          {{ picking + 1 }}번 장소 교체
+          {{ picking + 1 }}번 장면 교체
         </h3>
         <button
           type="button"
           class="grid size-10 place-items-center"
           @click="picker?.close()"
-          aria-label="장소 목록 닫기"
+          aria-label="장면 목록 닫기"
         >
           <X :size="20" />
         </button>

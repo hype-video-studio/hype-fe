@@ -912,7 +912,7 @@ const materials = computed(() => {
   const photos = readyPhotos.value - readyCards.value;
   const labels = [];
   if (photos > 0) labels.push(`사진 ${photos}장`);
-  if (readyCards.value > 0) labels.push(`장소 카드 ${readyCards.value}장`);
+  if (readyCards.value > 0) labels.push(`글자 카드 ${readyCards.value}장`);
   return labels.join(' · ') || '사진 준비 전';
 });
 const unassignedPhotos = computed(
@@ -2272,6 +2272,18 @@ async function dropMediaFiles(event: DragEvent) {
           data-script-scroll
         >
           <p
+            v-if="
+              view.canCopyStoryboard &&
+              !view.scriptEditable &&
+              view.scriptRevision &&
+              script
+            "
+            class="mb-3 text-[13px] leading-relaxed break-keep text-(--edit-secondary)"
+          >
+            원본 대본은 읽기 전용이에요. ‘대본 사본 만들기’로 컷을 수정할 수
+            있어요. 타임라인의 자막·음악·겹친 미디어는 원본에만 남아요.
+          </p>
+          <p
             v-if="scriptSegments"
             class="mb-2 text-xs break-keep text-(--edit-secondary)"
           >
@@ -2601,9 +2613,9 @@ async function dropMediaFiles(event: DragEvent) {
                 ? '내 MP3'
                 : selection.audioMode === 'SILENT'
                   ? '무음'
-                  : '여행 필름 연주곡'
+                  : '기본 연주곡 포함 예정'
             }}<br /><template v-if="readyCards && editable"
-              >장소 카드는 해당 컷에서 내 사진으로 바꿀 수 있어요.</template
+              >사진을 올리지 않으면 글자 카드가 영상에 나와요.</template
             >
             <template v-else
               >영상으로 합친 뒤에는 타임라인에서 컷과 자막을 편집해요.</template
@@ -3555,7 +3567,7 @@ async function dropMediaFiles(event: DragEvent) {
                         ? '연주곡 · 가사는 메모'
                         : '가사 있는 노래'
                       : view.localMode
-                        ? '여행 필름 연주곡'
+                        ? '기본 연주곡'
                         : '배경음악'
                     : '원본 무음'
             }}</span

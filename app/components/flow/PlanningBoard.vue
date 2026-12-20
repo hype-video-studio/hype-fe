@@ -52,7 +52,7 @@ const score = '/media/edit/travel.m4a';
 const audioOptions = [
   {
     mode: 'INSTRUMENTAL',
-    label: '여행 필름 연주곡',
+    label: '기본 연주곡',
     hint: '30초 · 96 BPM',
     icon: Music2
   },
@@ -216,8 +216,8 @@ function submit() {
         v-if="ideas && !ideas.some((item, i) => cover(item, i))"
         class="mx-auto mt-2 text-center text-sm text-zinc-300"
       >
-        사진이 없는 장소는 이름 카드로 시작해요. 대본에서 내 사진으로 바꿀 수
-        있어요.
+        이 주제에 맞는 내장 사진이 없어 글자 카드로 시작해요. 대본에서 컷별로 내
+        사진을 올릴 수 있어요.
       </p>
     </template>
     <div v-else class="mx-auto w-full max-w-xl">
@@ -236,7 +236,8 @@ function submit() {
         tabindex="-1"
         class="mb-2 text-2xl font-semibold tracking-tight outline-none"
       >
-        장소와 음악을 골라 주세요
+        {{ choice.treatment?.placeholders ? '장면과' : '장소와' }} 음악을 골라
+        주세요
       </h1>
       <PlanStops
         v-if="drafts[picked]"
@@ -283,8 +284,15 @@ function submit() {
           controls
           preload="metadata"
           class="h-10 w-full"
-          aria-label="여행 필름 연주곡 미리듣기"
+          aria-label="기본 연주곡 미리듣기"
         />
+        <p class="text-sm leading-relaxed break-keep text-zinc-300">
+          {{
+            plan.audio === 'INSTRUMENTAL'
+              ? '사진으로 영상을 만들면 이 곡이 원본에 포함돼요. 편집기의 음악 트랙에는 나중에 추가한 곡만 표시돼요.'
+              : '원본은 무음으로 만들어요. 나중에 편집기에서 음악을 추가할 수 있어요.'
+          }}
+        </p>
         <p v-if="error" role="alert" class="text-sm text-rose-200">
           {{ error }}
         </p>

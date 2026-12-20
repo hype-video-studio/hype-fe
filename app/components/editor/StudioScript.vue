@@ -406,7 +406,11 @@ function checkPhoto(image: unknown, index: number) {
                 })
             " /></label
         ><label :class="label"
-          >장소<input
+          >{{
+            saved.photo?.url.startsWith('urn:hype:card:')
+              ? '장소 · 카드에 표시할 글자'
+              : '장소'
+          }}<input
             :class="field"
             :maxlength="100"
             :value="cut.place"
@@ -533,7 +537,10 @@ function checkPhoto(image: unknown, index: number) {
         "
         class="mt-2 text-xs text-sky-200"
       >
-        장소 카드<span v-if="editable"> · 사진 대신 장소명이 표시돼요.</span>
+        글자 카드<span v-if="editable">
+          · 큰 글씨는 ‘장소’, 자막은 ‘컷 제목’을 사용해요. 사진으로 바꾸려면 ‘내
+          사진 올리기’를 선택하세요.</span
+        >
       </p>
       <p
         v-else-if="saved.photo?.origin && !replaceReference"
