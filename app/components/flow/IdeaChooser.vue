@@ -31,9 +31,8 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
   <section
     :aria-labelledby="headingId"
     :aria-busy="!ideas"
-    :class="`flex flex-col items-center pt-2 pb-4 transition-opacity duration-300 ease-in sm:pt-4 ${
-      picked ? 'opacity-0 delay-350' : ''
-    }`"
+    class="flex flex-col items-center pt-2 pb-4 transition-opacity duration-300 ease-in sm:pt-4"
+    :class="{ 'short:py-0': numbered, 'opacity-0 delay-350': picked }"
   >
     <div class="flex max-w-full items-center justify-center gap-1 px-1 sm:px-6">
       <h1
@@ -45,7 +44,9 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
       </h1>
       <slot name="topicAction" />
     </div>
-    <output class="mt-3 block text-[15px] break-keep text-white/65"
+    <output
+      class="mt-3 block text-[15px] break-keep text-white/65"
+      :class="{ 'short:mt-1.5': numbered }"
       ><span :key="guide" class="inline-block">{{ guide }}</span
       ><span
         v-if="numbered"
@@ -57,6 +58,7 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
       :aria-label="numbered ? '기획안 비교' : undefined"
       :inert="picked !== null"
       class="-mx-4 mt-6 flex w-[calc(100%+2rem)] snap-x snap-mandatory scroll-px-4 justify-center-safe gap-4 overflow-x-auto px-4 py-4 [scrollbar-width:none] sm:-mx-5 sm:mt-8 sm:w-[calc(100%+2.5rem)] sm:scroll-px-5 sm:px-5 md:overflow-visible"
+      :class="{ 'short:mt-2 short:py-3': numbered }"
     >
       <IdeaCard
         v-for="{ index, idea } in ideaCards"

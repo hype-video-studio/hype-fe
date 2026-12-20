@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @source '../../nuxt.config.ts';
+@custom-variant short (@media (max-height: 900px));
 
 @theme {
   --font-sans: system-ui, sans-serif;

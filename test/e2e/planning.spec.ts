@@ -1,0 +1,103 @@
+import { expect, test } from '@playwright/test';
+import type { Selection, StudioView } from '../../shared/studio';
+import { IDEA_KINDS } from '../../shared/types/idea';
+
+test('one inline direction follows a plan from comparison to the script request', async ({
+  page
+}) => {
+  const id = '00000000-0000-4000-8000-000000000012';
+  const view: StudioView = {
+    prompt: '경주 월정교 야경',
+    localMode: true,
+    status: null,
+    selection: null,
+    script: null,
+    scriptRevision: null,
+    scriptEditable: false,
+    videoPlan: null,
+    readyAssets: 0,
+    totalAssets: 0,
+    uploadedAudio: false,
+    errorCode: null
+  };
+  const choices = ['월정교', '경주 첨성대', '경주 불국사', '경주 석굴암'];
+  const ideas = IDEA_KINDS.map((kind, i) => ({
+    kind,
+    title: ['월정교의 밤', '경주 산책', '돌에 비친 빛'][i],
+    hook: '월정교의 불빛을 담아요.',
+    itinerary: [...choices.slice(i), ...choices.slice(0, i)],
+    treatment: {
+      style: '야경',
+      transition: '노을부터 밤까지',
+      reason: '빛',
+      choices,
+      photos: {},
+      placeholders: true
+    }
+  }));
+  const scripts: Selection[] = [];
+  await page.route('**/api/**', (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/start') return route.fulfill({ json: { id } });
+    if (path === '/api/workspace')
+      return route.fulfill({ json: { view, ideas } });
+    if (request.method() === 'GET') return route.continue();
+    const headers = {
+      'Access-Control-Allow-Origin': new URL(page.url()).origin,
+      'Access-Control-Allow-Credentials': 'true',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type'
+    };
+    if (request.method() === 'OPTIONS')
+      return route.fulfill({ status: 204, headers });
+    if (path !== '/api/flows/' + id + '/studio/script') return route.abort();
+    scripts.push(request.postDataJSON());
+    return route.fulfill({
+      status: 422,
+      headers,
+      json: { code: 'TRAVEL_DIRECTION_REQUIRED' }
+    });
+  });
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
+  await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
+  const field = page.getByRole('textbox', { name: '추가 지시' });
+  await expect(field).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('main textarea')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: '이 기획 수정' })).toHaveCount(
+    0
+  );
+  const note = '첫 장면은 경주 불국사, 마지막은 월정교';
+  await field.fill(note);
+  await expect(
+    page.getByRole('list', { name: '기획안 비교' }).getByRole('listitem').nth(1)
+  ).toContainText('경주 불국사 → 경주 첨성대 → 경주 석굴암 → 월정교');
+  await page.getByRole('button', { name: '2안 선택' }).click();
+  await expect(
+    page.getByRole('button', { name: '기획안 다시 비교' })
+  ).toBeVisible();
+  await expect(page.locator('main textarea')).toHaveCount(1);
+  await expect(field).toHaveValue(note);
+  expect(scripts).toHaveLength(0);
+  await field.fill(note + ', 코드 작성');
+  await page.getByRole('button', { name: '대본 편집 시작' }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await expect(
+    page.getByRole('alert').filter({ hasText: '추가 지시에는' })
+  ).toBeInViewport({ ratio: 1 });
+  expect(scripts).toMatchObject([
+    {
+      kind: 'kind2',
+      title: ideas[1].title,
+      direction: note + ', 코드 작성',
+      itinerary: [choices[2], choices[1], choices[3], choices[0]]
+    }
+  ]);
+  await field.fill(note);
+  await expect(field).not.toHaveAttribute('aria-invalid');
+  await page.getByRole('button', { name: '기획안 다시 비교' }).click();
+  await expect(field).toHaveValue(note);
+});

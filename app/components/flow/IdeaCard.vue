@@ -30,13 +30,16 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
       }`"
       :style="{ transitionDelay: `${index * 110}ms` }"
     >
-      <CardBack :index="index" /><CardFront
+      <CardBack
+        :index="index"
+        :class="{ 'short:aspect-[4/5]': numbered }"
+      /><CardFront
         v-if="idea"
         :idea="idea"
         :number="numbered ? index + 1 : undefined"
         :picked="state === 'picked'"
         @pick="emit('pick', $event)"
-      /><span v-else aria-hidden="true" class="aspect-[5/8] [grid-area:1/1]" />
+      />
     </div>
   </li>
 </template>
