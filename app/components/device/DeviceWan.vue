@@ -126,6 +126,8 @@ watch([canUseFullWidth, profile, onlyCut], () => {
   fullWidth.value = false;
 });
 const comparison = computed(() => {
+  if (useFullWidth.value && screening?.fullWidth)
+    return { id: 'width', label: '가로 1080픽셀 비교' };
   if (areaActive.value) return { id: 'area', label: '부분 동작 비교' };
   if (profile.value && isWanHd(profile.value))
     return { id: 'frames', label: '29장·45장 비교' };
@@ -553,8 +555,8 @@ onBeforeUnmount(() => {
             role="status"
             class="rounded-lg bg-amber-300/10 p-2.5 text-xs leading-5 break-keep text-amber-100"
           >
-            Wan 2.2를 단계별로 실행해요. RTX 2080에서 3초 한 컷의 동작 생성에 약
-            31분이 걸렸어요. GPU 메모리를 거의 다 써서 다른 앱이 느려질 수
+            Wan 2.2를 단계별로 실행해요. RTX 2080에서 해변 한 컷의 동작 생성에
+            약 24~31분이 걸렸어요. GPU 메모리를 거의 다 써서 다른 앱이 느려질 수
             있어요.
           </p>
           <p
@@ -693,7 +695,7 @@ onBeforeUnmount(() => {
             <strong class="text-sky-200">가로 1080픽셀로 직접 생성</strong>
             <span class="text-xs leading-5 text-zinc-300">
               밝은 영역 1080×612를 확대 없이 합성해요. 2~3초 컷에 추천해요. 한
-              컷에 약 31분이 걸렸어요.
+              컷에 약 24~31분이 걸렸어요.
             </span>
           </span>
         </label>

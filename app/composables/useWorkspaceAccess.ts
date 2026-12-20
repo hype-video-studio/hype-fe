@@ -10,19 +10,20 @@ export function useWorkspaceAccess() {
       'offline-workspace',
       () => useRequestHeader('x-hype-offline') === '1'
     ).value;
-  const hasScreening =
+  const gallery =
     offline &&
-    useState(
-      'local-screening',
-      () => useRequestEvent()?.context.localScreening === true
-    ).value;
+    useState('local-screening', () => {
+      const local = useRequestEvent()?.context.localScreening;
+      return local ? { fullWidth: local.fullWidth === true } : null;
+    }).value;
   return {
     offline,
-    screening: hasScreening
+    screening: gallery
       ? {
           poster: '/screening/review/reel-03.jpg',
           reel: '/screening/index.html#reel',
-          studio: '/screening/studio.html'
+          studio: '/screening/studio.html',
+          fullWidth: gallery.fullWidth
         }
       : undefined,
     entry:

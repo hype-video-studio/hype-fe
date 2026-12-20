@@ -1,6 +1,14 @@
 import { readFileSync, realpathSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+export function hasWidthComparison(files: ReadonlySet<string>) {
+  return [
+    'studio/Hype-Gwangalli-Compare-6s.mp4',
+    'studio/Hype-Gwangalli-FHD-3s.mp4',
+    'studio/Hype-Gwangalli-Studio-4s.mp4'
+  ].every((file) => files.has(file));
+}
+
 // The offline launcher supplies a dedicated, read-only screening directory.
 // Only serve files listed by its builder. No project or model paths live here.
 export function screeningFiles(directory: string) {

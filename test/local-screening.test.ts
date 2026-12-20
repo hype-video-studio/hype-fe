@@ -8,7 +8,10 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { screeningFiles } from '../server/utils/local-screening';
+import {
+  hasWidthComparison,
+  screeningFiles
+} from '../server/utils/local-screening';
 
 const files = [
   'index.html',
@@ -39,6 +42,23 @@ beforeEach(() => {
   }
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+it('keeps the standard gallery available without the optional three full-width examples', () => {
+  const optional = [
+    'studio/Hype-Gwangalli-Compare-6s.mp4',
+    'studio/Hype-Gwangalli-FHD-3s.mp4',
+    'studio/Hype-Gwangalli-Studio-4s.mp4'
+  ];
+  for (const path of optional) writeFileSync(join(dir, path), 'test');
+  for (const missing of optional) {
+    manifest([...files, ...optional.filter((path) => path !== missing)]);
+    const result = screeningFiles(dir);
+    expect(result).toBeDefined();
+    expect(hasWidthComparison(result!)).toBe(false);
+  }
+  manifest([...files, ...optional]);
+  expect(hasWidthComparison(screeningFiles(dir)!)).toBe(true);
+});
 
 it('offers the screening only when both the film and the model comparison are present', () => {
   expect(screeningFiles(dir)).toBeUndefined();
