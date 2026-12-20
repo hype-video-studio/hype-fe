@@ -1,3 +1,4 @@
+export const MAX_IDEAS = 8;
 export const IDEA_KINDS = ['kind1', 'kind2', 'kind3'] as const;
 
 export type IdeaKind = (typeof IDEA_KINDS)[number];

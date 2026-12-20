@@ -48,7 +48,7 @@ watch(
         rows="1"
         @focus="showDirection"
         placeholder="추가 지시를 입력하세요"
-        class="max-h-36 min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base leading-6 text-slate-100 field-sizing-content placeholder:text-[#aab2c0] focus-visible:outline-none"
+        class="max-h-36 min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base leading-6 text-slate-100 field-sizing-content placeholder:text-[#aab2c0] focus-visible:outline-none!"
       />
       <span
         v-if="direction.length"

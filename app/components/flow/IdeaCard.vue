@@ -14,7 +14,7 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
 </script>
 <template>
   <li
-    :class="`flex w-[min(72vw,264px)] shrink-0 snap-center perspective-distant transition-[opacity,translate,scale,filter] duration-300 ease-out md:w-auto md:max-w-[264px] md:min-w-0 md:flex-1 ${
+    :class="`flex min-w-0 perspective-distant transition-[opacity,translate,scale,filter] duration-300 ease-out ${numbered ? 'w-(--tile) min-h-[clamp(335px,44dvh,510px)]' : 'w-[min(72vw,264px)] shrink-0 snap-center md:w-auto md:max-w-[264px] md:flex-1'} ${
       state === 'passed'
         ? 'opacity-0 blur-[2px] motion-safe:translate-y-4 motion-safe:scale-95'
         : state === 'picked'
@@ -29,11 +29,11 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
       :class="`grid w-full grid-cols-1 transform-3d transition-transform duration-700 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none ${
         idea ? '' : 'rotate-y-180'
       }`"
-      :style="{ transitionDelay: `${index * 110}ms` }"
+      :style="{ transitionDelay: `${Math.min(index, 2) * 110}ms` }"
     >
       <CardBack
         :index="index"
-        :class="{ 'short:aspect-[4/5]': numbered }"
+        :class="{ 'aspect-auto!': numbered }"
       /><CardFront
         v-if="idea"
         :idea="idea"

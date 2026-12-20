@@ -20,11 +20,13 @@ const props = defineProps<{
   prompt: string;
   ideas: Idea[] | null;
   pending: boolean;
+  adding: boolean;
   error: string;
   savedNotice?: TopicNotice | null;
 }>();
 const emit = defineEmits<{
-  choose: [selection: Omit<Selection, 'audioMode'>, displayTitle: string];
+  choose: [selection: Omit<Selection, 'audioMode'>, card: Idea];
+  more: [];
   retry: [];
   clear: [];
 }>();
@@ -41,7 +43,13 @@ const previewRoutes = computed(() =>
 );
 const ready = ref(false),
   drafts = ref<PlanDraft[]>([]),
-  heading = ref<HTMLElement>();
+  heading = ref<HTMLElement>(),
+  alert = ref<HTMLElement>();
+watch(
+  () => props.error,
+  () => alert.value?.scrollIntoView({ block: 'nearest' }),
+  { flush: 'post' }
+);
 const cards = computed(
   () =>
     props.ideas?.map((idea, i) =>
@@ -63,7 +71,7 @@ const needsPhotoLookup = computed(() =>
 );
 const sceneTimes = ['0–6초', '6–14초', '14–22초', '22–30초'];
 const signature = computed(() =>
-  JSON.stringify([props.prompt, props.ideas?.map((i) => i.title)])
+  JSON.stringify([props.prompt, props.ideas?.slice(0, 3).map((i) => i.title)])
 );
 function restore() {
   if (!props.ideas) return;
@@ -90,7 +98,27 @@ function scrollToTop() {
 onMounted(() => {
   restore();
   void nextTick(scrollToTop);
-  watch(() => props.ideas, restore);
+  watch(
+    () => props.ideas,
+    (next, previous) => {
+      if (
+        previous &&
+        next &&
+        next.length > previous.length &&
+        previous.every(
+          (idea, i) =>
+            idea.title === next[i]?.title && idea.hook === next[i]?.hook
+        )
+      ) {
+        drafts.value = [
+          ...drafts.value,
+          ...next.slice(previous.length).map(initialPlan)
+        ];
+        return;
+      }
+      restore();
+    }
+  );
   watch(
     [drafts, direction],
     () => {
@@ -115,7 +143,8 @@ function cover(idea: Idea, i: number) {
   return id ? apiBaseUrl + '/api/flows/place-photos/' + id : undefined;
 }
 function pick(idea: Idea) {
-  if (!ready.value || props.pending || props.savedNotice) return;
+  if (!ready.value || props.pending || props.adding || props.savedNotice)
+    return;
   const index = cards.value.indexOf(idea);
   const saved = props.ideas?.[index];
   if (!saved) return;
@@ -131,7 +160,7 @@ function pick(idea: Idea) {
       ...(direction.value.trim() ? { direction: direction.value.trim() } : {}),
       itinerary: [...previewRoutes.value[index]]
     },
-    idea.title
+    idea
   );
 }
 </script>
@@ -149,7 +178,7 @@ function pick(idea: Idea) {
       <RevisePrompt
         :id="id"
         :prompt="prompt"
-        :busy="pending"
+        :busy="pending || adding"
         :saved-notice="savedNotice"
         show-label
       />
@@ -171,7 +200,7 @@ function pick(idea: Idea) {
         v-else
         :id="id"
         :prompt="prompt"
-        :busy="pending"
+        :busy="pending || adding"
         :saved-notice="savedNotice"
         show-label
       />
@@ -183,6 +212,9 @@ function pick(idea: Idea) {
         :picked="null"
         numbered
         :disabled="pending || !!savedNotice"
+        :recommend="!savedNotice"
+        :adding="adding"
+        @more="emit('more')"
         @pick="pick"
       >
         <template #topicAction>
@@ -190,21 +222,21 @@ function pick(idea: Idea) {
             v-if="ideas && ready && !savedNotice"
             :id="id"
             :prompt="prompt"
-            :busy="pending"
+            :busy="pending || adding"
           />
         </template>
       </IdeaChooser>
       <details
         v-if="ideas && ready"
-        class="mx-auto w-full max-w-[824px] text-sm text-zinc-300"
+        class="mx-auto w-full max-w-[1480px] text-sm text-zinc-300"
       >
         <summary class="mx-auto w-fit rounded-md px-2 py-2 hover:text-white">
           사진과 기획 의도, 문구 예시 비교
         </summary>
-        <div class="mt-3 grid gap-4 md:grid-cols-3">
+        <div class="mt-3 grid gap-4 sm:grid-cols-2 min-[1140px]:grid-cols-4">
           <article
             v-for="(idea, i) in cards"
-            :key="idea.kind"
+            :key="i"
             class="min-w-0 rounded-xl border border-white/10 bg-[#1c1c1e] p-4"
           >
             <img
@@ -266,6 +298,7 @@ function pick(idea: Idea) {
       </p>
       <p
         v-else-if="ideas && error && !savedNotice && error !== directionError"
+        ref="alert"
         role="alert"
         class="mx-auto mt-2 max-w-xl text-center text-sm break-keep text-rose-200"
       >
@@ -273,7 +306,7 @@ function pick(idea: Idea) {
       </p>
     </template>
     <div
-      class="short:pt-2 mx-auto mt-auto flex w-full max-w-3xl items-start justify-center gap-2 pt-6"
+      class="short:pt-2 mx-auto mt-auto flex w-full max-w-[940px] items-start justify-center gap-2 pt-6"
     >
       <PlanDirection
         v-if="ideas && ready && !savedNotice"

@@ -14,7 +14,8 @@ import ChatComposer from '~/components/flow/ChatComposer.vue';
 import IdeaChooser from '~/components/flow/IdeaChooser.vue';
 import StudioEditor from '~/components/editor/StudioEditor.vue';
 import { useVisiblePolling } from '~/composables/useVisiblePolling';
-import type { Idea } from '#shared/types/idea';
+import { MAX_IDEAS, type Idea } from '#shared/types/idea';
+import SelectedPlan from './SelectedPlan.vue';
 import {
   isTopicError,
   directionError,
@@ -78,11 +79,11 @@ const audio = shallowRef<AudioMode | null>(
 );
 const localPlan = shallowRef<{
   selection: Omit<Selection, 'audioMode'>;
-  displayTitle: string;
+  card: Idea;
 }>();
 const musicHeading = shallowRef<HTMLElement>();
 const audioTitle = computed(
-  () => localPlan.value?.displayTitle ?? idea.value?.title
+  () => localPlan.value?.card.title ?? idea.value?.title
 );
 const writerUnavailable = computed(
   () => view.value.localMode && view.value.creation?.openAiScript === false
@@ -90,24 +91,30 @@ const writerUnavailable = computed(
 function unavailableAudio(mode: AudioMode) {
   if (!view.value.localMode || mode === 'SILENT') return '';
   if (mode === 'VOCAL' && view.value.creation?.vocal !== true)
-    return '보컬 생성 서비스에 연결되면 가사 있는 노래를 선택할 수 있어요.';
+    return '가사 있는 노래는 아직 지원하지 않아요.';
   if (mode === 'INSTRUMENTAL' && view.value.creation?.instrumental === false)
     return '이 PC에 연주 생성기와 모델을 준비하면 선택할 수 있어요.';
   return '';
 }
-function planMusic(
-  selection: Omit<Selection, 'audioMode'>,
-  displayTitle: string
-) {
-  localPlan.value = { selection, displayTitle };
+let selectedCard: HTMLElement | null = null;
+function planMusic(selection: Omit<Selection, 'audioMode'>, card: Idea) {
+  selectedCard =
+    document.activeElement instanceof HTMLButtonElement
+      ? document.activeElement
+      : null;
+  localPlan.value = { selection, card };
   audio.value = null;
-  void nextTick(() => musicHeading.value?.focus());
+  void nextTick(() => {
+    musicHeading.value?.focus({ preventScroll: true });
+    musicHeading.value?.closest('main')?.scrollTo({ top: 0 });
+  });
 }
 function goBackToIdeas() {
   localPlan.value = undefined;
   idea.value = null;
   audio.value = null;
   error.value = '';
+  void nextTick(() => selectedCard?.focus());
 }
 function beginScript() {
   const mode = audio.value;
@@ -142,6 +149,69 @@ const waiting = computed(() => studioPending(view.value.status));
 const editorReady = computed(() => Boolean(view.value.selection));
 const url = computed(() => studioUrl(props.id, apiUrl));
 const attemptState = shallowRef(0);
+const adding = shallowRef(false);
+const ideaLimit =
+  '오늘 기획안 요청 20회를 모두 사용했어요. 한국 시간 오전 9시부터 다시 받을 수 있어요.';
+const ideaUnavailable =
+  '기획안 작성 서비스에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.';
+async function moreIdeas() {
+  const current = ideas.value;
+  if (
+    adding.value ||
+    pending.value ||
+    !current ||
+    current.length >= MAX_IDEAS ||
+    view.value.selection ||
+    localPlan.value
+  )
+    return;
+  const id = props.id;
+  error.value = '';
+  adding.value = true;
+  try {
+    const response = await fetch(
+      apiUrl + '/api/flows/' + encodeURIComponent(id) + '/ideas?more=true',
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          knownCount: current.length,
+          previous: view.value.prompt
+        })
+      }
+    );
+    if (id !== props.id) return;
+    if (response.status === 429) error.value = ideaLimit;
+    else if (response.status === 503) error.value = ideaUnavailable;
+    else if (response.status === 409)
+      error.value =
+        '다른 창에서 기획안이 변경됐거나 요청 중이에요. 잠시 후 새로고침해 주세요.';
+    else if (response.status === 401)
+      error.value = '다시 로그인한 뒤 추천을 받아 주세요.';
+    else {
+      if (!response.ok) throw new Error();
+      const { ideas: next } = (await response.json()) as { ideas: Idea[] };
+      if (
+        !Array.isArray(next) ||
+        next.length <= current.length ||
+        next.length > MAX_IDEAS ||
+        !current.every(
+          (item, i) =>
+            item.title === next[i]?.title && item.hook === next[i]?.hook
+        )
+      )
+        throw new Error();
+      if (id === props.id && ideas.value === current) ideas.value = next;
+    }
+  } catch {
+    if (id === props.id)
+      error.value =
+        '새 추천을 받지 못했어요. 기존 기획안과 추가 지시는 그대로 남아 있어요.';
+  } finally {
+    adding.value = false;
+  }
+}
 onMounted(() =>
   watch(
     [
@@ -185,10 +255,10 @@ onMounted(() =>
             }
             return;
           }
-          if (response.status === 429) {
+          if (response.status === 429 || response.status === 503) {
             if (!controller.signal.aborted)
               error.value =
-                '오늘 외부 AI 기획 생성 한도인 20회를 모두 사용했어요. 한국 시간 오전 9시부터 다시 만들 수 있어요.';
+                response.status === 429 ? ideaLimit : ideaUnavailable;
             return;
           }
           if (!response.ok) throw new Error();
@@ -787,6 +857,8 @@ async function refreshVersions(version: string) {
     :saved-notice="savedNotice ?? topicProblem"
     :pending="pending"
     :error="error"
+    :adding="adding"
+    @more="moreIdeas"
     @choose="planMusic"
     @clear="error = ''"
     @retry="
@@ -798,7 +870,11 @@ async function refreshVersions(version: string) {
     v-if="!view.selection && (!view.localMode || localPlan)"
     class="dark flex flex-1 flex-col"
   >
-    <section v-if="audioTitle" class="mx-auto w-full max-w-xl pt-1 sm:pt-10">
+    <section
+      v-if="audioTitle"
+      class="mx-auto w-full pt-1"
+      :class="localPlan ? 'max-w-[1160px] lg:my-auto' : 'max-w-xl sm:pt-10'"
+    >
       <button
         type="button"
         :disabled="pending || waiting"
@@ -809,95 +885,112 @@ async function refreshVersions(version: string) {
           localPlan ? '기획안 다시 비교' : '소재 다시 선택'
         }}
       </button>
-      <p class="mb-2 text-sm text-white/65">{{ audioTitle }}</p>
-      <h1
-        ref="musicHeading"
-        tabindex="-1"
-        class="text-2xl font-semibold tracking-tight"
+      <div
+        :class="
+          localPlan
+            ? 'grid items-start gap-5 lg:grid-cols-[1fr_1.1fr] lg:gap-12'
+            : ''
+        "
       >
-        영상에 어떤 음악을 넣을까요?
-      </h1>
-      <fieldset
-        aria-label="영상 음악"
-        :disabled="pending || waiting"
-        class="mt-4 grid gap-2 sm:mt-6 sm:grid-cols-3 sm:gap-3"
-      >
-        <label
-          v-for="{ mode, label, Icon } in audioOptions"
-          :key="mode"
-          class="relative flex min-h-12 cursor-pointer sm:min-h-20 items-center gap-2 rounded-xl border border-white/10 bg-[#1c1c1e] px-3 text-sm font-medium text-white/75 has-disabled:cursor-default has-disabled:opacity-50 has-checked:border-[#0091ff] has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-[#0091ff] sm:px-4"
-          ><input
-            class="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-default"
-            name="audio"
-            type="radio"
-            :checked="audio === mode"
-            :disabled="!!unavailableAudio(mode)"
-            :aria-describedby="
-              unavailableAudio(mode) ? id + '-' + mode : undefined
-            "
-            @change="() => (audio = mode)"
-          /><component :is="Icon" :size="17" aria-hidden="true" />{{
-            label
-          }}</label
-        >
-      </fieldset>
-      <template v-if="localPlan">
-        <p
-          v-for="{ mode } in audioOptions.filter(({ mode }) =>
-            unavailableAudio(mode)
-          )"
-          :id="id + '-' + mode"
-          :key="mode"
-          class="mt-2 text-sm leading-relaxed text-zinc-300"
-        >
-          {{ unavailableAudio(mode) }}
-        </p>
-        <p class="mt-2 text-sm leading-relaxed text-zinc-300">
-          <template v-if="audio === 'INSTRUMENTAL'"
-            >영상 생성 시 이 PC에서 ACE-Step 연주곡을 만들어요. 음악은 약 2~3분
-            걸려요.</template
+        <SelectedPlan
+          v-if="localPlan"
+          :idea="localPlan.card"
+          :direction="localPlan.selection.direction"
+        />
+        <div class="min-w-0" :class="{ 'lg:self-center': localPlan }">
+          <p v-if="!localPlan" class="mb-2 text-sm text-white/65">
+            {{ audioTitle }}
+          </p>
+          <h1
+            ref="musicHeading"
+            tabindex="-1"
+            class="text-2xl font-semibold tracking-tight break-keep focus:outline-none! lg:text-[28px]"
           >
-          <template v-else>내 음악은 편집기에서 올릴 수 있어요.</template>
-        </p>
-        <p
-          v-if="writerUnavailable"
-          role="alert"
-          class="mt-3 text-sm text-amber-200"
-        >
-          대본 작성 서비스에 연결할 수 없어요. 연결 후 새로고침해 주세요.
-        </p>
-        <p v-else class="mt-2 text-sm leading-relaxed text-zinc-300">
-          사진은 저장된 자료와 실제 장소 검색에서 먼저 찾아요. OpenAI 대본
-          작성과 사진이 없는 컷의 이미지 생성에는 API 비용이 들 수 있어요.
-        </p>
-      </template>
-      <div class="mt-4 flex justify-end sm:mt-6">
-        <button
-          type="button"
-          :class="primary"
-          :disabled="
-            writerUnavailable ||
-            audio === null ||
-            !!unavailableAudio(audio) ||
-            pending ||
-            waiting
-          "
-          @click="beginScript"
-        >
-          <LoaderCircle
-            v-if="pending || waiting"
-            aria-hidden="true"
-            class="size-4 animate-spin motion-reduce:animate-none"
-          />{{ pending ? '편집기 여는 중' : '편집기로 이동' }}
-        </button>
+            영상에 어떤 음악을 넣을까요?
+          </h1>
+          <fieldset
+            aria-label="영상 음악"
+            :disabled="pending || waiting"
+            class="mt-4 grid grid-cols-3 gap-2 sm:mt-6 sm:gap-3"
+          >
+            <label
+              v-for="{ mode, label, Icon } in audioOptions"
+              :key="mode"
+              class="relative flex min-h-16 flex-col cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/10 bg-[#1c1c1e] px-1 text-center text-[13px] break-keep font-medium text-white/75 sm:min-h-20 sm:flex-row sm:gap-2 sm:text-sm has-disabled:cursor-default has-disabled:opacity-50 has-checked:border-[#0091ff] has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-[#0091ff] sm:px-4"
+              ><input
+                class="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-default"
+                name="audio"
+                type="radio"
+                :checked="audio === mode"
+                :disabled="!!unavailableAudio(mode)"
+                :aria-describedby="
+                  unavailableAudio(mode) ? id + '-' + mode : undefined
+                "
+                @change="() => (audio = mode)"
+              /><component :is="Icon" :size="17" aria-hidden="true" />{{
+                label
+              }}</label
+            >
+          </fieldset>
+          <template v-if="localPlan">
+            <p
+              v-for="{ mode } in audioOptions.filter(({ mode }) =>
+                unavailableAudio(mode)
+              )"
+              :id="id + '-' + mode"
+              :key="mode"
+              class="mt-2 text-sm leading-relaxed text-zinc-300"
+            >
+              {{ unavailableAudio(mode) }}
+            </p>
+            <p class="mt-2 text-sm leading-relaxed text-zinc-300">
+              <template v-if="audio === 'INSTRUMENTAL'"
+                >영상 생성 시 이 PC에서 ACE-Step 연주곡을 만들어요. 음악은 약
+                2~3분 걸려요.</template
+              >
+              <template v-else>내 음악은 편집기에서 올릴 수 있어요.</template>
+            </p>
+            <p
+              v-if="writerUnavailable"
+              role="alert"
+              class="mt-3 text-sm text-amber-200"
+            >
+              대본 작성 서비스에 연결할 수 없어요. 연결 후 새로고침해 주세요.
+            </p>
+            <p v-else class="mt-2 text-sm leading-relaxed text-zinc-300">
+              사진은 저장된 자료와 실제 장소 검색에서 먼저 찾아요. OpenAI 대본
+              작성과 사진이 없는 컷의 이미지 생성에는 API 비용이 들 수 있어요.
+            </p>
+          </template>
+          <div class="mt-4 flex justify-end sm:mt-6">
+            <button
+              type="button"
+              :class="primary"
+              :disabled="
+                writerUnavailable ||
+                audio === null ||
+                !!unavailableAudio(audio) ||
+                pending ||
+                waiting
+              "
+              @click="beginScript"
+            >
+              <LoaderCircle
+                v-if="pending || waiting"
+                aria-hidden="true"
+                class="size-4 animate-spin motion-reduce:animate-none"
+              />{{ pending ? '편집기 여는 중' : '편집기로 이동' }}
+            </button>
+          </div>
+          <p
+            v-if="error && error !== directionError"
+            role="alert"
+            class="mt-3 text-sm text-red-300"
+          >
+            {{ error }}
+          </p>
+        </div>
       </div>
-      <p
-        v-if="error && error !== directionError"
-        role="alert"
-        class="mt-3 text-sm text-red-300"
-      >
-        {{ error }}
-      </p>
     </section>
     <template v-else
       ><div v-if="error" role="alert" class="py-10 text-center">

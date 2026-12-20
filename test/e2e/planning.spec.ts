@@ -135,3 +135,157 @@ test('one inline direction follows a plan from comparison to the script request'
     }
   ]);
 });
+
+test('five recommendations append to the original three, keep notes, and send the eighth selection to the API', async ({
+  page
+}) => {
+  const id = '00000000-0000-4000-8000-000000000913';
+  const prompt = '경주 월정교 야경';
+  const choices = ['월정교', '경주 첨성대', '경주 불국사', '경주 석굴암'];
+  const hook = '남천에 비친 월정교의 붉은 기둥에서 시선을 들어 올려요.';
+  const card = (i: number) => ({
+    kind: IDEA_KINDS[i % 3],
+    topic: ['물에 비친 야경', '돌담길 산책', '다리 위에서'][i % 3],
+    title: [
+      '물결에 담긴 월정교',
+      '돌담 끝에 만난 불빛',
+      '남천을 건너는 밤',
+      '달빛 아래 경주',
+      '처마 끝의 저녁',
+      '물 위를 걷는 빛',
+      '천 년의 돌과 나무',
+      '마지막 불이 켜질 때'
+    ][i],
+    hook: i === 0 ? hook : '다리 위에서 강물로 시선을 옮겨요. ' + (i + 1),
+    itinerary: choices,
+    treatment: {
+      style: '잠깐 멈춘 풍경',
+      transition: '기둥 사이를 지날 때마다 다음 풍경으로 이어져요.',
+      reason: '물과 돌의 대비를 살려요.',
+      choices,
+      photos: { 월정교: 2603509 },
+      placeholders: false
+    }
+  });
+  let ideas = [card(0), card(1), card(2)];
+  let attempts = 0;
+  const scripts: Selection[] = [];
+  const view: StudioView = {
+    prompt,
+    localMode: true,
+    creation: { openAiScript: true, instrumental: true, vocal: false },
+    status: null,
+    selection: null,
+    script: null,
+    scriptRevision: null,
+    scriptEditable: false,
+    videoPlan: null,
+    readyAssets: 0,
+    totalAssets: 0,
+    uploadedAudio: false,
+    errorCode: null
+  };
+  let release!: () => void;
+  const first = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/**', async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    if (url.pathname === '/api/start') return route.fulfill({ json: { id } });
+    if (url.pathname === '/api/workspace')
+      return route.fulfill({ json: { view, ideas } });
+    if (url.pathname === '/api/flows/place-photos/2603509')
+      return route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"><rect width="160" height="90" fill="#2b607d"/></svg>'
+      });
+    if (req.method() === 'GET') return route.continue();
+    if (
+      url.pathname === '/api/flows/' + id + '/ideas' &&
+      url.searchParams.get('more') === 'true'
+    ) {
+      expect(req.postDataJSON()).toEqual({
+        knownCount: ideas.length,
+        previous: prompt
+      });
+      attempts++;
+      if (attempts === 1) {
+        await first;
+        return route.fulfill({ status: 502, json: {} });
+      }
+      ideas = [...ideas, card(ideas.length)];
+      return route.fulfill({ json: { ideas } });
+    }
+    if (url.pathname === '/api/flows/' + id + '/studio/script') {
+      expect(url.searchParams.get('writer')).toBe('openai');
+      scripts.push(req.postDataJSON());
+      return route.fulfill({ status: 503, json: {} });
+    }
+    return route.abort();
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.getByRole('textbox', { name: '영상 주제' }).fill(prompt);
+  await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
+  const list = page.getByRole('list', { name: '기획안 비교' });
+  const choose = list.getByRole('button', { name: '선택', exact: true });
+  const more = list.getByRole('button', { name: '다른 주제 추천' });
+  const field = page.getByRole('textbox', { name: '추가 지시' });
+  const note = '첫 장면은 천천히 줌인';
+  await expect(choose).toHaveCount(3);
+  const initialBoxes = await list
+    .getByRole('listitem')
+    .evaluateAll((items) =>
+      items.map((el) => el.getBoundingClientRect().toJSON())
+    );
+  expect(initialBoxes).toHaveLength(4);
+  expect(
+    initialBoxes.every((b) => b.width > 264 && b.y === initialBoxes[0].y)
+  ).toBe(true);
+  await field.fill(note);
+  await more.click();
+  await expect(more).toBeDisabled();
+  await more.evaluate((el) => (el as HTMLButtonElement).click());
+  release();
+  await expect(page.getByRole('alert')).toContainText(
+    '새 추천을 받지 못했어요'
+  );
+  await expect(choose).toHaveCount(3);
+  await expect(field).toHaveValue(note);
+  expect(attempts).toBe(1);
+  for (let count = 4; count <= 8; count++) {
+    await more.click();
+    await expect(choose).toHaveCount(count);
+    await expect(choose.last()).toBeFocused();
+    await expect(list.getByRole('listitem').nth(count - 1)).toContainText(
+      card(count - 1).title
+    );
+    await expect(field).toHaveValue(note);
+  }
+  expect(attempts).toBe(6);
+  await expect(more).toHaveCount(0);
+  await expect(list.getByRole('listitem')).toHaveCount(8);
+  await choose.last().click();
+  const summary = page.getByRole('complementary', { name: '선택한 기획안' });
+  await expect(summary).toContainText(card(7).title);
+  await expect(summary).toContainText(note);
+  await expect(summary.getByRole('listitem')).toHaveCount(4);
+  await expect(summary.getByRole('img')).toHaveAttribute('alt', '월정교');
+  await expect(page.getByText('대본 작성 방식')).toHaveCount(0);
+  await expect(page.getByText(/기본 대본/)).toHaveCount(0);
+  await page.getByRole('radio', { name: '무음' }).check();
+  await page.getByRole('button', { name: '편집기로 이동' }).click();
+  await expect(page.getByRole('alert')).toContainText(
+    '대본이나 음악을 준비할 수 없어요'
+  );
+  expect(scripts).toMatchObject([
+    { kind: 'kind2', title: card(7).title, hook: card(7).hook, direction: note }
+  ]);
+  await page.getByRole('button', { name: '기획안 다시 비교' }).click();
+  await expect(choose).toHaveCount(8);
+  await expect(choose.last()).toBeFocused();
+  await expect(field).toHaveValue(note);
+  await expect(more).toHaveCount(0);
+  expect(scripts).toHaveLength(1);
+});
