@@ -8,3 +8,7 @@ test-results
 
 .nuxt
 .output
+
+# Local model weights, machine settings and preview files
+.hype-models/
+.hype-previews/
