@@ -2,7 +2,8 @@ import { it, expect } from 'vitest';
 import {
   durationConflict,
   asThirtySeconds,
-  needsDestination
+  needsDestination,
+  travelIssue
 } from '#shared/prompt';
 it('recognizes only travel rejections and leaves other error responses to their own flow', async () => {
   const body = { code: 'TRAVEL_DESTINATION_REQUIRED' };
@@ -16,6 +17,19 @@ it('recognizes only travel rejections and leaves other error responses to their 
   expect(
     await needsDestination(Response.json({ code: 'BAD_PLAN' }, { status: 422 }))
   ).toBe(false);
+});
+it('distinguishes rejected direction and media from unrelated errors and preserves success bodies', async () => {
+  const rejected = (code: string) => Response.json({ code }, { status: 422 });
+  expect(await travelIssue(rejected('TRAVEL_DIRECTION_REQUIRED'))).toContain(
+    '추가 지시'
+  );
+  expect(await travelIssue(rejected('TRAVEL_MEDIA_REQUIRED'))).toContain(
+    '추천 사진'
+  );
+  expect(await travelIssue(rejected('OTHER'))).toBeNull();
+  const success = Response.json({ ideas: [] });
+  expect(await travelIssue(success)).toBeNull();
+  expect(await success.json()).toEqual({ ideas: [] });
 });
 it('acknowledges incompatible requests before setting up a 30 second project', () => {
   expect(durationConflict('부산 15초 관광 홍보 영상')).toBe('15초');

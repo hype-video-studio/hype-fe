@@ -15,7 +15,11 @@ import IdeaChooser from '~/components/flow/IdeaChooser.vue';
 import StudioEditor from '~/components/editor/StudioEditor.vue';
 import { useVisiblePolling } from '~/composables/useVisiblePolling';
 import type { Idea } from '#shared/types/idea';
-import { destinationError, needsDestination } from '#shared/prompt';
+import {
+  destinationError,
+  needsDestination,
+  travelIssue
+} from '#shared/prompt';
 import {
   studioEditorHref,
   studioPending,
@@ -118,6 +122,12 @@ onMounted(() =>
             if (!controller.signal.aborted) error.value = destinationError;
             return;
           }
+          if (response.status === 429) {
+            if (!controller.signal.aborted)
+              error.value =
+                '오늘 외부 AI 기획 생성 한도인 20회를 모두 사용했어요. 한국 시간 오전 9시부터 다시 만들 수 있어요.';
+            return;
+          }
           if (!response.ok) throw new Error();
           const { ideas: generatedIdeas } = await response.json();
           if (!controller.signal.aborted) {
@@ -194,6 +204,7 @@ async function request(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     });
+    const issue = await travelIssue(response);
     if (response.status === 401) {
       error.value = '로그인한 뒤 다시 시도해 주세요.';
     } else if (response.status === 429 && view.value.localMode) {
@@ -202,8 +213,8 @@ async function request(
     } else if (response.status === 409 && action === 'script') {
       error.value =
         '다른 창에서 주제나 선택한 안을 바꿨어요. 새로고침해 확인해 주세요.';
-    } else if (action === 'script' && (await needsDestination(response))) {
-      error.value = destinationError;
+    } else if (issue) {
+      error.value = issue;
     } else if (response.status === 422 && view.value.localMode) {
       error.value =
         action === 'video'
@@ -311,7 +322,10 @@ async function saveScript(script: Script, revision: string | null) {
       return '저장할 수 없는 상태예요. 이 창의 초안은 유지됩니다.';
     }
     if (response.status === 422)
-      return '장소와 장면 설명, 영상 생성 지시가 같은 장소를 가리키는지 확인해 주세요.';
+      return (
+        (await travelIssue(response)) ??
+        '장소와 장면 설명, 영상 생성 지시가 같은 장소를 가리키는지 확인해 주세요.'
+      );
     if (response.status === 401) return '로그인한 뒤 다시 시도해 주세요.';
     if (!response.ok) throw new Error();
     view.value = await response.json();
@@ -510,6 +524,11 @@ async function retryPhotos() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ revision: view.value.scriptRevision })
     });
+    const issue = await travelIssue(result);
+    if (issue) {
+      error.value = issue;
+      return;
+    }
     if (!result.ok) throw new Error();
     view.value = await result.json();
   } catch {
@@ -555,7 +574,10 @@ async function changeVideoVersion(
       view.value = await reply.json();
       return true;
     }
-    if (reply.status === 409) {
+    const issue = await travelIssue(reply);
+    if (issue) {
+      error.value = issue;
+    } else if (reply.status === 409) {
       const latest = await fetch(url.value, {
         credentials: 'include',
         cache: 'no-store'
