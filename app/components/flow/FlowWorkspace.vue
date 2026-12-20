@@ -255,10 +255,19 @@ onMounted(() =>
             }
             return;
           }
+          if (controller.signal.aborted) return;
+          if (response.status === 401 || response.status === 403) {
+            error.value =
+              '작업실 연결을 확인하지 못했어요. 새로고침한 뒤 다시 시도해 주세요.';
+            return;
+          }
           if (response.status === 429 || response.status === 503) {
-            if (!controller.signal.aborted)
-              error.value =
-                response.status === 429 ? ideaLimit : ideaUnavailable;
+            error.value = response.status === 429 ? ideaLimit : ideaUnavailable;
+            return;
+          }
+          if (response.status === 502 || response.status === 504) {
+            error.value =
+              '주제는 저장됐어요. 기획안을 받지 못했어요. 같은 주제로 다시 시도해 주세요.';
             return;
           }
           if (!response.ok) throw new Error();
@@ -268,7 +277,8 @@ onMounted(() =>
           }
         } catch {
           if (!controller.signal.aborted)
-            error.value = '아이디어를 불러오지 못했습니다.';
+            error.value =
+              '기획안을 불러오지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.';
         }
       }
       void load();

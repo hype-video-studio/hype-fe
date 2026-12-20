@@ -289,3 +289,64 @@ test('five recommendations append to the original three, keep notes, and send th
   await expect(more).toHaveCount(0);
   expect(scripts).toHaveLength(1);
 });
+
+test('a failed first recommendation retries the saved topic without creating a second project', async ({
+  page
+}) => {
+  const id = '00000000-0000-4000-8000-000000000917';
+  const prompt = '경주 월정교 야경';
+  let starts = 0;
+  let attempts = 0;
+  const ideas = IDEA_KINDS.map((kind, i) => ({
+    kind,
+    title: ['물에 비친 월정교', '다리 위에서', '처마 너머의 저녁'][i],
+    hook: '월정교의 야경 ' + (i + 1),
+    itinerary: ['월정교']
+  }));
+  await page.route('**/api/**', async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (path === '/api/start') {
+      starts++;
+      return route.fulfill({ json: { id } });
+    }
+    if (path === '/api/workspace')
+      return route.fulfill({
+        json: {
+          view: {
+            prompt,
+            localMode: true,
+            status: null,
+            selection: null,
+            script: null
+          },
+          ideas: null
+        }
+      });
+    if (req.method() === 'GET') return route.continue();
+    if (path !== '/api/flows/' + id + '/ideas') return route.abort();
+    attempts++;
+    if (attempts === 1)
+      return route.fulfill({
+        status: 502,
+        json: { detail: 'upstream details must stay hidden' }
+      });
+    return route.fulfill({ json: { ideas } });
+  });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.getByRole('textbox', { name: '영상 주제' }).fill(prompt);
+  await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
+  const failure = page.getByRole('alert');
+  await expect(failure).toContainText('주제는 저장됐어요');
+  await expect(failure).not.toContainText('upstream');
+  expect(attempts).toBe(1);
+  await page.getByRole('button', { name: '다시 시도', exact: true }).click();
+  await expect(
+    page
+      .getByRole('list', { name: '기획안 비교' })
+      .getByRole('button', { name: '선택', exact: true })
+  ).toHaveCount(3);
+  await expect(failure).toHaveCount(0);
+  expect(starts).toBe(1);
+  expect(attempts).toBe(2);
+});
