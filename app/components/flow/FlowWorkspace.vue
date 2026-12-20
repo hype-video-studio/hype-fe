@@ -80,12 +80,13 @@ const localPlan = shallowRef<{
   selection: Omit<Selection, 'audioMode'>;
   displayTitle: string;
 }>();
-const localWriter = shallowRef(false);
 const musicHeading = shallowRef<HTMLElement>();
 const audioTitle = computed(
   () => localPlan.value?.displayTitle ?? idea.value?.title
 );
-const canUseOpenAi = computed(() => view.value.creation?.openAiScript === true);
+const writerUnavailable = computed(
+  () => view.value.localMode && view.value.creation?.openAiScript === false
+);
 function unavailableAudio(mode: AudioMode) {
   if (!view.value.localMode || mode === 'SILENT') return '';
   if (mode === 'VOCAL' && view.value.creation?.vocal !== true)
@@ -100,7 +101,6 @@ function planMusic(
 ) {
   localPlan.value = { selection, displayTitle };
   audio.value = null;
-  localWriter.value = false;
   void nextTick(() => musicHeading.value?.focus());
 }
 function goBackToIdeas() {
@@ -114,11 +114,8 @@ function beginScript() {
   if (mode === null || unavailableAudio(mode) || waiting.value) return;
   const plan = localPlan.value?.selection;
   if (plan) {
-    void request(
-      'script',
-      { ...plan, audioMode: mode },
-      localWriter.value || view.value.creation?.openAiScript === false
-    );
+    if (writerUnavailable.value) return;
+    void request('script', { ...plan, audioMode: mode });
   } else if (idea.value) {
     const { kind, title, hook } = idea.value;
     void request('script', {
@@ -130,11 +127,9 @@ function beginScript() {
     });
   }
 }
-function retryScript(basic = false) {
+function retryScript() {
   const selection = view.value.selection;
-  if (!selection) return;
-  const source = view.value.creation?.scriptSource;
-  void request('script', selection, basic || source !== 'openai');
+  if (selection && !writerUnavailable.value) void request('script', selection);
 }
 const ideas = shallowRef<Idea[] | null>(props.initialIdeas ?? null);
 const topicProblem = shallowRef<TopicNotice | null>(null);
@@ -258,8 +253,7 @@ useVisiblePolling(() => (props.editing && waiting.value ? url.value : null), {
 
 async function request(
   action: 'script' | 'video',
-  body: Selection | { confirmed: true; revision: string | null },
-  useLocalWriter = false
+  body: Selection | { confirmed: true; revision: string | null }
 ) {
   if (pending.value || uploading.value || saving.value || recovering.value)
     return;
@@ -267,13 +261,8 @@ async function request(
   error.value = '';
   const endpoint = url.value;
   try {
-    // A legacy tab with no explicit writer must not start a billable script request.
     const writer =
-      action === 'script' && view.value.localMode
-        ? useLocalWriter || !canUseOpenAi.value
-          ? '?writer=local'
-          : '?writer=openai'
-        : '';
+      action === 'script' && view.value.localMode ? '?writer=openai' : '';
     const response = await fetch(endpoint + '/' + action + writer, {
       method: 'POST',
       credentials: 'include',
@@ -311,7 +300,7 @@ async function request(
       if (action === 'video' && (await restoreVideoReceipt(endpoint))) return;
       error.value = view.value.localMode
         ? action === 'script'
-          ? '대본 또는 음악을 준비할 수 없어요. 작성 방식과 음악 선택을 확인해 주세요.'
+          ? '대본이나 음악을 준비할 수 없어요. 잠시 후 다시 시도해 주세요.'
           : '이 PC에서 작업을 시작하지 못했어요. 음악과 영상 설정을 확인해 주세요.'
         : action === 'script'
           ? '대본 생성 서비스가 아직 연결되지 않았어요.'
@@ -870,41 +859,16 @@ async function refreshVersions(version: string) {
           >
           <template v-else>내 음악은 편집기에서 올릴 수 있어요.</template>
         </p>
-        <fieldset
-          v-if="canUseOpenAi"
-          class="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm accent-[#0091ff]"
-          :disabled="pending || waiting"
+        <p
+          v-if="writerUnavailable"
+          role="alert"
+          class="mt-3 text-sm text-amber-200"
         >
-          <legend class="mb-1 font-semibold">대본 작성 방식</legend>
-          <label class="flex min-h-9 cursor-pointer items-center gap-2">
-            <input
-              v-model="localWriter"
-              type="radio"
-              name="writer"
-              :value="false"
-            />
-            OpenAI 대본
-          </label>
-          <label class="flex min-h-9 cursor-pointer items-center gap-2">
-            <input
-              v-model="localWriter"
-              type="radio"
-              name="writer"
-              :value="true"
-            />
-            기본 대본
-          </label>
-        </fieldset>
-        <p v-else class="mt-4 text-sm text-zinc-300">
-          OpenAI 대본을 사용할 수 없어 이 PC에서 기본 대본을 준비해요.
+          대본 작성 서비스에 연결할 수 없어요. 연결 후 새로고침해 주세요.
         </p>
-        <p class="mt-2 text-sm leading-relaxed text-zinc-300">
-          저장된 사진이 없으면 실제 장소 사진을 검색해요.
-          {{
-            canUseOpenAi && !localWriter
-              ? 'OpenAI 대본 작성과 사진이 없는 컷의 이미지 생성에는 API 비용이 들 수 있어요.'
-              : '사진이 없는 컷은 OpenAI 이미지 생성 비용이 들 수 있어요.'
-          }}
+        <p v-else class="mt-2 text-sm leading-relaxed text-zinc-300">
+          사진은 저장된 자료와 실제 장소 검색에서 먼저 찾아요. OpenAI 대본
+          작성과 사진이 없는 컷의 이미지 생성에는 API 비용이 들 수 있어요.
         </p>
       </template>
       <div class="mt-4 flex justify-end sm:mt-6">
@@ -912,7 +876,11 @@ async function refreshVersions(version: string) {
           type="button"
           :class="primary"
           :disabled="
-            audio === null || !!unavailableAudio(audio) || pending || waiting
+            writerUnavailable ||
+            audio === null ||
+            !!unavailableAudio(audio) ||
+            pending ||
+            waiting
           "
           @click="beginScript"
         >

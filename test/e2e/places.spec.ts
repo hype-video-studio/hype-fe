@@ -25,7 +25,7 @@ test('one selection opens the editor and only a confirmed place change writes a 
   const view: StudioView = {
     prompt: '경주 여행',
     localMode: true,
-    creation: { openAiScript: false, instrumental: true, vocal: false },
+    creation: { openAiScript: true, instrumental: true, vocal: false },
     status: null,
     selection: null,
     script: null,
@@ -60,7 +60,7 @@ test('one selection opens the editor and only a confirmed place change writes a 
     if (pathname === '/api/workspace')
       return json({ view, ideas: view.selection ? null : ideas });
     if (pathname === endpoint + '/script' && method === 'POST') {
-      expect(searchParams.get('writer')).toBe('local');
+      expect(searchParams.get('writer')).toBe('openai');
       const input = req.postDataJSON() as Selection;
       creates.push(input);
       view.selection = input;
@@ -163,7 +163,7 @@ test('one selection opens the editor and only a confirmed place change writes a 
   await cards.getByRole('button', { name: '선택', exact: true }).last().click();
   const next = page.getByRole('button', { name: '편집기로 이동' });
   await expect(next).toBeDisabled();
-  await expect(page.getByText(/OpenAI 대본을 사용할 수 없어/)).toBeVisible();
+  await expect(page.getByText('대본 작성 방식')).toHaveCount(0);
   await expect(
     page.getByRole('radio', { name: '가사 있는 노래' })
   ).toBeDisabled();

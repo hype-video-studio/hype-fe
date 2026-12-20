@@ -89,7 +89,7 @@ test('one inline direction follows a plan from comparison to the script request'
   const submit = page.getByRole('button', { name: '편집기로 이동' });
   await expect(submit).toBeDisabled();
   await expect(page.getByRole('radio', { name: '무음' })).not.toBeChecked();
-  await expect(page.getByRole('radio', { name: 'OpenAI 대본' })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /대본/ })).toHaveCount(0);
   expect(scripts).toHaveLength(0);
   await page.getByRole('button', { name: '기획안 다시 비교' }).click();
   await expect(field).toHaveValue(note);
@@ -111,7 +111,6 @@ test('one inline direction follows a plan from comparison to the script request'
   await expect(field).not.toHaveAttribute('aria-invalid');
   await choicesUI.nth(1).click();
   await page.getByRole('radio', { name: '배경음악' }).check();
-  await page.getByRole('radio', { name: '기본 대본' }).check();
   await submit.click();
   await expect(field).toHaveAttribute('aria-invalid', 'true');
   expect(scripts).toMatchObject([
@@ -126,7 +125,7 @@ test('one inline direction follows a plan from comparison to the script request'
       }
     },
     {
-      writer: 'local',
+      writer: 'openai',
       selection: {
         kind: 'kind2',
         audioMode: 'INSTRUMENTAL',

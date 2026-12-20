@@ -227,7 +227,7 @@ type Props = {
   generating: boolean;
   error: string;
   onGenerate: (revision: string) => void;
-  onRetryScript: (basic?: boolean) => void;
+  onRetryScript: () => void;
   initialVersion?: string;
   onVersionReady?: (version: string) => void;
   onVersionPick?: (version: string) => void;
@@ -2899,34 +2899,23 @@ async function dropMediaFiles(event: DragEvent) {
             >
           </p>
           <div class="flex flex-wrap justify-end gap-2">
-            <button
-              v-if="view.status === 'SCRIPT_FAILED' && !preparing"
-              :class="action"
-              type="button"
-              :disabled="
-                view.creation?.scriptSource === 'openai' &&
-                !view.creation.openAiScript
-              "
-              @click="onRetryScript()"
-            >
-              {{
-                view.creation?.scriptSource === 'openai'
-                  ? 'OpenAI 대본 다시 시도'
-                  : '대본 다시 시도'
-              }}
-            </button>
-            <button
-              v-if="
-                view.status === 'SCRIPT_FAILED' &&
-                !preparing &&
-                view.creation?.scriptSource === 'openai'
-              "
-              :class="action"
-              type="button"
-              @click="onRetryScript(true)"
-            >
-              기본 대본으로 계속
-            </button>
+            <template v-if="view.status === 'SCRIPT_FAILED' && !preparing">
+              <p
+                v-if="view.localMode && view.creation?.openAiScript === false"
+                role="alert"
+                class="text-sm text-amber-200"
+              >
+                대본 작성 서비스에 연결할 수 없어요. 연결 후 새로고침해 주세요.
+              </p>
+              <button
+                v-else
+                :class="action"
+                type="button"
+                @click="onRetryScript()"
+              >
+                대본 다시 시도
+              </button>
+            </template>
             <p
               v-if="view.localMode && view.canGenerateShots && !displayDefault"
               class="text-xs leading-relaxed text-(--edit-secondary)"
