@@ -75,6 +75,15 @@ const photoCut = shallowRef<number | null>(null);
 const undoPhoto = shallowRef<{ index: number; revision: string | null } | null>(
   null
 );
+function legacyCard(cut: ScriptCut) {
+  return cut.photo?.url.startsWith('urn:hype:card:');
+}
+function rememberPhoto(index: number, previous: ScriptCut) {
+  undoPhoto.value =
+    previous.photo && !legacyCard(previous)
+      ? { index, revision: props.revision }
+      : null;
+}
 async function restorePhoto(index: number) {
   if (!props.revision || props.saving) return;
   if (await props.onChoosePhoto(index, 'previous', props.revision)) {
@@ -371,7 +380,7 @@ function checkPhoto(image: unknown, index: number) {
             ><img
               v-if="source"
               :src="source"
-              :alt="`${saved.place} ${saved.photo?.origin === 'AI' ? 'AI 생성 이미지' : '참조 사진'}`"
+              :alt="`${saved.place} ${legacyCard(saved) ? '기존 글자 카드' : saved.photo?.origin === 'AI' ? 'AI 생성 이미지' : '참조 사진'}`"
               :title="local ? '장면 사진' : '영상 생성용 참조 사진'"
               :width="80"
               :height="45"
@@ -436,11 +445,7 @@ function checkPhoto(image: unknown, index: number) {
                 })
             " /></label
         ><label :class="label"
-          >{{
-            saved.photo?.url.startsWith('urn:hype:card:')
-              ? '장소 · 카드에 표시할 글자'
-              : '장소'
-          }}<input
+          >장소<input
             :class="field"
             :maxlength="100"
             :value="cut.place"
@@ -460,8 +465,8 @@ function checkPhoto(image: unknown, index: number) {
           "
           class="text-xs leading-relaxed text-(--edit-secondary)"
         >
-          장소를 바꾸면 실제 사진을 먼저 찾아요. 등록 장소에 사용할 사진이
-          없으면 OpenAI 이미지 생성 비용이 발생할 수 있어요.
+          저장하면 대본의 시간대에 맞는 실제 사진을 먼저 찾아요. 등록 장소에
+          맞는 사진이 없으면 OpenAI 이미지 생성 비용이 들 수 있어요.
         </p>
         <label :class="label"
           >장면 설명<textarea
@@ -587,14 +592,12 @@ function checkPhoto(image: unknown, index: number) {
         }}<ArrowUpRight :size="12" aria-hidden="true"
       /></a>
       <p
-        v-if="
-          saved.photo?.url.startsWith('urn:hype:card:') && !replaceReference
-        "
+        v-if="legacyCard(saved) && !replaceReference"
         class="mt-2 text-xs text-sky-200"
       >
-        글자 카드<span v-if="editable">
-          · 큰 글씨는 ‘장소’, 자막은 ‘컷 제목’을 사용해요. ‘사진 후보 보기’에서
-          실제 사진을 찾거나 내 사진을 올릴 수 있어요.</span
+        기존 글자 카드<span v-if="editable">
+          · ‘사진 후보 보기’에서 실제 사진이나 AI 이미지로 교체하거나 내 사진을
+          올릴 수 있어요.</span
         >
       </p>
       <p
@@ -654,9 +657,7 @@ function checkPhoto(image: unknown, index: number) {
                   if (message) photoError = { index, message };
                   else {
                     photoCut = null;
-                    undoPhoto = saved.photo
-                      ? { index, revision: props.revision }
-                      : null;
+                    rememberPhoto(index, saved);
                   }
                 }
               "
@@ -680,19 +681,21 @@ function checkPhoto(image: unknown, index: number) {
         </p>
         <StudioPhotoChoices
           v-if="photoCut === saved.startSecond"
-          :key="revision"
-          :url="optionsUrl + '/photos/' + index + '/choices'"
+          :key="`${optionsUrl}:${index}:${revision}`"
+          :url="optionsUrl + '/photos/' + index"
+          :revision="revision"
+          :local="local"
           :saving="saving"
           :selectedUrl="saved.photo?.url"
           :onChoose="
             async (id) => {
               if (!revision) return false;
-              const saved = await onChoosePhoto(index, id, revision);
-              if (saved) {
+              const applied = await onChoosePhoto(index, id, revision);
+              if (applied) {
                 photoCut = null;
-                undoPhoto = { index, revision: props.revision };
+                rememberPhoto(index, saved);
               }
-              return saved;
+              return applied;
             }
           "
         />

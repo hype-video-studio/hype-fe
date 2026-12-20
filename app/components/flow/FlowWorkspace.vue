@@ -968,8 +968,9 @@ async function refreshVersions(version: string) {
               대본 작성 서비스에 연결할 수 없어요. 연결 후 새로고침해 주세요.
             </p>
             <p v-else class="mt-2 text-sm leading-relaxed text-zinc-300">
-              사진은 저장된 자료와 실제 장소 검색에서 먼저 찾아요. OpenAI 대본
-              작성과 사진이 없는 컷의 이미지 생성에는 API 비용이 들 수 있어요.
+              대본의 장소와 시간대에 맞는 실제 사진을 먼저 찾아요. OpenAI 대본
+              작성과 맞는 사진이 없는 컷의 이미지 생성에는 API 비용이 들 수
+              있어요.
             </p>
           </template>
           <div class="mt-4 flex justify-end sm:mt-6">

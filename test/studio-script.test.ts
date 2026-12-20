@@ -1,6 +1,7 @@
 import { h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { describe, expect, it } from 'vitest';
+import StudioPhotoChoices from '~/components/editor/StudioPhotoChoices.vue';
 import StudioScript from '~/components/editor/StudioScript.vue';
 import type { Script } from '#shared/studio';
 import {
@@ -135,6 +136,48 @@ describe('storyboard session recovery', () => {
 });
 
 describe('studio script photos', async () => {
+  it('offers on-demand generation only in the local photo panel with a cost notice', async () => {
+    const settings = {
+      url: '/studio/photos/0',
+      revision: 'saved',
+      saving: false,
+      selectedUrl: undefined,
+      onChoose: async () => true
+    };
+    const original = await renderToString(h(StudioPhotoChoices, settings));
+    expect(original).not.toContain('OpenAI');
+    const html = await renderToString(
+      h(StudioPhotoChoices, { ...settings, local: true })
+    );
+    expect(html).toContain('사진 후보를 찾고 있어요.');
+    expect(html).toContain('OpenAI로 이미지 생성');
+    expect(html).toContain('API 비용이');
+    expect(html).not.toContain('글자 카드');
+  });
+
+  it('labels a legacy card as an existing placeholder and keeps the photo replacement path', async () => {
+    const html = await renderToString(
+      h(StudioScript, {
+        ...props,
+        script: {
+          ...script,
+          cuts: script.cuts.map((cut) => ({
+            ...cut,
+            photo: {
+              url: 'urn:hype:card:legacy',
+              credit: 'Hype',
+              license: '장면 카드',
+              sourceUrl: null
+            }
+          }))
+        }
+      })
+    );
+    expect(html).toContain('alt="월정교 기존 글자 카드"');
+    expect(html).toContain('컷 1 사진 후보 보기');
+    expect(html).not.toContain('글자 카드 사용');
+  });
+
   it('exposes a different thumbnail and photo selector for each cut', async () => {
     const html = await renderToString(h(StudioScript, { ...props }));
     expect(html).toContain('alt="월정교 참조 사진"');
