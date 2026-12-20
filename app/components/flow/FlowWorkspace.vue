@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router';
-import { shallowRef, watch, onMounted, computed, nextTick } from 'vue';
+import {
+  shallowRef,
+  watch,
+  onMounted,
+  computed,
+  nextTick,
+  defineAsyncComponent,
+  h
+} from 'vue';
 import {
   ArrowLeft,
   AudioLines,
@@ -12,7 +20,6 @@ import PlanningBoard from '~/components/flow/PlanningBoard.vue';
 import PlanDirection from '~/components/flow/PlanDirection.vue';
 import ChatComposer from '~/components/flow/ChatComposer.vue';
 import IdeaChooser from '~/components/flow/IdeaChooser.vue';
-import StudioEditor from '~/components/editor/StudioEditor.vue';
 import { useVisiblePolling } from '~/composables/useVisiblePolling';
 import { MAX_IDEAS, type Idea } from '#shared/types/idea';
 import SelectedPlan from './SelectedPlan.vue';
@@ -32,6 +39,19 @@ import {
   type Selection,
   type StudioView
 } from '#shared/studio';
+// Planning never needs the timeline, media or export code. Load it alongside the script request.
+const loadEditor = () => import('~/components/editor/StudioEditor.vue');
+const StudioEditor = defineAsyncComponent({
+  loader: loadEditor,
+  delay: 0,
+  loadingComponent: () => h('output', '편집 화면을 여는 중이에요.'),
+  errorComponent: () =>
+    h(
+      'p',
+      { role: 'alert' },
+      '편집 화면을 불러오지 못했어요. 새로고침해 주세요.'
+    )
+});
 const primary =
   'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0091ff] px-5 text-sm font-semibold text-zinc-950 hover:bg-[#269fff] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0091ff] disabled:cursor-default disabled:opacity-45';
 const audioOptions = [
@@ -301,9 +321,23 @@ onMounted(() =>
     { immediate: true, flush: 'post' }
   )
 );
+const localPhotoProgress = computed(
+  () => view.value.localMode && view.value.status === 'SCRIPT_PENDING'
+);
+let unchangedChecks = 0;
+watch(localPhotoProgress, () => {
+  unchangedChecks = 0;
+});
 useVisiblePolling(() => (props.editing && waiting.value ? url.value : null), {
-  initialDelay: 1100,
-  interval: 2500,
+  // Surface saved shots as they arrive. Video jobs keep the longer polling interval.
+  get initialDelay() {
+    return localPhotoProgress.value ? 300 : 1100;
+  },
+  get interval() {
+    if (!localPhotoProgress.value) return 2500;
+    // Back off during a long provider request, speed up again for the next shot.
+    return unchangedChecks < 5 ? 400 : 1200;
+  },
   async poll(endpoint, signal) {
     const response = await fetch(endpoint, {
       credentials: 'include',
@@ -322,6 +356,15 @@ useVisiblePolling(() => (props.editing && waiting.value ? url.value : null), {
     if (!response.ok) throw new Error();
     const current: StudioView = await response.json();
     signal.throwIfAborted();
+    const previous = view.value;
+    unchangedChecks =
+      localPhotoProgress.value &&
+      current.status === previous.status &&
+      current.errorCode === previous.errorCode &&
+      current.scriptRevision === previous.scriptRevision &&
+      current.readyAssets === previous.readyAssets
+        ? unchangedChecks + 1
+        : 0;
     view.value = current;
     error.value = '';
     return studioPending(current.status);
@@ -341,6 +384,8 @@ async function request(
   error.value = '';
   const endpoint = url.value;
   try {
+    if (action === 'script' && !props.editing)
+      void loadEditor().catch(() => {});
     const writer =
       action === 'script' && view.value.localMode ? '?writer=openai' : '';
     const response = await fetch(endpoint + '/' + action + writer, {

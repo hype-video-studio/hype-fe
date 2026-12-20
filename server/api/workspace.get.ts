@@ -22,18 +22,26 @@ export default defineEventHandler(async (event) => {
     return response.json() as Promise<T>;
   }
   try {
-    const view = await load<StudioView>(url + '/studio');
-    if (editing === 'true' && !view.selection)
+    // These two reads are independent. Editing goes straight to the studio and never needs ideas.
+    const editingProject = editing === 'true';
+    const studio = load<StudioView>(url + '/studio');
+    const saved = editingProject
+      ? null
+      : load<{
+          ideas: Idea[] | null;
+          topicIssue?: { code: string; suggestion?: string };
+        }>(url).then(
+          (flow) => ({ flow }),
+          (error: unknown) => ({ error })
+        );
+    const view = await studio;
+    if (editingProject && !view.selection)
       return { redirect: '/flow/' + encodeURIComponent(id) };
-    if (editing !== 'true' && view.selection)
+    if (!editingProject && view.selection)
       return { redirect: '/edit?flow=' + encodeURIComponent(id) };
-    const flow =
-      editing === 'true'
-        ? null
-        : await load<{
-            ideas: Idea[] | null;
-            topicIssue?: { code: string; suggestion?: string };
-          }>(url);
+    const result = await saved;
+    if (result && 'error' in result) throw result.error;
+    const flow = result?.flow;
     return {
       view,
       ideas: flow?.ideas ?? null,
