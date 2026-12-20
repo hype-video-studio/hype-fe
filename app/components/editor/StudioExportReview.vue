@@ -7,7 +7,10 @@ import {
   LoaderCircle,
   X
 } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
+import GenerationTime from './GenerationTime.vue';
+import { exportEstimate } from '~/utils/generation-time';
+import { useGenerationTimer } from '~/composables/useGenerationTimer';
 import ExportHistory from './ExportHistory.vue';
 import type { Script } from '#shared/studio';
 import type {
@@ -80,20 +83,8 @@ const notes = computed(() =>
     props.sourceLabels || credits.value.sample
   )
 );
-const seconds = ref(0);
+const seconds = useGenerationTimer(() => props.busy);
 const tried = ref(false);
-watch(
-  () => props.busy,
-  (busy, _, cleanup) => {
-    if (!busy) return;
-    seconds.value = 0;
-    const start = Date.now();
-    const timer = window.setInterval(() => {
-      seconds.value = Math.floor((Date.now() - start) / 1000);
-    }, 1000);
-    cleanup(() => window.clearInterval(timer));
-  }
-);
 defineExpose({
   show() {
     tried.value = false;
@@ -351,6 +342,12 @@ function saveCredits() {
           </div>
         </div>
         <div class="shrink-0 border-t border-white/10 bg-[#1c1c1e] p-4">
+          <GenerationTime
+            class="mb-2"
+            :estimate="exportEstimate(output === 'FHD')"
+            :elapsed="seconds"
+            label="영상 저장 예상"
+          />
           <p
             v-if="busy"
             role="status"
@@ -359,7 +356,6 @@ function saveCredits() {
             <LoaderCircle class="motion-safe:animate-spin" :size="15" />{{
               mixing ? 'MP4 만드는 중' : '변경 사항 저장 중'
             }}
-            · {{ seconds }}초
           </p>
           <p
             v-else-if="tried && error"

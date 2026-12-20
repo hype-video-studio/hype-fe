@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, shallowRef, useId } from 'vue';
+import GenerationTime from './GenerationTime.vue';
+import { planEstimate } from '~/utils/generation-time';
 import {
   timecode,
   videoProviderName,
@@ -125,6 +127,7 @@ defineExpose({ open });
         }}
       </p>
     </div>
+    <GenerationTime class="mt-3" :estimate="planEstimate(quotedPlan)" />
     <div class="mt-4 flex justify-end gap-2">
       <button
         type="button"

@@ -35,6 +35,14 @@ import {
 } from '@lucide/vue';
 import VideoGeneration from './VideoGeneration.vue';
 import StudioVideoAction from './StudioVideoAction.vue';
+import GenerationTime from './GenerationTime.vue';
+import { useGenerationTimer } from '~/composables/useGenerationTimer';
+import {
+  photoEstimate,
+  planEstimate,
+  providerEstimate,
+  type TimeEstimate
+} from '~/utils/generation-time';
 import Cell from '~/components/grid/Cell.vue';
 import Grid from '~/components/grid/Grid.vue';
 import Gridline from '~/components/grid/Gridline.vue';
@@ -1202,6 +1210,26 @@ const redoWork = computed(() =>
     ? redoPlan.value?.fullWork
     : redo.value?.choice.work
 );
+const redoEstimate = computed(() =>
+  providerEstimate(requestCount.value, redoPlan.value?.provider)
+);
+// Keep the approved workload fixed while the server marks individual clips ready.
+// A reloaded page knows what remains, but not the original time of submission.
+const runningEstimate = shallowRef<TimeEstimate>();
+const generationElapsed = useGenerationTimer(() => busy.value);
+watch(
+  busy,
+  (running) => {
+    runningEstimate.value = !running
+      ? undefined
+      : photoVideoPending.value
+        ? photoEstimate
+        : redo.value
+          ? redoEstimate.value
+          : planEstimate(videoPlan.value);
+  },
+  { immediate: true }
+);
 const redoSelection = computed(() =>
   redo.value && redo.value.choice !== 'full'
     ? mediaCards.value[redo.value.choice.index]
@@ -2304,8 +2332,11 @@ async function dropMediaFiles(event: DragEvent) {
                     : `컷 ${redo.choice.cuts.map((index) => index + 1).join(', ')}`
                 }}
                 · {{ requestCount }}건 요청
-                <span v-if="redoWork">· 재생성 {{ redoWork.seconds }}초</span>
+                <span v-if="redoWork"
+                  >· 요청 영상 길이 {{ redoWork.seconds }}초</span
+                >
               </p>
+              <GenerationTime :estimate="redoEstimate" />
               <p
                 v-if="
                   redoSelection &&
@@ -2697,6 +2728,14 @@ async function dropMediaFiles(event: DragEvent) {
             {{ videoPlan.continuityBreaks.map(timecode).join(' · ') }}에서 영상
             요청이 나뉘어요.
           </p>
+          <GenerationTime
+            v-if="busy && runningEstimate && view.errorCode !== 'QUEUE_FULL'"
+            :estimate="runningEstimate"
+            :label="
+              photoVideoPending ? '전체 합성 예상 시간' : '남은 구간 예상 시간'
+            "
+            :elapsed="generationElapsed"
+          />
           <output v-if="photoVideoPending" class="block text-sm text-[#8bc7ff]"
             >이 PC에서 사진을 FHD 영상으로 합치고 있어요…</output
           >

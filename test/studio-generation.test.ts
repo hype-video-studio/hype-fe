@@ -151,3 +151,19 @@ it('marks only the cuts affected by a clip regeneration', async () => {
   expect(cuts?.[2]).toContain('기존 클립 유지');
   expect(cuts?.[2]).not.toContain('animate-spin');
 });
+
+it('does not restart a fake elapsed clock after reopening a pending render', async () => {
+  const original = await renderWorkspace(draft);
+  expect(original).toContain('남은 구간 예상 시간');
+  expect(original).not.toContain('0초 경과');
+  const local = await renderWorkspace({
+    ...draft,
+    localMode: true,
+    videoPlan: null,
+    errorCode: 'LOCAL_COMPOSE'
+  });
+  expect(local).toContain('전체 합성 예상 시간');
+  expect(local).not.toContain('0초 경과');
+  const queued = await renderWorkspace({ ...draft, errorCode: 'QUEUE_FULL' });
+  expect(queued).not.toContain('남은 구간 예상 시간');
+});

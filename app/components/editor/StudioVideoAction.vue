@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useId } from 'vue';
+import { photoEstimate, rangeLabel } from '~/utils/generation-time';
 import { ChevronRight, Images, WandSparkles } from '@lucide/vue';
 
 defineProps<{
@@ -53,7 +54,9 @@ const description = useId();
     >
       <template v-if="mode === 'photos'">
         <span>사진을 한 장씩 천천히 확대해요.</span>
-        <span class="mt-auto font-medium">빠른 합성 · 무료</span>
+        <span class="mt-auto font-medium"
+          >예상 {{ rangeLabel(photoEstimate) }} · 무료</span
+        >
       </template>
       <template v-else>
         <span>고른 컷에 입체감이나 동작을 더해요.</span>
