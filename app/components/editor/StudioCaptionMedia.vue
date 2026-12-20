@@ -15,6 +15,7 @@ import {
 const props = defineProps<{
   cues: CaptionCue[];
   custom: boolean;
+  enabled: boolean;
   sources: SoundSource[];
   places: string[];
   frame: number;
@@ -24,6 +25,7 @@ const props = defineProps<{
   apply: () => boolean;
 }>();
 const emit = defineEmits<{
+  toggle: [];
   change: [cues: CaptionCue[] | null];
   seek: [frame: number];
   pause: [];
@@ -132,6 +134,36 @@ async function importFile(event: Event) {
     class="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-3 text-xs"
     aria-label="자막 편집"
   >
+    <div class="flex items-center justify-between gap-2">
+      <h3 class="text-sm font-semibold">자막 설정</h3>
+      <button
+        type="button"
+        role="switch"
+        aria-label="영상에 자막 사용"
+        :aria-checked="enabled"
+        :disabled="busy"
+        class="group inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-sm text-[13px] text-zinc-200 disabled:opacity-50"
+        @click="emit('toggle')"
+      >
+        {{ enabled ? '켜짐' : '꺼짐' }}
+        <span
+          aria-hidden="true"
+          class="flex w-8 rounded-full bg-zinc-500 p-0.5 group-aria-checked:justify-end group-aria-checked:bg-(--edit-accent)"
+        >
+          <span class="size-3.5 rounded-full bg-white" />
+        </span>
+      </button>
+    </div>
+    <p class="text-[13px] leading-relaxed break-keep text-(--edit-secondary)">
+      <template v-if="!enabled"
+        >미리보기와 저장할 영상에서 자막을 숨겼어요. 문구는 그대로
+        남아요.</template
+      >
+      <template v-else
+        >목록에서 자막을 누르면 문구와 시간을 바꿀 수 있어요. 영상 다운로드에서
+        자막을 입히거나 따로 저장하세요.</template
+      >
+    </p>
     <div class="flex flex-wrap gap-1">
       <button
         type="button"

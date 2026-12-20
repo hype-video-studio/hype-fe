@@ -56,6 +56,7 @@ import CopyStoryboard from '~/components/editor/CopyStoryboard.vue';
 import StoryboardPreview from '~/components/editor/StoryboardPreview.vue';
 import StudioAudioPlayback from '~/components/editor/StudioAudioPlayback.vue';
 import StudioCaptionMedia from '~/components/editor/StudioCaptionMedia.vue';
+import StudioScriptCaptions from '~/components/editor/StudioScriptCaptions.vue';
 import StudioClipProgress from '~/components/editor/StudioClipProgress.vue';
 import StudioGenerationReview from '~/components/editor/StudioGenerationReview.vue';
 import { useAudioEditor } from '~/composables/useAudioEditor';
@@ -427,6 +428,12 @@ const storyboardAvailable = computed(
     props.view.scriptEditable &&
     Boolean(props.view.scriptRevision && cuts.value.length)
 );
+const scriptCaptions = computed(
+  () => previewScript.value && storyboardAvailable.value
+);
+const captionTools = computed(
+  () => scriptCaptions.value || Boolean(pictureTimeline.view)
+);
 const referenceMediaAvailable = computed(
   () => !pictureTimeline.view && cuts.value.length > 0
 );
@@ -600,6 +607,22 @@ function openCaptionEditor() {
   captionVisible.value = true;
   if (!desktop.value) mobileTool.value = 'caption';
 }
+function editScriptCaption(index: number) {
+  const cut = cuts.value[index];
+  if (
+    !cut ||
+    !scriptCaptions.value ||
+    !editable.value ||
+    draft.value ||
+    storyboardDirty.value ||
+    conflicts.value.length ||
+    props.saving
+  )
+    return;
+  if (!desktop.value) mobileTool.value = 'script';
+  captionVisible.value = true;
+  editDraft({ kind: 'cut', values: cut, revision: props.view.scriptRevision });
+}
 const captionsEnabled = computed(
   () => pictureTimeline.draft?.captionsEnabled !== false
 );
@@ -610,14 +633,19 @@ const captionPlacementError = shallowRef('');
 watch(timelineEndpoint, () => {
   captionPlacementError.value = '';
 });
-const caption = computed(() =>
-  previewScript.value
-    ? current.value?.title
-    : (captionsEnabled.value ? captionPreview.value : []).find(
-        (cue) =>
-          cue.startFrame <= audioFrame.value && audioFrame.value < cue.endFrame
-      )?.text
-);
+const caption = computed(() => {
+  if (previewScript.value) {
+    const cut = cuts.value[previewPhoto.value];
+    const edit = draft.value;
+    return edit?.kind === 'cut' && edit.values.startSecond === cut?.startSecond
+      ? edit.values.title
+      : cut?.title;
+  }
+  return (captionsEnabled.value ? captionPreview.value : []).find(
+    (cue) =>
+      cue.startFrame <= audioFrame.value && audioFrame.value < cue.endFrame
+  )?.text;
+});
 const zoom = shallowRef(1);
 const timelineViewport = shallowRef<HTMLDivElement | null>(null);
 const timelineToolbar = shallowRef<HTMLDivElement | null>(null);
@@ -682,7 +710,7 @@ function switchMobileTool(tool: MobileTool) {
   }
 }
 watch(mediaTab, (tab) => {
-  if (desktop.value) return;
+  if (desktop.value || mobileCell.value !== 'media') return;
   mobileTool.value = tab === 'caption' || tab === 'audio' ? tab : 'media';
 });
 watch(desktop, (wide) => {
@@ -690,6 +718,10 @@ watch(desktop, (wide) => {
 });
 watch(complete, (done) => {
   if (done && !desktop.value) mobileTool.value = 'viewer';
+});
+watch(captionTools, (available) => {
+  if (available || mediaTab.value !== 'caption') return;
+  mediaTab.value = 'video';
 });
 const mobileCell = computed(() =>
   ['audio', 'caption', 'media'].includes(mobileTool.value)
@@ -1974,13 +2006,13 @@ async function dropMediaFiles(event: DragEvent) {
             음악
           </button>
           <button
-            v-if="pictureTimeline.view"
+            v-if="captionTools"
             type="button"
             :aria-pressed="mediaTab === 'caption'"
             @click="openCaptionEditor"
             class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
           >
-            자막<span
+            자막 편집<span
               v-if="captionChanged"
               aria-hidden="true"
               class="ml-1 text-pink-300"
@@ -2037,6 +2069,16 @@ async function dropMediaFiles(event: DragEvent) {
             }
           "
         />
+        <StudioScriptCaptions
+          v-else-if="mediaTab === 'caption' && scriptCaptions"
+          :cuts="cuts"
+          :order="storyboardOrder"
+          :active="active"
+          :draft="draft"
+          :reordered="storyboardDirty"
+          :disabled="saving || !editable || !!conflicts.length"
+          @edit="editScriptCaption"
+        />
         <StudioCaptionMedia
           v-else-if="mediaTab === 'caption' && pictureTimeline.view"
           :key="timelineEndpoint ?? ''"
@@ -2047,6 +2089,8 @@ async function dropMediaFiles(event: DragEvent) {
           :places="projectPlaces"
           @pause="stopPlayback"
           :custom="pictureTimeline.draft?.captions != null"
+          :enabled="captionsEnabled"
+          @toggle="toggleCaptions"
           :frame="audioFrame"
           :busy="timelineBusy || pictureTimeline.conflict"
           :scope="timelineEndpoint ?? ''"
@@ -2948,6 +2992,14 @@ async function dropMediaFiles(event: DragEvent) {
             >
           </h2>
           <button
+            v-if="captionTools && desktop"
+            type="button"
+            class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-sky-400/10 px-2 text-[13px] font-medium text-[#9dd1ff] hover:bg-sky-400/20"
+            @click="openCaptionEditor"
+          >
+            <Captions :size="15" aria-hidden="true" />자막 설정
+          </button>
+          <button
             v-if="pictureTimeline.view"
             type="button"
             title="제목·장소명·자막의 예상 위치를 표시해요. 영상 파일에는 들어가지 않아요."
@@ -3206,10 +3258,15 @@ async function dropMediaFiles(event: DragEvent) {
             </div>
           </div>
           <button
-            v-if="pictureTimeline.view"
+            v-if="captionTools"
             type="button"
             :class="tool"
             aria-label="자막 미리보기"
+            :title="
+              captionVisible
+                ? '미리보기에서 자막 숨기기'
+                : '미리보기에서 자막 보기'
+            "
             :disabled="!captionTrack.length && !previewScript"
             :aria-pressed="captionVisible"
             @click="captionVisible = !captionVisible"
@@ -3811,7 +3868,7 @@ async function dropMediaFiles(event: DragEvent) {
     <MobileStudioNav
       v-if="!desktop"
       :current="mobileTool"
-      :captions="!!pictureTimeline.view"
+      :captions="captionTools"
       :audio="audioEditor.available"
       :dirty-caption="captionChanged"
       :dirty-picture="pictureTimeline.dirty"

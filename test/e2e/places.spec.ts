@@ -230,6 +230,21 @@ test('one selection opens the editor and only a confirmed place change writes a 
     name: '글자 카드 대신 사진 찾기'
   });
   await expect(retryOldCards).toBeVisible();
+  await page.getByRole('button', { name: '자막 설정' }).click();
+  const captions = page.getByRole('list', { name: '기본 자막 목록' });
+  await captions.getByRole('button', { name: /영도대교/ }).click();
+  const title = page.getByRole('textbox', { name: '컷 제목 · 기본 자막' });
+  await expect(title).toBeFocused();
+  await title.fill('다리 위의 별빛');
+  const viewer = page.locator('[data-pane="viewer"]');
+  await expect(viewer.getByText('다리 위의 별빛')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: '사진 바로 합치기' })
+  ).toBeDisabled();
+  await title.press('Escape');
+  await expect(viewer.getByText('다리 위의 별빛')).toHaveCount(0);
+  await expect(captions).toContainText('영도대교');
+  expect(updates).toHaveLength(1);
   expect(choiceReads).toBe(0);
   await page.getByRole('button', { name: '컷 1 사진 후보 보기' }).click();
   const finding = page

@@ -412,7 +412,8 @@ function checkPhoto(image: unknown, index: number) {
         class="mt-2 space-y-2"
       >
         <label :class="label"
-          >컷 제목<input
+          >{{ local ? '컷 제목 · 기본 자막' : '컷 제목'
+          }}<input
             :id="`${id}-input-${saved.startSecond}`"
             :class="field"
             :maxlength="60"
