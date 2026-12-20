@@ -1,7 +1,7 @@
 import type { Mode } from './models';
 
 export type WanProfile =
-  'COMPACT' | 'DETAIL' | 'STAGED' | 'STAGED_HD' | 'CINEMA';
+  'COMPACT' | 'DETAIL' | 'STAGED' | 'STAGED_HD' | 'STAGED_HD_45' | 'CINEMA';
 export type NativeMachine = {
   gpu: string;
   memory: number;
@@ -48,7 +48,14 @@ export type NativeMenu = {
 export const profiles = {
   COMPACT: { name: 'Wan 2.1 Fun 1.3B', detail: '288×512 · 49프레임' },
   DETAIL: { name: 'Wan 2.1 Fun 1.3B 정밀', detail: '384×672 · 65프레임' },
-  STAGED_HD: { name: 'Wan 2.2 I2V A14B · 720p', detail: '720×1280 · 29프레임' },
+  STAGED_HD: {
+    name: 'Wan 2.2 I2V A14B · 720p 29장',
+    detail: '720×1280 · 29프레임'
+  },
+  STAGED_HD_45: {
+    name: 'Wan 2.2 I2V A14B · 720p 45장',
+    detail: '720×1280 · 45프레임'
+  },
   STAGED: { name: 'Wan 2.2 I2V A14B · 단계별', detail: '480×848 · 65프레임' },
   CINEMA: { name: 'Wan 2.2 I2V A14B', detail: '480×848 · 81프레임' }
 };
@@ -162,9 +169,12 @@ export function capacityHint(machine: NativeMachine) {
     ? requirements.join(' · ') + ' 필요'
     : '시스템 메모리 여유 필요';
 }
+export function isWanHd(profile: WanProfile) {
+  return profile === 'STAGED_HD' || profile === 'STAGED_HD_45';
+}
 export function chooseWan(options: WanProfile[], quality: boolean) {
-  // A short HD take is opt-in; favor the longer motion for general scenes.
-  const regular = options.filter((id) => id !== 'STAGED_HD');
+  // Both HD takes are opt-in. Favor the longer motion for general scenes.
+  const regular = options.filter((id) => !isWanHd(id));
   return (quality ? regular.at(-1) : regular[0]) ?? options[0];
 }
 // Recommend a full-resolution finish only when it is installed. The user

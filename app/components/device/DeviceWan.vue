@@ -25,6 +25,7 @@ import {
   type MotionFrame,
   errors,
   installedWanModels,
+  isWanHd,
   motions,
   manualMotion,
   motionText,
@@ -489,9 +490,20 @@ onBeforeUnmount(() => {
             v-if="profile === 'STAGED_HD'"
             class="rounded-lg bg-amber-300/10 p-2.5 text-xs leading-5 break-keep text-amber-100"
           >
-            같은 Wan 2.2 모델로 더 큰 프레임을 29장 만들어요. 2~3초짜리 짧은
-            컷에 추천해요. 긴 컷은 동작이 느려질 수 있어요. RTX 2080에서 한 컷의
-            동작 생성에 약 17분이 걸렸어요.
+            작은 무늬를 보여 주는 2~3초 컷에 추천해요. 긴 컷은 동작이 느려질 수
+            있어요. RTX 2080에서 3초 한 컷의 동작 생성에 약 17분<span
+              v-if="enhance"
+              >, FHD 보정에 약 1~3분</span
+            >이 걸렸어요.
+          </p>
+          <p
+            v-else-if="profile === 'STAGED_HD_45'"
+            class="rounded-lg bg-amber-300/10 p-2.5 text-xs leading-5 break-keep text-amber-100"
+          >
+            걸음처럼 동작이 이어지는 3초 컷에 추천해요. 29장과 같은 모델을 써요.
+            RTX 2080에서 한 컷의 동작 생성에 약 27분<span v-if="enhance"
+              >, FHD 보정에 약 2분</span
+            >이 걸렸어요. 다른 앱이 느려질 수 있어요.
           </p>
           <p
             v-else-if="profile === 'STAGED'"
@@ -528,7 +540,13 @@ onBeforeUnmount(() => {
           <span class="grid min-w-0 gap-1 text-[13px] leading-5 break-keep">
             <strong>AI 동작 보간과 선명도 보정</strong>
             <span class="text-xs leading-5 text-zinc-300">
-              RIFE 4.25로 중간 프레임을 만들고 Real-ESRGAN x2plus로 확대해요.
+              <template v-if="isWanHd(profile)">
+                Real-ESRGAN x2plus로 원본을 확대하고 RIFE 4.25로 중간 프레임을
+                만들어요.
+              </template>
+              <template v-else>
+                RIFE 4.25로 중간 프레임을 만들고 Real-ESRGAN x2plus로 확대해요.
+              </template>
               FHD 원본과 편집용 HD 사본을 함께 저장해요. 컷마다 몇 분 더 걸릴 수
               있어요.
             </span>
@@ -689,7 +707,7 @@ onBeforeUnmount(() => {
             aria-hidden="true"
           />
           <span>
-            <template v-if="profile !== 'STAGED' && profile !== 'STAGED_HD'">
+            <template v-if="profile !== 'STAGED' && !isWanHd(profile)">
               컷마다 수 분이 걸리고 GPU 사용량이 높아져요.
             </template>
             얼굴과 글자가 달라질 수 있어요. 선택한 컷만 움직이는 새 작업으로

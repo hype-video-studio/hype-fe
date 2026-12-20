@@ -11,6 +11,8 @@ import {
   motionText,
   motions,
   installedWanModels,
+  isWanHd,
+  profiles as settings,
   type WanProfile
 } from '~/utils/device/wan';
 
@@ -87,7 +89,12 @@ describe('local motion settings', () => {
   });
   it('favors a finished FHD shot in automatic mode and respects the speed preference', () => {
     const state = {
-      profiles: ['COMPACT', 'STAGED', 'STAGED_HD'] as WanProfile[],
+      profiles: [
+        'COMPACT',
+        'STAGED',
+        'STAGED_HD',
+        'STAGED_HD_45'
+      ] as WanProfile[],
       enhancement: true
     };
     expect(suggestWan(state, 'auto')).toBe('STAGED');
@@ -112,6 +119,24 @@ describe('local motion settings', () => {
     expect(chooseWan(['STAGED', 'STAGED_HD'], true)).toBe('STAGED');
     expect(chooseWan(['CINEMA', 'STAGED_HD'], true)).toBe('CINEMA');
     expect(chooseWan(['STAGED_HD'], false)).toBe('STAGED_HD');
+  });
+  it('distinguishes the two HD takes without suggesting a second download', () => {
+    const profiles: WanProfile[] = ['STAGED_HD_45', 'STAGED', 'STAGED_HD'];
+    const machine = {
+      gpu: 'GPU',
+      free: 7000,
+      memory: 8000,
+      ram: 16000,
+      available: 6600,
+      profiles,
+      problem: null
+    };
+    expect(chooseWan(profiles, true)).toBe('STAGED');
+    expect(chooseWan(profiles, false)).toBe('STAGED');
+    expect(installedWanModels(machine)).toEqual(['Wan 2.2 I2V A14B']);
+    expect(profiles.filter(isWanHd)).toEqual(['STAGED_HD_45', 'STAGED_HD']);
+    expect(settings.STAGED_HD_45.detail).toContain('45프레임');
+    expect(settings.STAGED_HD.detail).toContain('29프레임');
   });
   it('shows the server duration in seconds with a readable total for longer jobs', () => {
     expect(elapsedTime(231, true)).toBe('1초 미만');
