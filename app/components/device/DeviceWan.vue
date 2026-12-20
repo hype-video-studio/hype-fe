@@ -38,6 +38,8 @@ import {
   type WanProfile
 } from '~/utils/device/wan';
 import DeviceMotionFrame from './DeviceMotionFrame.vue';
+import DeviceMemory from './DeviceMemory.vue';
+import { memoryCheck, memoryReference } from '~/utils/device/wanMemory';
 
 const { screening } = useWorkspaceAccess();
 const props = defineProps<{
@@ -83,6 +85,7 @@ const directions = computed(() =>
     : undefined
 );
 const error = ref('');
+const changed = ref(false);
 const reading = ref(false);
 const posting = ref(false);
 const seconds = ref(0);
@@ -121,8 +124,28 @@ const canUseFullWidth = computed(
   () =>
     areaActive.value && !!machine.value?.profiles.includes('STAGED_FHD_AREA')
 );
-const useFullWidth = computed(() => canUseFullWidth.value && fullWidth.value);
-watch([canUseFullWidth, profile, onlyCut], () => {
+// A resource recheck must never silently switch the shot to lower resolution.
+const useFullWidth = computed(() => areaActive.value && fullWidth.value);
+const requestedProfile = computed(() =>
+  useFullWidth.value ? 'STAGED_FHD_AREA' : profile.value
+);
+const runnable = computed(
+  () =>
+    !!requestedProfile.value &&
+    !!machine.value?.profiles.includes(requestedProfile.value)
+);
+const memoryGuide = computed(() => {
+  const device = machine.value;
+  if (!device) return undefined;
+  const id = memoryReference(device, requestedProfile.value);
+  return id && memoryCheck(device, id);
+});
+const fullWidthNeeds = computed(
+  () =>
+    machine.value &&
+    memoryCheck(machine.value, 'STAGED_FHD_AREA')?.issues.join(' · ')
+);
+watch([areaActive, profile, onlyCut], () => {
   fullWidth.value = false;
 });
 const comparison = computed(() => {
@@ -156,6 +179,7 @@ const suggestion = computed(() =>
 const valid = computed(
   () =>
     !!profile.value &&
+    runnable.value &&
     picked.value.length > 0 &&
     (directions.value
       ? directions.value.length === picked.value.length &&
@@ -227,19 +251,27 @@ async function check() {
 async function load(fresh = false) {
   if (reading.value || posting.value) return;
   error.value = '';
+  changed.value = false;
   clearTimeout(poll);
   reading.value = true;
   try {
     await ai.init();
     if (disabled.value) return;
     const data = await send<NativeMenu>('');
-    fullWidth.value = false;
+    const preserve = !visible.value && menu.value?.revision === data.revision;
     menu.value = data;
-    profile.value = suggestion.value;
-    picked.value = data.cuts
-      .filter((c) => c.available)
-      .slice(0, 1)
-      .map((c) => c.index);
+    const cuts = data.cuts.filter((c) => c.available).map((c) => c.index);
+    if (
+      !preserve ||
+      !profile.value ||
+      !data.machine.installedProfiles?.includes(profile.value)
+    ) {
+      fullWidth.value = false;
+      profile.value = suggestion.value;
+    }
+    picked.value = preserve
+      ? picked.value.filter((id) => cuts.includes(id))
+      : cuts.slice(0, 1);
     visible.value = !!data.latest?.active || (!fresh && !!data.latest);
     track(data.latest);
     if (data.revision !== props.revision)
@@ -261,14 +293,16 @@ async function act(cancel = false) {
     return;
   clearTimeout(poll);
   error.value = '';
+  changed.value = false;
   posting.value = true;
+  let recheck = false;
   try {
     const result = cancel
       ? await send<NativeTask>('/' + job.value?.id + '/cancel', {})
       : await send<NativeTask>('', {
           requestId: crypto.randomUUID(),
           revision: props.revision,
-          profile: useFullWidth.value ? 'STAGED_FHD_AREA' : profile.value,
+          profile: requestedProfile.value,
           cuts: [...picked.value].sort((a, b) => a - b),
           motion: directions.value ? undefined : instruction.value,
           directions: directions.value,
@@ -279,16 +313,24 @@ async function act(cancel = false) {
     visible.value = true;
     track(result);
   } catch (status) {
+    if (!cancel && status === 412) {
+      // A competing app can claim memory after the initial check. Refresh
+      // the information only. Never re-submit the generation automatically.
+      recheck = true;
+      return;
+    }
     error.value =
       status === 429
         ? '이 PC가 다른 영상을 만들고 있어요. 작업을 마치면 다시 시도해 주세요.'
-        : status === 412
-          ? errors.BUSY
-          : status === 409
-            ? '대본이나 실행 상태가 변경됐어요. 새로 확인해 주세요.'
-            : '응답을 받지 못했어요. 새로 확인하면 진행 중인 작업을 찾을 수 있어요.';
+        : status === 409
+          ? '대본이나 실행 상태가 변경됐어요. 새로 확인해 주세요.'
+          : '응답을 받지 못했어요. 새로 확인하면 진행 중인 작업을 찾을 수 있어요.';
   } finally {
     posting.value = false;
+    if (recheck && !signal.aborted) {
+      await load(true);
+      changed.value = true;
+    }
     emit('top');
   }
 }
@@ -312,7 +354,7 @@ onBeforeUnmount(() => {
       AI를 켜고 ‘CPU만 사용’을 해제해 주세요.
     </p>
     <p
-      v-else-if="reading"
+      v-else-if="reading && (!menu || visible)"
       role="status"
       class="flex items-center gap-2 py-4 text-zinc-300"
     >
@@ -324,7 +366,7 @@ onBeforeUnmount(() => {
     </p>
     <template v-else-if="error">
       <p class="text-[13px] text-amber-200" role="alert">{{ error }}</p>
-      <button type="button" class="min-h-10 text-[#9acfff]" @click="load()">
+      <button type="button" class="min-h-10 text-[#9acfff]" @click="load(true)">
         실행 상태 새로 확인
       </button>
     </template>
@@ -452,7 +494,19 @@ onBeforeUnmount(() => {
       </template>
     </template>
     <template v-else-if="machine && menu">
+      <p v-if="changed" class="text-[13px] text-amber-200" role="alert">
+        시작 직전에 실행 조건이 바뀌었어요. 다시 시도하기 전에 메모리와 모델
+        설정을 확인해 주세요.
+      </p>
+      <DeviceMemory
+        v-if="memoryGuide"
+        :machine="machine"
+        :profile="requestedProfile"
+        :pending="reading || posting"
+        @refresh="load(true)"
+      />
       <div
+        v-else
         class="flex items-start justify-between gap-2 rounded-xl bg-white/5 p-3"
       >
         <div class="grid min-w-0 gap-1">
@@ -508,20 +562,37 @@ onBeforeUnmount(() => {
           </strong>
         </p>
         <strong
-          v-if="capacityHint(machine)"
+          v-if="!memoryGuide && capacityHint(machine)"
           class="block text-balance text-zinc-100"
           >{{ capacityHint(machine) }}</strong
         >
-        {{ errors[machine.problem] || errors.UNAVAILABLE }}
-        <template v-if="machine.problem === 'BUSY'"
-          >바로 만들려면 ‘빠른 입체 효과’를 선택해 주세요.</template
+        <template
+          v-if="!memoryGuide || !['BUSY', 'HARDWARE'].includes(machine.problem)"
         >
+          {{ errors[machine.problem] || errors.UNAVAILABLE }}
+        </template>
+        <template
+          v-if="
+            machine.problem === 'BUSY' ||
+            (memoryGuide && machine.problem === 'HARDWARE')
+          "
+        >
+          지금은 Wan을 실행할 수 없어요. 바로 만들려면 ‘빠른 입체 효과’를 선택해
+          주세요.
+        </template>
       </div>
       <template v-else-if="profile">
         <div class="grid gap-1">
           <label class="grid gap-1.5 text-[13px]"
             >사용할 영상 모델
             <select v-model="profile" :class="field">
+              <option
+                v-if="!machine.profiles.includes(profile)"
+                :value="profile"
+                disabled
+              >
+                {{ profiles[profile].name }} · 현재 사용 불가
+              </option>
               <option
                 v-for="p in fullFrameProfiles(machine.profiles)"
                 :key="p"
@@ -531,6 +602,32 @@ onBeforeUnmount(() => {
               </option>
             </select>
           </label>
+          <p
+            v-if="
+              !runnable &&
+              profile === 'STAGED' &&
+              !useFullWidth &&
+              machine.profiles.includes('CINEMA')
+            "
+            role="status"
+            class="text-[13px] text-[#b0daff]"
+          >
+            이제 Wan 2.2 전체 모델을 한 번에 실행할 수 있어요. 목록에서 단계별
+            표시가 없는 Wan 2.2를 선택해 주세요.
+          </p>
+          <p
+            v-else-if="!runnable"
+            role="status"
+            class="text-[13px] text-amber-200"
+          >
+            선택한 모드는 지금 실행할 수 없어요.
+            {{
+              useFullWidth && machine.profiles.includes(profile)
+                ? '가로 1080픽셀 직접 생성을 끄거나'
+                : '다른 모델을 선택하거나'
+            }}
+            여유 메모리를 다시 확인해 주세요.
+          </p>
           <p class="text-xs text-zinc-300">
             {{
               useFullWidth
@@ -592,6 +689,7 @@ onBeforeUnmount(() => {
           </p>
           <p
             v-else-if="
+              !memoryGuide &&
               machine.installedProfiles?.includes('STAGED') &&
               !machine.profiles.includes('CINEMA')
             "
@@ -682,7 +780,7 @@ onBeforeUnmount(() => {
           :source="onlyCut == null ? undefined : photoSource(onlyCut)"
         />
         <label
-          v-if="canUseFullWidth"
+          v-if="canUseFullWidth || useFullWidth"
           class="flex cursor-pointer items-start gap-2 rounded-lg border border-sky-300/25 bg-sky-300/5 p-3 text-[13px]"
         >
           <input
@@ -705,8 +803,14 @@ onBeforeUnmount(() => {
           "
           :class="note"
         >
-          가로 1080픽셀로 직접 생성하려면 여유 VRAM 약 6.9GB와 여유 RAM 약
-          6.5GB가 필요해요. 지금은 848×480에서 확대해요.
+          <template v-if="fullWidthNeeds">
+            가로 1080픽셀로 직접 생성 · {{ fullWidthNeeds }}.
+          </template>
+          <template v-else>
+            가로 1080픽셀로 직접 생성하려면 여유 VRAM 약 6.9GB와 여유 RAM 약
+            6.5GB가 필요해요.
+          </template>
+          지금은 848×480에서 확대해요.
         </p>
         <label
           v-if="picked.length > 1 || separate"
