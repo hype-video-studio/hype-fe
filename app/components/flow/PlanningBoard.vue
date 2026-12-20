@@ -58,6 +58,13 @@ const cards = computed(
     ) ?? []
 );
 const choice = computed(() => cards.value[picked.value]);
+const missingPhotos = computed(() => [
+  ...new Set(
+    cards.value.flatMap((idea) =>
+      (idea.itinerary ?? []).filter((stop) => !idea.treatment?.photos[stop])
+    )
+  )
+]);
 // Selecting a card previews its route. Persist the preview only if the user
 // deliberately changes a stop or locks it. Clearing a note undoes its preview.
 const plan = computed({
@@ -262,11 +269,17 @@ function submit() {
         </p>
       </details>
       <p
-        v-if="ideas && !ideas.some((item, i) => cover(item, i))"
-        class="mx-auto mt-2 text-center text-sm text-zinc-300"
+        v-if="missingPhotos.length"
+        class="mx-auto mt-2 max-w-[824px] text-center text-sm leading-relaxed break-keep wrap-anywhere text-zinc-300"
       >
-        이 주제에 맞는 내장 사진이 없어 글자 카드로 시작해요. 대본에서 컷별로 내
-        사진을 올릴 수 있어요.
+        <template v-if="missingPhotos.length === 1"
+          >‘{{ missingPhotos[0] }}’ 장면은 내장 사진이 없어 글자 카드로
+          시작해요.</template
+        >
+        <template v-else
+          >내장 사진이 없는 장소는 글자 카드로 시작해요.</template
+        >
+        대본에서 컷별로 내 사진을 올릴 수 있어요.
       </p>
     </template>
     <div v-else class="mx-auto w-full max-w-xl">
