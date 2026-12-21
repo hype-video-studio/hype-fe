@@ -269,10 +269,16 @@ const {
   downloadCaptions
 } = captions;
 
-const visuals = useStudioVisuals(timeline, playback, timelineEndpoint, () => {
-  mediaTab.value = 'visual';
-  if (!desktop.value) mobileTool.value = 'media';
-});
+const visuals = useStudioVisuals(
+  timeline,
+  playback,
+  timelineEndpoint,
+  () => {
+    mediaTab.value = 'visual';
+    if (!desktop.value) mobileTool.value = 'media';
+  },
+  () => playbackPicture.draft?.visuals
+);
 const { overlays, replacements, uploadVisuals } = visuals;
 watch(timelineEndpoint, (endpoint) => {
   if (

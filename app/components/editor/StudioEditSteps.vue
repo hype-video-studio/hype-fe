@@ -5,7 +5,8 @@ import {
   Music2,
   Film,
   Bookmark,
-  Volume2
+  Volume2,
+  Image
 } from '@lucide/vue';
 import type { EditStep } from '~/utils/editor/assistant/plan';
 import { seconds } from '~/utils/editor/assistant/context';
@@ -20,6 +21,8 @@ defineProps<{
 defineEmits<{ toggle: [index: number]; inspect: [frame: number] }>();
 function icon({ action }: EditStep) {
   if (action.kind.includes('CAPTION')) return Captions;
+  if (action.kind === 'VISUAL') return Image;
+  if (action.kind === 'SONG') return Music2;
   if (action.kind === 'ORIGINAL') return Volume2;
   if (['VOLUME', 'MUTE', 'MUSIC_IN', 'MUSIC_OUT'].includes(action.kind))
     return Music2;

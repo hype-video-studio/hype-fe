@@ -16,7 +16,8 @@ export function useStudioVisuals(
   timeline: StudioTimeline,
   playback: StudioPlayback,
   timelineEndpoint: Ref<string | null>,
-  openVisualEditor: () => void
+  openVisualEditor: () => void,
+  previewClips: () => VisualClip[] | undefined
 ) {
   const {
     visualMedia,
@@ -53,7 +54,7 @@ export function useStudioVisuals(
     visualError.value = '';
   });
   const layers = computed(() =>
-    visualClips.value.flatMap((layer) => {
+    (previewClips() ?? visualClips.value).flatMap((layer) => {
       const asset = visualMedia.assets.find((a) => a.id === layer.assetId);
       return asset ? [{ layer, asset }] : [];
     })

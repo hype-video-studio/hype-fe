@@ -316,3 +316,87 @@ describe('everyday Korean editing requests', () => {
     );
   });
 });
+describe('local-only media edits', () => {
+  it('positions an existing photo and keeps the source library out of the payload', () => {
+    const ctx = fixture();
+    ctx.assets = [
+      { id: 'owned', kind: 'PHOTO', name: '개인사진.jpg', durationFrames: 720 }
+    ];
+    const plan = ask('5초부터 8초까지 사진을 오른쪽 위에 작게 띄워 줘', ctx);
+    expect(plan.picture.visuals).toMatchObject([
+      {
+        assetId: 'owned',
+        layer: 'OVERLAY',
+        startFrame: 120,
+        durationFrames: 72,
+        corner: 'TOP_RIGHT',
+        size: 'SMALL'
+      }
+    ]);
+    expect(ctx.picture.visuals).toBeUndefined();
+    ctx.picture = plan.picture;
+    ctx.frame = 140;
+    expect(
+      ask('이 사진을 왼쪽 아래로 옮겨 줘', ctx).picture.visuals
+    ).toMatchObject([{ corner: 'BOTTOM_LEFT', size: 'SMALL' }]);
+    expect(ask('지금 사진 빼 줘', ctx).picture.visuals).toEqual([]);
+    expect(ctx.assets).toHaveLength(1);
+    expect(JSON.stringify(suggestionInput('편집', ctx))).not.toMatch(
+      /owned|개인사진/
+    );
+    expect(() =>
+      readSuggestion({ question: '', actions: [plan.steps[0]!.action] })
+    ).toThrow(/적용할 수 없어요/);
+    expect(() => ask('여기에 사진을 넣어 줘', ctx)).toThrow(/겹치/);
+  });
+
+  it('identifies numbered files separately from scene numbers and clamps to the available video', () => {
+    const ctx = fixture();
+    expect(() => ask('사진을 넣어 줘', ctx)).toThrow(/내 미디어/);
+    ctx.assets = [
+      { id: 'u1', kind: 'VIDEO', name: 'a', durationFrames: 100 },
+      { id: 'u2', kind: 'VIDEO', name: 'b', durationFrames: 46 }
+    ];
+    expect(() => ask('동영상 넣어줘', ctx)).toThrow(/여러 개/);
+    expect(
+      ask('마지막 장면에 2번 동영상을 전체 화면으로 넣어 줘', ctx).picture
+        .visuals
+    ).toMatchObject([
+      {
+        assetId: 'u2',
+        layer: 'REPLACEMENT',
+        startFrame: 360,
+        durationFrames: 46
+      }
+    ]);
+  });
+
+  it('will not layer songs by accident, upload, generate or delete files', () => {
+    const ctx = fixture();
+    expect(() => ask('음악을 넣어줘', ctx)).toThrow(/이미 음악/);
+    expect(
+      ask('두 번째 장면에 음악을 12%로 겹쳐 줘', ctx).audio.clips[1]
+    ).toMatchObject({
+      mediaId: 'track',
+      startFrame: 360,
+      durationFrames: 360,
+      volume: 12,
+      track: 1
+    });
+    ctx.audio.clips = [];
+    expect(ask('전체에 음악을 깔아 줘', ctx).audio.clips[0]).toMatchObject({
+      startFrame: 0,
+      durationFrames: 720,
+      track: 0,
+      volume: 30
+    });
+    ctx.media = [];
+    expect(() => ask('배경음악을 추가해 줘', ctx)).toThrow(/먼저 올려/);
+    for (const text of [
+      '음악을 만들어서 추가해 줘',
+      '사진 파일 삭제',
+      '인터넷에서 이미지를 찾아서 넣어줘'
+    ])
+      expect(interpret(text, ctx)).toEqual([]);
+  });
+});

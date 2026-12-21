@@ -1,5 +1,5 @@
 import { computed, shallowRef, watch, type Ref } from 'vue';
-import type { EditAction } from '#shared/edit-assistant';
+import type { Operation } from '~/utils/editor/assistant/media';
 import { EDITOR_FPS, TOTAL_FRAMES, sameAudioEdit } from '#shared/studio-audio';
 import { samePictureEdit } from '#shared/studio-timeline';
 import type { EditContext } from '~/utils/editor/assistant/context';
@@ -43,6 +43,7 @@ export function useEditProposals(
       audio: audio.draft,
       sources: picture.view.sourceCuts,
       media: audio.media,
+      assets: timeline.visualMedia.assets,
       frame: frame.value,
       selectedAudio: timeline.selectedAudio.value
     };
@@ -87,7 +88,7 @@ export function useEditProposals(
     stopPlayback();
     seek(at / EDITOR_FPS);
   }
-  function suggest(base: EditContext, actions: EditAction[]) {
+  function suggest(base: EditContext, actions: Operation[]) {
     if (!current(base))
       throw Error(
         '편집 내용이 바뀌었어요. 현재 장면을 확인하고 다시 요청해 주세요.'

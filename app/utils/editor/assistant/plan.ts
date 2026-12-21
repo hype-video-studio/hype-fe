@@ -14,10 +14,11 @@ import {
   splitPicture
 } from '#shared/studio-timeline';
 import { cues, seconds, type EditContext, type EditState } from './context';
+import { editMedia, type Operation } from './media';
 import { editMusic } from './music';
 
 export type EditStep = {
-  action: EditAction;
+  action: Operation;
   title: string;
   before: string;
   after: string;
@@ -121,7 +122,9 @@ function replaceText(
   };
 }
 
-function perform(context: EditContext, action: EditAction, id: () => string) {
+function perform(context: EditContext, action: Operation, id: () => string) {
+  if (action.kind === 'VISUAL' || action.kind === 'SONG')
+    return editMedia(context, action, id);
   validate(action);
   const { picture, audio } = context;
   const { kind, start, end, value, text } = action;
@@ -259,7 +262,7 @@ function perform(context: EditContext, action: EditAction, id: () => string) {
 
 export function buildPlan(
   context: EditContext,
-  actions: EditAction[],
+  actions: Operation[],
   id = () => crypto.randomUUID()
 ): EditPlan {
   if (

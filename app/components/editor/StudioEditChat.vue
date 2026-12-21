@@ -14,7 +14,7 @@ import {
   LoaderCircle,
   X
 } from '@lucide/vue';
-import type { EditAction } from '#shared/edit-assistant';
+import { MediaRequired, type Operation } from '~/utils/editor/assistant/media';
 import { EDITOR_FPS as fps } from '#shared/studio-audio';
 import { timecode } from '#shared/studio';
 import { useEditProposals } from '~/composables/editor/useEditProposals';
@@ -71,6 +71,7 @@ const followup = shallowRef<{
   base: EditContext;
 } | null>(null);
 const retry = shallowRef('');
+const requiredTool = shallowRef<'visual' | 'audio' | null>(null);
 const {
   review,
   frame,
@@ -239,7 +240,7 @@ function revise(message: string, base: EditContext) {
   const volume = previous.find((a) => a.kind === 'VOLUME');
   const short = message.replace(/\s/g, '').replace(/^아니[,，]?/, '');
   if (
-    volume &&
+    volume?.kind === 'VOLUME' &&
     /^(?:(?:음악|배경음악)(?:은|을)?)?(?:(?:조금|살짝)?더(?:작게|크게|낮춰|줄여|키워)|\d+%)(?:로|만|해|줘|요|해줘)*$/.test(
       short
     )
@@ -271,6 +272,7 @@ async function send(text = input.value, ai = false) {
   }
   input.value = '';
   retry.value = '';
+  requiredTool.value = null;
   examplesOpen.value = false;
   confirmAi.value = false;
   feedback(message, true);
@@ -285,7 +287,7 @@ async function send(text = input.value, ai = false) {
       feedback('편집이 바뀌었어요. 어느 장면인지 다시 알려 주세요.');
       return;
     }
-    let actions: EditAction[];
+    let actions: Operation[];
     if (answering) {
       actions = answering.question.answer(message);
       followup.value = null;
@@ -318,6 +320,10 @@ async function send(text = input.value, ai = false) {
     suggest(base, actions);
     if (actions[0]?.kind === 'SEEK') emit('watchVideo');
   } catch (error) {
+    if (error instanceof MediaRequired) {
+      requiredTool.value = error.tool;
+      retry.value = message;
+    }
     feedback(
       error instanceof Error
         ? error.message
@@ -450,7 +456,15 @@ async function openAi() {
           요청 고치기
         </button>
         <button
-          v-if="!confirmAi && !checking"
+          v-if="requiredTool"
+          type="button"
+          class="rounded-lg border border-white/15 p-2 text-xs text-sky-200"
+          @click="emit('tool', requiredTool)"
+        >
+          {{ requiredTool === 'audio' ? '음악 열기' : '내 미디어 열기' }}
+        </button>
+        <button
+          v-else-if="!confirmAi && !checking"
           class="rounded-lg border border-white/15 p-2 text-xs text-sky-200"
           type="button"
           @click="openAi"

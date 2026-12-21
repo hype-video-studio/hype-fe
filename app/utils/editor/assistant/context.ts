@@ -11,6 +11,7 @@ import {
   type PictureArrangement,
   type PictureSourceCut
 } from '#shared/studio-timeline';
+import type { VisualAsset } from '#shared/studio-visual';
 import type { EditInput, FrameRange } from '#shared/edit-assistant';
 
 export type EditState = { picture: PictureArrangement; audio: Arrangement };
@@ -19,6 +20,7 @@ export type EditContext = EditState & {
   frame: number;
   sources: PictureSourceCut[];
   media: AudioMedia[];
+  assets?: VisualAsset[];
   selectedAudio: string | null;
 };
 

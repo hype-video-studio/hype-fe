@@ -121,6 +121,9 @@ function pause(ms: number) {
 }
 
 function lane(step: EditStep) {
+  if (step.action.kind === 'VISUAL') return '[data-time-scale]';
+  if (step.action.kind === 'SONG')
+    return `[data-audio-drop-track="${step.action.clip.track}"],[data-audio-track="${step.action.clip.track}"]`;
   if (step.action.kind.includes('CAPTION')) return '[data-caption-lane]';
   if (['VOLUME', 'MUTE', 'MUSIC_IN', 'MUSIC_OUT'].includes(step.action.kind))
     return '[data-audio-track]';

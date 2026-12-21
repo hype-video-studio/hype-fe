@@ -6,6 +6,7 @@ import {
 import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
 import { at, cues, scenes, whole, type EditContext } from './context';
 import { musicTargets } from './music';
+import { mediaRequest, type Operation } from './media';
 import { recommendations } from './recommendations';
 
 // Match short navigation commands separately. Words inside a caption must never trigger a command.
@@ -197,7 +198,7 @@ function pointFor(s: string, ctx: EditContext) {
 export class NeedCaption extends Error {
   constructor(
     public range: FrameRange,
-    private actions: EditAction[]
+    private actions: Operation[]
   ) {
     super('어떤 문구를 넣을까요? 아래에 자막으로 쓸 말만 적어 주세요.');
   }
@@ -275,7 +276,7 @@ function clause(
   quoted: string | undefined,
   ctx: EditContext,
   inherited?: FrameRange
-): EditAction[] {
+): Operation[] {
   const s = raw
     .toLowerCase()
     .replace(/[\s?!。]/g, '')
@@ -291,6 +292,12 @@ function clause(
   )
     return [];
   if (quoted === undefined) {
+    const placement = mediaRequest(
+      s,
+      ctx,
+      (words) => inherited ?? scopeFor(words, ctx, true)
+    );
+    if (placement) return placement;
     const suggested = recommendations(s, ctx);
     if (suggested) return suggested;
   }
@@ -426,7 +433,7 @@ function clause(
   return [];
 }
 
-export function interpret(input: string, ctx: EditContext): EditAction[] {
+export function interpret(input: string, ctx: EditContext): Operation[] {
   if (input.length > 800 || /[\uE000\uE001]/.test(input)) return [];
   const quoted: string[] = [];
   // Separate quoted copy before scanning for actions, punctuation and Korean conjunctions.
@@ -444,7 +451,7 @@ export function interpret(input: string, ctx: EditContext): EditAction[] {
     )
     .map((p) => p.trim())
     .filter(Boolean);
-  const actions: EditAction[] = [];
+  const actions: Operation[] = [];
   let previous: FrameRange | undefined;
   for (const fragment of clauses) {
     const refs = Array.from(fragment.matchAll(/\uE000(\d+)\uE001/g));
