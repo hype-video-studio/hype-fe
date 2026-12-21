@@ -43,6 +43,7 @@
 - `app/utils/editor/assistant/`가 한국어 요청을 해석하고 초안을 계산한다. `shared/edit-assistant.ts`는 서버와 공유하는 제안 형식이다. 프로젝트 파일 배치와 시간 미세 조정은 이 기기에서만 처리한다.
 - `useEditPreview`, `useEditProposals`, `useTrackHistory`가 미리보기·적용·이력을 분리한다. `StudioEditGuide`는 같은 변경안을 단계별로 보여 준다. `useEditSuggestions`가 외부 제안 동의를 처리한다.
 - `npm test -- test/edit-assistant.test.ts test/editor-history.test.ts`로 동작을 확인한다. 브라우저에서는 음악이 있는 프로젝트와 없는 프로젝트에서 각각 제안을 취소하고 다시 적용한다. 저장 전에는 타임라인과 음악 쓰기가 없어야 한다. 저장 뒤 다시 열어 자막 시작 프레임과 음원 시작 위치를 확인한다.
+- [편집 및 로컬 모델 검증 기록](EDITOR-VALIDATION.md)에 제작 완료부터 내보내기까지의 재현 절차, 기기별 측정 조건과 미검증 범위를 정리했다.
 
 ## 추가 설계 검토 자료
 
