@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoginDialog from '~/components/auth/LoginDialog.vue';
 import DeviceSettings from '~/components/device/DeviceSettings.vue';
 import { useWorkspaceAccess } from '~/composables/useWorkspaceAccess';
 import { ExternalLink, LogOut, User, Folders } from '@lucide/vue';
@@ -114,10 +115,12 @@ defineProps<{ email: string | null }>();
         class="hidden text-sm text-red-300 target:inline"
         >로그인에 실패했습니다. 다시 시도해 주세요.</span
       ><a
+        v-if="offline"
         :href="entry"
         class="inline-flex min-h-8 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-[#3182f6] px-3 py-1.5 text-sm leading-4 font-semibold text-white"
-        >{{ offline ? '작업실 열기' : 'Google로 로그인' }}</a
+        >작업실 열기</a
       >
+      <LoginDialog v-else />
     </div>
   </header>
 </template>
