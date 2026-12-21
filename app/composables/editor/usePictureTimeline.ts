@@ -1,3 +1,4 @@
+import { useTrackHistory } from './useTrackHistory';
 import { computed, onMounted, proxyRefs, shallowRef, watch } from 'vue';
 import { editorRead } from '~/utils/editorRead';
 import { parsePictureDraft } from '~/utils/pictureDraft';
@@ -9,8 +10,6 @@ import {
   type PictureArrangement,
   type PictureTimelineView
 } from '#shared/studio-timeline';
-
-const HISTORY_LIMIT = 50;
 
 function storageKey(endpoint: string) {
   return 'hype-picture-draft:' + endpoint;
@@ -28,8 +27,7 @@ export function usePictureTimeline(endpoint: () => string | null) {
   const view = shallowRef<PictureTimelineView | null>(null);
   const saved = shallowRef<PictureArrangement | null>(null);
   const draft = shallowRef<PictureArrangement | null>(null);
-  const past = shallowRef<PictureArrangement[]>([]);
-  const future = shallowRef<PictureArrangement[]>([]);
+  const history = useTrackHistory<PictureArrangement>();
   const conflict = shallowRef(false);
   const error = shallowRef('');
   const loading = shallowRef(false);
@@ -80,6 +78,7 @@ export function usePictureTimeline(endpoint: () => string | null) {
           view.value = null;
           saved.value = null;
           draft.value = null;
+          history.reset();
         }
         if (!url) return;
         void editorRead(url, request.signal)
@@ -101,9 +100,7 @@ export function usePictureTimeline(endpoint: () => string | null) {
               conflict.value = true;
               error.value = '다른 창에서 영상 타임라인이 변경됐어요.';
             }
-            past.value =
-              recovered && saved.value && !conflict.value ? [saved.value] : [];
-            future.value = [];
+            history.reset(recovered && !conflict.value ? saved.value : null);
           })
           .catch(() => {
             if (!request.signal.aborted)
@@ -123,32 +120,22 @@ export function usePictureTimeline(endpoint: () => string | null) {
         PictureArrangement,
         'clips' | 'markers' | 'captions' | 'captionsEnabled' | 'visuals'
       >
-    >
+    >,
+    group?: symbol
   ) {
     if (!draft.value || saving.value || loading.value || conflict.value) return;
     const next = { ...draft.value, ...changes };
     if (samePictureEdit(next, draft.value)) return;
-    past.value = [...past.value.slice(1 - HISTORY_LIMIT), draft.value];
+    history.record(draft.value, group);
     draft.value = next;
-    future.value = [];
     error.value = '';
     syncDraftStorage();
   }
 
   function stepHistory(from: 'undo' | 'redo') {
-    const [source, destination] =
-      from === 'undo' ? [past, future] : [future, past];
-    const previous = source.value.at(-1);
-    if (
-      !previous ||
-      !draft.value ||
-      saving.value ||
-      loading.value ||
-      conflict.value
-    )
-      return;
-    destination.value = [...destination.value, draft.value];
-    source.value = source.value.slice(0, -1);
+    if (!draft.value || saving.value || loading.value || conflict.value) return;
+    const previous = history.step(from, draft.value);
+    if (!previous) return;
     draft.value = {
       ...previous,
       revision: saved.value?.revision ?? previous.revision
@@ -218,8 +205,9 @@ export function usePictureTimeline(endpoint: () => string | null) {
     loading,
     saving,
     dirty,
-    canUndo: computed(() => !conflict.value && past.value.length > 0),
-    canRedo: computed(() => !conflict.value && future.value.length > 0),
+    canUndo: computed(() => !conflict.value && !!history.top('undo')),
+    canRedo: computed(() => !conflict.value && !!history.top('redo')),
+    historyGroup: (direction: 'undo' | 'redo') => history.top(direction)?.group,
     edit,
     persist,
     undo: () => stepHistory('undo'),

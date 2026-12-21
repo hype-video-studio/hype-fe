@@ -42,19 +42,13 @@ export function useStudioTimeline(
       ? audioEditor
       : pictureTimeline
   );
-  // A single conversation turn can change both independent history stacks. Keep the
-  // next undo/redo together only while both entries are still at the top.
-  const pairedHistory = shallowRef<'undo' | 'redo' | null>(null);
-  watch(
-    [() => pictureTimeline.draft, () => audioEditor.draft],
-    () => {
-      pairedHistory.value = null;
-    },
-    { flush: 'sync' }
-  );
+  function pairedHistory(direction: 'undo' | 'redo') {
+    const group = pictureTimeline.historyGroup(direction);
+    return group !== undefined && group === audioEditor.historyGroup(direction);
+  }
   function stepHistory(direction: 'undo' | 'redo') {
     if (timelineBusy.value) return;
-    if (pairedHistory.value !== direction) {
+    if (!pairedHistory(direction)) {
       activeHistory.value[direction]();
       return;
     }
@@ -67,17 +61,14 @@ export function useStudioTimeline(
       return;
     pictureTimeline[direction]();
     audioEditor[direction]();
-    pairedHistory.value = direction === 'undo' ? 'redo' : 'undo';
   }
   const timelineHistory = computed(() => ({
-    canUndo:
-      pairedHistory.value === 'undo'
-        ? pictureTimeline.canUndo && audioEditor.canUndo
-        : activeHistory.value.canUndo,
-    canRedo:
-      pairedHistory.value === 'redo'
-        ? pictureTimeline.canRedo && audioEditor.canRedo
-        : activeHistory.value.canRedo,
+    canUndo: pairedHistory('undo')
+      ? pictureTimeline.canUndo && audioEditor.canUndo
+      : activeHistory.value.canUndo,
+    canRedo: pairedHistory('redo')
+      ? pictureTimeline.canRedo && audioEditor.canRedo
+      : activeHistory.value.canRedo,
     undo: () => stepHistory('undo'),
     redo: () => stepHistory('redo')
   }));

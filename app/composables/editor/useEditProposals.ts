@@ -163,9 +163,10 @@ export function useEditProposals(
       return;
     }
     // Each track uses exactly one existing history entry, even for multiple clauses.
+    const group = videoChanged && audioChanged ? Symbol() : undefined;
     if (videoChanged) {
       captions.captionForm.value = null;
-      picture.edit(plan.picture);
+      picture.edit(plan.picture, group);
       if (
         plan.steps.some(
           (s) => s.action.kind === 'CAPTION' || s.action.kind === 'CAPTIONS'
@@ -173,9 +174,8 @@ export function useEditProposals(
       )
         captions.captionVisible.value = true;
     }
-    if (audioChanged) audio.edit(plan.audio);
+    if (audioChanged) audio.edit(plan.audio, group);
     historyTrack.value = audioChanged && !videoChanged ? 'audio' : 'picture';
-    if (audioChanged && videoChanged) timeline.pairedHistory.value = 'undo';
     feedback(
       `${plan.steps.length}개를 편집에 적용했어요. “저장해 줘”라고 하면 프로젝트에 저장돼요.`
     );

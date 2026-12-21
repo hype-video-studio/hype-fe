@@ -1,3 +1,4 @@
+import { useTrackHistory } from './useTrackHistory';
 import {
   computed,
   onMounted,
@@ -23,7 +24,6 @@ import { uploadFiles } from '~/utils/mediaUpload';
 import { editorRead } from '~/utils/editorRead';
 
 const empty: Arrangement = { revision: 0, keepOriginal: true, clips: [] };
-const HISTORY_LIMIT = 50;
 const draftKey = (url: string) => 'hype-audio-draft:' + url;
 
 function readDraft(url: string, sources: AudioMedia[]) {
@@ -73,8 +73,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
   const endpoint = computed(() => toValue(url) + '/audio-edit');
   const draft = shallowRef(empty);
   const saved = shallowRef<Arrangement | null>(null);
-  const past = shallowRef<Arrangement[]>([]);
-  const future = shallowRef<Arrangement[]>([]);
+  const history = useTrackHistory<Arrangement>();
   const media = shallowRef<AudioMedia[]>([]);
   const available = shallowRef(false);
   const operation = shallowRef<'upload' | 'save' | 'export' | null>(null);
@@ -117,8 +116,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
         if (current !== prior?.[0]) {
           draft.value = empty;
           saved.value = null;
-          past.value = [];
-          future.value = [];
+          history.reset();
           media.value = [];
           available.value = false;
           operation.value = null;
@@ -139,8 +137,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
                 ? local
                 : null;
             draft.value = recovered ?? data?.arrangement ?? empty;
-            past.value = recovered && data ? [data.arrangement] : [];
-            future.value = [];
+            history.reset(recovered && data ? data.arrangement : null);
             error.value = '';
             conflict.value = false;
             if (recovered && recovered.revision !== data?.arrangement.revision)
@@ -158,7 +155,10 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     );
   });
 
-  function edit(changes: Pick<Arrangement, 'clips' | 'keepOriginal'>) {
+  function edit(
+    changes: Pick<Arrangement, 'clips' | 'keepOriginal'>,
+    group?: symbol
+  ) {
     const next = { ...draft.value, ...changes };
     if (
       operation.value ||
@@ -167,8 +167,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
       sameAudioEdit(next, draft.value)
     )
       return;
-    past.value = [...past.value.slice(1 - HISTORY_LIMIT), draft.value];
-    future.value = [];
+    history.record(draft.value, group);
     draft.value = next;
     error.value = '';
     syncDraftStorage();
@@ -229,11 +228,10 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     return upsert(clip, mix?.keepOriginal) ? clip.id : null;
   }
 
-  function step(from: typeof past, to: typeof future) {
-    const previous = from.value.at(-1);
-    if (!previous || operation.value || conflict.value) return;
-    to.value = [...to.value.slice(1 - HISTORY_LIMIT), draft.value];
-    from.value = from.value.slice(0, -1);
+  function step(direction: 'undo' | 'redo') {
+    if (operation.value || conflict.value) return;
+    const previous = history.step(direction, draft.value);
+    if (!previous) return;
     draft.value = {
       ...previous,
       revision: saved.value?.revision ?? previous.revision
@@ -394,16 +392,17 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     conflict,
     operation,
     lastExport,
-    canUndo: computed(() => !conflict.value && past.value.length > 0),
-    canRedo: computed(() => !conflict.value && future.value.length > 0),
+    canUndo: computed(() => !conflict.value && !!history.top('undo')),
+    canRedo: computed(() => !conflict.value && !!history.top('redo')),
+    historyGroup: (direction: 'undo' | 'redo') => history.top(direction)?.group,
     modifiedSound: computed(
       () => draft.value.clips.length > 0 || !draft.value.keepOriginal
     ),
     upload,
     place,
     upsert,
-    undo: () => step(past, future),
-    redo: () => step(future, past),
+    undo: () => step('undo'),
+    redo: () => step('redo'),
     edit,
     commit,
     reload: () => {

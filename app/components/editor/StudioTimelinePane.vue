@@ -73,14 +73,14 @@ const {
   removeVisual
 } = props.visuals;
 const undoLabel = computed(() =>
-  props.timeline.pairedHistory.value === 'undo'
+  props.timeline.pairedHistory('undo')
     ? '영상과 음악 편집 실행 취소'
     : historyTrack.value === 'audio'
       ? '음악 편집 실행 취소'
       : '영상 편집 실행 취소'
 );
 const redoLabel = computed(() =>
-  props.timeline.pairedHistory.value === 'redo'
+  props.timeline.pairedHistory('redo')
     ? '영상과 음악 편집 다시 실행'
     : historyTrack.value === 'audio'
       ? '음악 편집 다시 실행'
