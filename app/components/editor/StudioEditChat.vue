@@ -16,6 +16,7 @@ import {
 } from '@lucide/vue';
 import { MediaRequired, type Operation } from '~/utils/editor/assistant/media';
 import { EDITOR_FPS as fps } from '#shared/studio-audio';
+import { picturePositions } from '#shared/studio-timeline';
 import { timecode } from '#shared/studio';
 import { useEditProposals } from '~/composables/editor/useEditProposals';
 import { useEditSuggestions } from '~/composables/editor/useEditSuggestions';
@@ -24,10 +25,10 @@ import type { StudioPlayback } from '~/composables/editor/useStudioPlayback';
 import type { EditPlan } from '~/utils/editor/assistant/plan';
 import {
   controlFor,
-  interpret,
   NeedCaption,
   type Control
 } from '~/utils/editor/assistant/language';
+import { revise, subsetFor } from '~/utils/editor/assistant/dialog';
 import type { EditContext } from '~/utils/editor/assistant/context';
 import StudioEditGuide from './StudioEditGuide.vue';
 import StudioEditSteps from './StudioEditSteps.vue';
@@ -185,6 +186,24 @@ async function run(command: Control) {
     history(command === 'redo');
     return;
   }
+  if (command === 'mutePreview' || command === 'unmutePreview') {
+    const muted = command === 'mutePreview';
+    props.playback.volume.value = muted ? 0 : 100;
+    feedback(muted ? '미리보기 소리만 껐어요.' : '미리보기 소리를 켰어요.');
+    return;
+  }
+  if (command === 'loop') {
+    const current = proposal.value?.picture.clips ?? picture.draft?.clips;
+    const range =
+      current &&
+      picturePositions(current).find(
+        (c) => c.startFrame <= frame.value && frame.value < c.endFrame
+      );
+    if (!range) return;
+    props.playback.loopScene(range.startFrame, range.endFrame);
+    emit('watchVideo');
+    return;
+  }
   if (command === 'play' || command === 'pause') {
     if (command === 'play' && !playing.value) togglePlayback();
     if (command === 'pause') stopPlayback();
@@ -201,13 +220,19 @@ async function run(command: Control) {
     showVideo(first.frame, command === 'preview');
     return;
   }
-  if (command === 'save' || command === 'export') {
+  if (command === 'save' || command === 'export' || command === 'getCaptions') {
     if (review.value) {
       feedback('먼저 제안에서 원하는 항목을 적용하거나 취소해 주세요.');
       return;
     }
     if (blocked.value) {
       feedback(blocked.value);
+      return;
+    }
+    if (command === 'getCaptions') {
+      if (!props.timeline.captions.captionTrack.value.length)
+        feedback('아직 내려받을 자막이 없어요. 자막부터 추가해 주세요.');
+      else props.timeline.captions.downloadCaptions();
       return;
     }
     if (command === 'export') {
@@ -233,34 +258,6 @@ async function run(command: Control) {
   emit('tool', command);
 }
 
-function revise(message: string, base: EditContext) {
-  const editing = review.value;
-  const previous =
-    editing?.selected.map((i) => editing.all.steps[i]!.action) ?? [];
-  const volume = previous.find((a) => a.kind === 'VOLUME');
-  const short = message.replace(/\s/g, '').replace(/^아니[,，]?/, '');
-  if (
-    volume?.kind === 'VOLUME' &&
-    /^(?:(?:음악|배경음악)(?:은|을)?)?(?:(?:조금|살짝)?더(?:작게|크게|낮춰|줄여|키워)|\d+%)(?:로|만|해|줘|요|해줘)*$/.test(
-      short
-    )
-  ) {
-    const amount = short.match(/(\d+)%/);
-    const value = amount
-      ? Number(amount[1])
-      : Math.max(
-          0,
-          Math.min(100, volume.value! + (/크게|키워/.test(short) ? 5 : -5))
-        );
-    return previous.map((a) => (a === volume ? { ...a, value } : a));
-  }
-  const actions = interpret(message, base);
-  if (!actions.length || !previous.length) return actions;
-  if (/^(?:그리고|추가로|거기에|또\s)/.test(message))
-    return [...previous, ...actions];
-  return actions;
-}
-
 async function send(text = input.value, ai = false) {
   const message = text.trim();
   if (!message || asking.value || message.length > 800) return;
@@ -279,6 +276,12 @@ async function send(text = input.value, ai = false) {
   try {
     if (command && (!answering || command === 'cancel')) {
       await run(command);
+      return;
+    }
+    const filter = !ai && !answering && subsetFor(message);
+    if (filter) {
+      guide.value?.stop();
+      apply(filter);
       return;
     }
     const base = answering?.base ?? { ...context(), title: props.title };
@@ -301,7 +304,10 @@ async function send(text = input.value, ai = false) {
       actions = response.actions;
     } else {
       try {
-        actions = revise(message, base);
+        const editing = review.value;
+        const selected =
+          editing?.selected.map((i) => editing.all.steps[i]!.action) ?? [];
+        actions = revise(message, base, selected);
       } catch (error) {
         if (!(error instanceof NeedCaption)) throw error;
         cancel();
@@ -541,7 +547,7 @@ async function openAi() {
           :disabled="
             guideIndex >= 0 || !!blocked || !proposal?.steps.length || asking
           "
-          @click="apply"
+          @click="apply()"
         >
           <Check :size="15" aria-hidden="true" />{{ review.selected.length }}개
           적용

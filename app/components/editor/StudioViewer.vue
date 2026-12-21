@@ -187,7 +187,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
       @error="seekingPicture = false"
       @play="!mappedLive && (playing = true)"
       @pause="!mappedLive && (playing = false)"
-      @ended="!mappedLive && (playing = false)"
+      @ended="playback.playbackEnded"
       :style="{
         opacity: needsPictureRender ? pictureOpacity(currentPicture) : 1
       }"

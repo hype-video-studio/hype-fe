@@ -21,8 +21,14 @@ const controls = {
   preview:
     /^(?:바꾼부분|여기|선택한구간|구간)?(?:미리보기|미리봐|미리보자|미리보여|미리들려|구간재생|비교)(?:해)?$/,
   play: /^(?:영상|동영상|다시|계속)?(?:재생|틀어|플레이|시작)(?:해)?$/,
+  loop: /^(?:이|현재|지금|여기)?(?:장면|컷|씬)?(?:만|을|를)?(?:반복재생|반복|계속틀어|루프)(?:해|켜)?$/,
+  mutePreview: /^(?:미리보기|재생)?(?:소리)?(?:음소거|무음|소리꺼)(?:해)?$/,
+  unmutePreview:
+    /^(?:미리보기|재생)?(?:소리)?(?:음소거해제|소리켜|무음해제)(?:해)?$/,
+  getCaptions:
+    /^(?:편집)?(?:자막(?:파일)?(?:vtt)?|vtt(?:자막)?)(?:을|를|로)?(?:받기|받아|저장|다운로드|내려받기|내보내기)(?:해)?$/,
   pause:
-    /^(?:영상|재생)?(?:잠깐)?(?:멈춰|멈추기|정지|일시정지|중지|스톱|멈춰봐)(?:해)?$/,
+    /^(?:영상|재생|반복재생|반복|루프)?(?:잠깐)?(?:꺼|멈춰|멈추기|정지|일시정지|중지|스톱|멈춰봐)(?:해)?$/,
   save: /^(?:편집|지금|여기까지|변경사항|변경|프로젝트|현재상태)?(?:을|를)?저장(?:해|하기)?$/,
   export:
     /^(?:완성한|편집한)?(?:영상|파일|mp4|완성본|결과물)?(?:을|를|로)?(?:다운로드|내보내기|내보내|받기|저장|뽑아)(?:해)?$/,
@@ -174,7 +180,15 @@ function scopeFor(
 }
 
 function pointFor(s: string, ctx: EditContext) {
-  const code = s.match(/(\d+):(\d+)(?::(\d+))?/);
+  if (/^(?:다음|이전|앞|뒤)(?:한|1)?프레임/.test(s))
+    return ctx.frame + (/이전|뒤/.test(s) ? -1 : 1);
+  const code = s
+    .replace(/^00:(?=\d+:\d+:\d+)/, '')
+    .match(/(\d+):(\d+)(?::(\d+))?/);
+  if (code && (Number(code[2]) >= 60 || Number(code[3] ?? 0) >= fps))
+    throw Error(
+      '시간은 분:초 또는 분:초:프레임 순서로, 프레임은 00~23으로 적어 주세요.'
+    );
   if (code)
     return (
       (Number(code[1]) * 60 + Number(code[2])) * fps + Number(code[3] ?? 0)
@@ -300,6 +314,24 @@ function clause(
     if (placement) return placement;
     const suggested = recommendations(s, ctx);
     if (suggested) return suggested;
+  }
+  if (
+    quoted === undefined &&
+    (/^(?:00:)?\d{1,2}:\d\d(?::\d\d)?$/.test(s) ||
+      /^(?:다음|이전|앞|뒤)(?:한|1)?프레임(?:으로|보여줘|가줘)?$/.test(s))
+  )
+    return [editAction('SEEK', at(pointFor(s, ctx)))];
+  if (quoted === undefined && /이동|보여|가줘|틀어/.test(s)) {
+    const title = s.replace(
+      /(?:장면|컷)?(?:으로|로)?(?:이동해?|보여|가|틀어)(?:줘요?|주세요)?$/,
+      ''
+    );
+    const matches = scenes(ctx).filter(
+      (c) => c.title.replace(/\s/g, '').toLowerCase() === title
+    );
+    if (matches.length > 1)
+      throw Error('같은 제목의 장면이 여러 개예요. 장면 번호로 알려 주세요.');
+    if (matches[0]) return [editAction('SEEK', at(matches[0].start))];
   }
   if (/표시해둬|마커|책갈피|표시남겨|표시해놔/.test(s))
     return [

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { revise, subsetFor } from '~/utils/editor/assistant/dialog';
 import { editAction } from '#shared/edit-assistant';
 import { buildPlan, readSuggestion } from '~/utils/editor/assistant/plan';
 import {
@@ -398,5 +399,60 @@ describe('local-only media edits', () => {
       '인터넷에서 이미지를 찾아서 넣어줘'
     ])
       expect(interpret(text, ctx)).toEqual([]);
+  });
+});
+describe('conversational review and navigation', () => {
+  it('applies only named changes and preserves the other track', () => {
+    const ctx = fixture();
+    const initial = interpret('첫 3초에 “아침”을 넣고 배경음악 낮춰줘', ctx);
+    for (const message of [
+      '음악 빼고 적용해 줘',
+      '자막만 적용해줘',
+      '배경음악은 제외하고 반영해 주세요'
+    ]) {
+      const result = buildPlan(ctx, initial.filter(subsetFor(message)!));
+      expect(result.audio).toBe(ctx.audio);
+      expect(result.picture.captions).toHaveLength(1);
+    }
+    expect(subsetFor('“음악 빼고 적용해”라고 적어줘')).toBeUndefined();
+    expect(subsetFor('음악만 적용하지마')).toBeUndefined();
+    expect(subsetFor('음악 빼줘')).toBeUndefined();
+    expect(subsetFor('모두 적용해줘')).toBeUndefined();
+  });
+  it('keeps the precise range through a text or volume revision and adds another request', () => {
+    const ctx = fixture();
+    const initial = interpret('첫 3초에 “낮”을 넣고 배경음악은 24%로', ctx);
+    const updated = revise('자막만 “해 뜨는 길”로', ctx, initial);
+    const next = revise('좀 더 작게', ctx, updated);
+    const more = revise('그리고 현장음 꺼줘', ctx, next);
+    const plan = buildPlan(ctx, more);
+    expect(plan.picture.captions).toEqual([
+      { startFrame: 0, endFrame: 72, text: '해 뜨는 길' }
+    ]);
+    expect(plan.audio).toMatchObject({
+      keepOriginal: false,
+      clips: [{ volume: 19 }]
+    });
+  });
+  it.each([
+    ['00:22:12', 540],
+    ['00:00:22:12', 540],
+    ['00:15', 360],
+    ['밤 산책으로 이동', 360],
+    ['다음 프레임', 86],
+    ['이전 프레임', 84]
+  ])('seeks using %s', (request, frame) => {
+    expect(ask(request).steps[0]).toMatchObject({
+      action: { kind: 'SEEK' },
+      frame
+    });
+  });
+  it.each([
+    ['이 컷만 반복 재생', 'loop'],
+    ['반복 꺼 줘', 'pause'],
+    ['미리보기 음소거', 'mutePreview'],
+    ['VTT 자막 저장', 'getCaptions']
+  ])('routes %s to its existing editor control', (request, command) => {
+    expect(controlFor(request)).toBe(command);
   });
 });

@@ -138,8 +138,8 @@ export function useEditProposals(
     clear();
     if (initial !== undefined) inspect(initial);
   }
-  function apply() {
-    const plan = proposal.value;
+  function apply(filter?: (action: Operation) => boolean) {
+    let plan = proposal.value;
     const editing = review.value;
     if (!plan || !editing) {
       feedback('적용할 항목을 먼저 골라 주세요.');
@@ -153,6 +153,14 @@ export function useEditProposals(
       clear();
       feedback('편집 내용이 바뀌어 이전 제안을 닫았어요.');
       return;
+    }
+    if (filter) {
+      const subset = plan.steps.map((step) => step.action).filter(filter);
+      if (!subset.length) {
+        feedback('조건에 맞는 변경이 없어요. 적용할 항목을 골라 주세요.');
+        return;
+      }
+      plan = buildPlan(editing.base, subset);
     }
     const videoChanged = !samePictureEdit(plan.picture, picture.draft);
     const audioChanged = !sameAudioEdit(plan.audio, audio.draft);

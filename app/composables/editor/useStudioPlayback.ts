@@ -30,7 +30,7 @@ export function useStudioPlayback(
   const time = shallowRef(0);
   const playing = shallowRef(false);
   const joinLoop = shallowRef<{
-    frame: number;
+    frame: number | null;
     start: number;
     end: number;
   } | null>(null);
@@ -213,6 +213,20 @@ export function useStudioPlayback(
     if (playing.value) stopPlayback();
     else startPlayback();
   }
+  function loopScene(first: number, last: number) {
+    stopPlayback();
+    joinLoop.value = { frame: null, start: first / fps, end: last / fps };
+    seek(first / fps);
+    startPlayback();
+  }
+  function playbackEnded() {
+    if (mappedLive.value) return;
+    // The final native frame arrives before the video's exclusive end time.
+    if (joinLoop.value) {
+      seek(joinLoop.value.start);
+      startPlayback();
+    } else playing.value = false;
+  }
   function reviewJoin(frame: number) {
     const stop = joinLoop.value?.frame === frame;
     stopPlayback();
@@ -270,6 +284,8 @@ export function useStudioPlayback(
     getVideo,
     joinLoop,
     reviewJoin,
+    loopScene,
+    playbackEnded,
     audioFrame,
     previewScript,
     canPreview,
