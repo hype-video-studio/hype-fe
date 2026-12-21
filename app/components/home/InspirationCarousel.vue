@@ -87,14 +87,15 @@ function slide(direction: number) {
       <article
         v-for="({ title, photo }, i) in examples"
         :key="title"
-        class="group relative isolate flex w-[min(84vw,310px)] shrink-0 snap-start flex-col overflow-hidden rounded-2xl bg-[#25262e] sm:w-[clamp(270px,calc((100%-3rem)/4),342px)]"
+        class="group relative isolate h-[360px] max-w-[84vw] shrink-0 snap-start overflow-hidden rounded-2xl bg-black"
+        :class="i === 2 ? 'w-60' : 'w-80'"
       >
         <img
           :src="`/images/inspiration/${photo}.jpg`"
           alt=""
           loading="lazy"
           decoding="async"
-          class="aspect-[3/2] w-full object-cover"
+          class="absolute inset-0 size-full object-cover"
         />
         <ReelPlayer
           v-if="i === 0"
@@ -116,17 +117,15 @@ function slide(direction: number) {
           "
         >
           <span
-            class="absolute top-3 left-3 grid size-11 place-items-center rounded-full bg-black/70 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+            class="grid size-11 place-items-center rounded-full border border-white/25 bg-black/50 text-white backdrop-blur opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
           >
             <PenLine class="size-4" />
           </span>
         </button>
         <div
-          class="pointer-events-none flex min-h-20 flex-1 items-center gap-2.5 px-3.5 py-3"
+          class="pointer-events-none absolute inset-x-0 bottom-0 flex items-center gap-2 bg-linear-to-t from-black/75 via-black/30 to-transparent px-4 pt-6 pb-4"
         >
-          <h3
-            class="min-w-0 text-[17px] leading-snug font-semibold tracking-tight text-balance break-keep text-white"
-          >
+          <h3 class="min-w-0 text-sm font-medium break-keep text-white">
             {{ title }}
           </h3>
           <button
@@ -135,7 +134,7 @@ function slide(direction: number) {
             :aria-label="
               canEditSample(i) ? '경주 샘플 편집' : title + ' 따라하기'
             "
-            class="pointer-events-auto z-10 ml-auto min-h-11 shrink-0 rounded-full bg-zinc-100 px-3.5 py-2 text-[15px] font-semibold text-[#15151b] hover:bg-sky-200 focus-visible:outline-offset-2 disabled:opacity-60"
+            class="pointer-events-auto ml-auto min-h-11 shrink-0 rounded-full border border-white/25 bg-black/50 px-4 py-2 text-sm text-white backdrop-blur hover:bg-white/20 focus-visible:outline-offset-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
             @click="
               canEditSample(i)
                 ? $emit('sample')

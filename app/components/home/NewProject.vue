@@ -167,6 +167,7 @@ async function create() {
     <div class="w-full max-w-3xl">
       <ChatComposer ref="composer" :guest="guest" :busy="working" />
       <div
+        v-if="offline || resume"
         class="mt-2 flex flex-wrap items-center justify-center gap-x-4 px-1 text-[15px] font-medium text-zinc-100 sm:gap-x-6 sm:text-base [&_svg]:size-[18px] [&_svg]:text-sky-200"
       >
         <button
@@ -201,10 +202,6 @@ async function create() {
             >{{ resume.title }}</span
           >
         </a>
-        <span
-          class="text-sm font-normal whitespace-nowrap text-zinc-300 tabular-nums"
-          >세로 9:16 · 30초</span
-        >
       </div>
     </div>
   </section>

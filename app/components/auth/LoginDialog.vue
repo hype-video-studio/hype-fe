@@ -6,7 +6,6 @@ const {
   public: { apiBaseUrl: apiUrl }
 } = useRuntimeConfig();
 const dialog = shallowRef<HTMLDialogElement | null>(null);
-const dialogId = useId();
 const titleId = useId();
 const guestId = useId();
 const guestPassword = useId();
@@ -52,14 +51,14 @@ async function submitGuest() {
   <button
     type="button"
     aria-haspopup="dialog"
-    :commandfor="dialogId"
+    commandfor="login-dialog"
     command="show-modal"
     class="inline-flex min-h-8 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-[#3182f6] px-3 py-1.5 text-sm leading-4 font-semibold text-white hover:bg-[#1b64da] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3182f6]"
   >
     로그인
   </button>
   <dialog
-    :id="dialogId"
+    id="login-dialog"
     ref="dialog"
     :aria-labelledby="titleId"
     class="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm scale-95 rounded-2xl border border-white/10 bg-[#18181d] p-0 text-slate-100 opacity-0 shadow-2xl shadow-black/60 transition-[opacity,scale,display,overlay] transition-discrete duration-200 ease-out backdrop:bg-black/70 backdrop:backdrop-blur-sm open:scale-100 open:opacity-100 starting:open:scale-95 starting:open:opacity-0"

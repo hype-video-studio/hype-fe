@@ -83,7 +83,7 @@ async function fullscreen() {
       class="absolute inset-0 grid size-full place-items-center rounded-2xl focus-visible:outline-offset-[-4px]"
     >
       <span
-        class="absolute top-3 left-3 grid size-11 place-items-center rounded-full border border-white/50 bg-black/65 text-white group-hover:bg-black/85"
+        class="grid size-11 place-items-center rounded-full border border-white/25 bg-black/50 text-white backdrop-blur opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
         ><Play class="size-4 translate-x-px fill-current"
       /></span>
     </button>

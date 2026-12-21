@@ -90,6 +90,10 @@ async function send(event: SubmitEvent) {
   }
   remember();
   if (props.guest) {
+    if (!offline) {
+      document.querySelector<HTMLDialogElement>('#login-dialog')?.showModal();
+      return;
+    }
     loginPrompt.value = true;
     accessLink.value?.focus();
     return;
@@ -181,7 +185,7 @@ defineExpose({ setTopic, useExample });
       </button>
     </p>
     <p
-      v-if="guest || needsEntry"
+      v-if="(guest || needsEntry) && (offline || storageFailed)"
       class="mt-2 text-sm text-slate-300"
       :role="loginPrompt || needsEntry ? 'status' : undefined"
     >
@@ -189,28 +193,23 @@ defineExpose({ setTopic, useExample });
         >이 탭에서 임시 저장을 쓸 수 없어요. 이동하기 전에 주제를 따로 보관해
         주세요.</span
       >
-      <span v-else
+      <span v-else-if="offline"
         >{{
           loginPrompt
-            ? offline
-              ? '주제를 보관했어요. 작업실을 열고 확인해 주세요.'
-              : '주제를 보관했어요. 로그인한 뒤 확인해 주세요.'
-            : offline
-              ? '저장하려면 로컬 작업실을 열어 주세요.'
-              : '저장하려면 로그인이 필요해요.'
+            ? '주제를 보관했어요. 작업실을 열고 확인해 주세요.'
+            : '저장하려면 로컬 작업실을 열어 주세요.'
         }}
         <template v-if="!loginPrompt"
           >주제는 이 탭에 임시 보관해요.</template
         ></span
       >
       <a
+        v-if="offline"
         ref="accessLink"
         :href="entry"
         @click="remember"
         class="text-sky-200 underline underline-offset-4"
-        >{{
-          offline ? '작업실에서 이어서 만들기' : '로그인하고 이어서 만들기'
-        }}</a
+        >작업실에서 이어서 만들기</a
       >
     </p>
     <p v-else-if="savedHref" role="status" class="mt-2 text-sm text-sky-200">
