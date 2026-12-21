@@ -1,0 +1,101 @@
+import { computed, onMounted, ref, shallowRef } from 'vue';
+import { studioUrl } from '#shared/studio';
+import type { Production } from '#shared/production';
+import { useVisiblePolling } from './useVisiblePolling';
+
+export function useProduction(id: string, ideaId: string, resume: boolean) {
+  const url =
+    studioUrl(id, useRuntimeConfig().public.apiBaseUrl) + '/production';
+  const state = shallowRef<Production>();
+  const prompts = ref<string[]>([]);
+  const notice = ref('');
+  const saving = ref(false);
+  const running = computed(
+    () =>
+      !!state.value &&
+      !state.value.error &&
+      !['REVIEW', 'MUSIC', 'COMPLETE'].includes(state.value.phase)
+  );
+  let csrf = '';
+  function update(next: Production) {
+    if (next.ideaId !== ideaId) {
+      notice.value =
+        '다른 창에서 기획안을 선택했어요. 새로고침해서 이어가세요.';
+      return;
+    }
+    if (next.revision !== state.value?.revision) {
+      state.value = next;
+      prompts.value = next.cuts.map((c) => c.prompt);
+    }
+  }
+  async function read(signal?: AbortSignal) {
+    const result = await $fetch<{ csrf: string; state: Production | null }>(
+      url,
+      {
+        credentials: 'include',
+        cache: 'no-store',
+        retry: 0,
+        signal
+      }
+    );
+    if (signal?.aborted) return false;
+    csrf = result.csrf;
+    notice.value = '';
+    if (result.state) update(result.state);
+    return !!result.state;
+  }
+  async function send(
+    action: 'start' | 'approve' | 'save' | 'revise' | 'finish' | 'retry',
+    extra: object = {}
+  ) {
+    if (saving.value) return false;
+    saving.value = true;
+    notice.value = '';
+    try {
+      const next = await $fetch<Production>(url, {
+        method: 'POST',
+        credentials: 'include',
+        retry: 0,
+        headers: { 'X-CSRF-TOKEN': csrf },
+        body: { action, ideaId, revision: state.value?.revision, ...extra }
+      });
+      update(next);
+      if (action === 'save') notice.value = '프롬프트를 저장했어요.';
+      return true;
+    } catch (error) {
+      const code = (error as { statusCode?: number }).statusCode;
+      await read().catch(() => false);
+      notice.value =
+        code === 400
+          ? '서버가 요청 내용을 읽지 못했어요. 입력 내용을 확인해 주세요.'
+          : code === 429
+            ? '오늘의 제작 요청 한도에 도달했어요.'
+            : code === 409
+              ? '다른 창에서 작업이 변경됐어요. 최신 내용을 확인해 주세요.'
+              : '요청 결과를 확인하지 못했어요. 작업 상태를 확인해 주세요.';
+      return false;
+    } finally {
+      saving.value = false;
+    }
+  }
+  async function load() {
+    try {
+      if (!(await read())) {
+        if (!resume) await send('start');
+        else notice.value = '저장된 작업을 찾을 수 없어요.';
+      }
+    } catch {
+      notice.value = '제작 상태를 불러오지 못했어요.';
+    }
+  }
+  onMounted(load);
+  useVisiblePolling(() => (running.value ? url : null), {
+    initialDelay: 1000,
+    interval: 2200,
+    poll: (_, signal) => read(signal),
+    onError: () => {
+      notice.value = '작업 상태에 다시 연결하고 있어요.';
+    }
+  });
+  return { url, state, prompts, saving, notice, running, send, load };
+}

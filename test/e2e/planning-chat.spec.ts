@@ -1,12 +1,38 @@
 import { test, expect } from '@playwright/test';
 import type { PlanningTurn } from '../../shared/planningThread';
 
+const draft = {
+  ideaId: 'idea-2',
+  phase: 'REVIEW',
+  revision: 'r1',
+  index: 0,
+  summary: '두 장면을 구성했어요.',
+  history: [],
+  cuts: ['오프닝', '엔딩'].map((title) => ({
+    title,
+    prompt: title + ' 연출',
+    ready: false
+  }))
+};
+const rendered = {
+  ...draft,
+  revision: 'r2',
+  phase: 'MUSIC',
+  index: 2,
+  cuts: draft.cuts.map((c) => ({ ...c, ready: true })),
+  music: {
+    reason: '현장음을 살려요.',
+    instrumental: '잔잔한 피아노',
+    vocal: '담백한 노래'
+  }
+};
 test('search evidence, follow-up and music stay in the same flow', async ({
   page
 }) => {
   const id = '00000000-0000-4000-8000-000000000712';
   const prompt = '경주 월정교 여행 영상 만들어 줘';
   const turns: PlanningTurn[] = [];
+  let approved = false;
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/api/**', async (route) => {
@@ -84,15 +110,44 @@ test('search evidence, follow-up and music stay in the same flow', async ({
           '\n\n'
       });
     }
-    if (url.pathname.endsWith('/studio/script')) {
-      expect(request.postDataJSON()).toMatchObject({
-        ideaId: 'idea-2',
-        title: '야경 산책 2',
-        audioMode: 'SILENT',
-        direction: '첫 장면은 넓게'
+    if (url.pathname.endsWith('/studio/production')) {
+      if (request.method() === 'GET')
+        return route.fulfill({
+          json: { csrf: 'token', state: approved ? rendered : null }
+        });
+      expect(request.headers()['x-csrf-token']).toBe('token');
+      const body = request.postDataJSON();
+      expect(body.ideaId).toBe('idea-2');
+      if (body.action === 'start') return route.fulfill({ json: draft });
+      if (body.action === 'approve') {
+        expect(body).toMatchObject({
+          confirmed: true,
+          prompts: ['첫 장면은 넓게', '엔딩 연출']
+        });
+        approved = true;
+        return route.fulfill({
+          json: { ...draft, revision: 'pay', phase: 'VIDEO' }
+        });
+      }
+      expect(body).toMatchObject({
+        action: 'finish',
+        mode: 'VOCAL',
+        message: '담백한 노래',
+        confirmed: true
       });
-      return route.fulfill({ status: 503, json: {} });
+      return route.fulfill({
+        json: {
+          ...rendered,
+          phase: 'COMPLETE',
+          revision: 'r3',
+          mode: 'VOCAL',
+          direction: body.message,
+          scored: true
+        }
+      });
     }
+    if (url.pathname.includes('/studio/production/'))
+      return route.fulfill({ status: 204 });
     return route.continue();
   });
   await page.goto('/발표', { waitUntil: 'networkidle' });
@@ -194,14 +249,20 @@ test('search evidence, follow-up and music stay in the same flow', async ({
   await expect(
     page.getByRole('button', { name: /야경 산책 2/ })
   ).toHaveAttribute('aria-pressed', 'true');
-  const go = page.getByRole('button', { name: '편집기로 이동' });
-  await expect(go).toBeDisabled();
-  await page.getByRole('radio', { name: '무음' }).check();
-  await page.getByRole('textbox', { name: '추가 지시' }).fill('첫 장면은 넓게');
-  await go.click();
-  await expect(page.getByRole('alert')).toContainText('대본 생성 서비스');
-  await page.getByRole('button', { name: '소재 다시 선택' }).click();
-  await expect(field).toBeVisible();
+  await expect(page.getByRole('button', { name: '노래' })).toHaveCount(0);
+  await page
+    .getByRole('textbox', { name: '컷 1 영상 프롬프트' })
+    .fill('첫 장면은 넓게');
+  await page.getByRole('button', { name: '승인하고 영상 제작' }).click();
+  await expect(page.getByText('영상 생성 중')).toBeVisible();
+  await expect(page.locator('video[controls]')).toHaveCount(2);
+  await page.getByRole('button', { name: '노래' }).click();
+  await page.getByRole('button', { name: '음악 생성 및 합성' }).click();
+  await expect(page.locator('audio[controls]')).toHaveCount(1);
+  await expect(page.locator('video[controls]')).toHaveCount(3);
+  await expect(
+    page.getByRole('link', { name: '편집 화면으로 이동' })
+  ).toBeVisible();
   expect(turns).toHaveLength(2);
   expect(errors).toEqual([]);
 });
@@ -264,19 +325,31 @@ test('a casual conversation can become a non-travel storyboard and open the edit
           '\n\n'
       });
     }
-    if (pathname.endsWith('/studio/script')) {
-      const selection = request.postDataJSON();
-      expect(selection.ideaId).toBe(ideas[0].id);
-      expect(selection).not.toHaveProperty('kind');
-      expect(selection.title).toBe(ideas[0].title);
+    if (pathname.endsWith('/studio/production')) {
+      if (request.method() === 'GET')
+        return json({ csrf: 'token', state: null });
+      const body = request.postDataJSON();
+      expect(body.ideaId).toBe(ideas[0].id);
+      if (body.action === 'start')
+        return json({ ...draft, ideaId: ideas[0].id });
+      if (body.action === 'approve')
+        return json({ ...rendered, ideaId: ideas[0].id });
+      expect(body.mode).toBe('SILENT');
+      const selection = {
+        ideaId: ideas[0].id,
+        title: ideas[0].title,
+        hook: ideas[0].hook,
+        audioMode: 'SILENT'
+      };
       editor = {
         prompt: topic,
-        status: 'REVIEW',
+        status: 'COMPLETE',
+        production: true,
         selection: { ...selection, general: true },
         script: {
           title: topic,
           musicStyle: null,
-          cuts: ['딸기', '우유', '유리잔'].map((place, i) => ({
+          cuts: ['딸기', '우유'].map((place, i) => ({
             place,
             title: place,
             scene: '딸기 라테 만들기',
@@ -284,11 +357,11 @@ test('a casual conversation can become a non-travel storyboard and open the edit
             photo: null,
             lyric: null,
             continuePrevious: false,
-            startSecond: i * 10,
-            endSecond: (i + 1) * 10
+            startSecond: i * 15,
+            endSecond: (i + 1) * 15
           }))
         },
-        scriptEditable: true,
+        scriptEditable: false,
         scriptRevision: 'v1',
         videoPlan: null,
         readyAssets: 0,
@@ -296,7 +369,13 @@ test('a casual conversation can become a non-travel storyboard and open the edit
         uploadedAudio: false,
         errorCode: null
       };
-      return json(editor);
+      return json({
+        ...rendered,
+        ideaId: ideas[0].id,
+        phase: 'COMPLETE',
+        revision: 'r3',
+        mode: 'SILENT'
+      });
     }
     if (pathname.startsWith('/api/flows/')) return json({});
     return route.continue();
@@ -319,9 +398,174 @@ test('a casual conversation can become a non-travel storyboard and open the edit
   await chat.press('Enter');
   await page.getByRole('button', { name: /홈카페 딸기 라테 1/ }).click();
   await expect(page.getByText(/관광지 DB/)).toHaveCount(0);
-  await page.getByRole('radio', { name: '무음' }).check();
-  await page.getByRole('button', { name: '편집기로 이동' }).click();
+  await page.getByRole('button', { name: '승인하고 영상 제작' }).click();
+  await page.getByRole('button', { name: '현장음만' }).click();
+  await page.getByRole('button', { name: '현장음으로 완성' }).click();
+  await page.getByRole('link', { name: '편집 화면으로 이동' }).click();
   await expect(page).toHaveURL(new RegExp('/edit\\?flow=' + id));
   await expect(page.locator('[data-edit-workspace]')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('resumes the approved project and retries only the interrupted second cut', async ({
+  page
+}) => {
+  const id = '00000000-0000-4000-8000-000000000714';
+  const ideas = ['idea-1', 'idea-2', 'idea-3'].map((id, i) => ({
+    id,
+    title: '해변 산책 ' + i,
+    hook: '해변의 파도'
+  }));
+  const actions: string[] = [];
+  await page.route('**/api/**', (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const json = (json: unknown) => route.fulfill({ json });
+    if (path === '/api/recent')
+      return json({ kind: 'ready', items: [], hasMore: false });
+    if (path === '/api/start') return json({ id });
+    if (path === '/api/workspace')
+      return json({
+        view: {
+          production: true,
+          status: 'REVIEW',
+          prompt: '강릉',
+          selection: { ideaId: ideas[1].id }
+        },
+        ideas
+      });
+    if (path.endsWith('/studio/production')) {
+      if (request.method() === 'GET')
+        return json({
+          csrf: 'token',
+          state: {
+            ...draft,
+            phase: 'VIDEO',
+            index: 1,
+            error: 'UNCERTAIN',
+            cuts: [{ ...draft.cuts[0], ready: true }, draft.cuts[1]]
+          }
+        });
+      const body = request.postDataJSON();
+      actions.push(body.action);
+      expect(body).toMatchObject({
+        revision: 'r1',
+        confirmed: true,
+        message: '파도가 밀려온다'
+      });
+      return json(rendered);
+    }
+    if (path.includes('/production/')) return route.fulfill({ status: 204 });
+    return route.continue();
+  });
+  await page.goto('/발표', { waitUntil: 'networkidle' });
+  await page.getByRole('link', { name: 'Hype 홈' }).click();
+  await page.getByRole('textbox', { name: '영상 주제' }).fill('강릉');
+  await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
+  await expect(page.getByRole('alert')).toContainText('중복 과금');
+  expect(actions).toEqual([]);
+  await expect(page.locator('video')).toHaveCount(1);
+  await page.getByRole('alert').getByRole('textbox').fill('파도가 밀려온다');
+  await page
+    .getByRole('button', { name: '추가 비용 가능성을 확인하고 재요청' })
+    .click();
+  await expect(page.locator('video')).toHaveCount(2);
+  expect(actions).toEqual(['retry']);
+});
+
+test('a saved reply can recover a single pitch and then show two alternatives', async ({
+  page
+}) => {
+  const id = '00000000-0000-4000-8000-000000000715';
+  const prompt = '역삼역 SSAFY';
+  const first = {
+    message: prompt,
+    answer: '교육과 일상을 함께 담을게요.',
+    steps: [],
+    ideas: [],
+    elapsedMs: 30
+  };
+  const cards = ['교육', '일상'].map((keyword, i) => ({
+    keyword,
+    id: 'pitch-' + i,
+    title: keyword + ' 소개',
+    hook: '첫 장면'
+  }));
+  await page.route('**/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const json = (json: unknown) => route.fulfill({ json });
+    if (path === '/api/recent')
+      return json({ kind: 'ready', items: [], hasMore: false });
+    if (path === '/api/start') return json({ id });
+    if (path === '/api/workspace')
+      return json({
+        view: { prompt, status: null, selection: null },
+        thread: {
+          topic: prompt,
+          turns: [first],
+          pending: { brief: prompt, general: true }
+        }
+      });
+    if (path.endsWith('/ideas')) {
+      const { count, message } = route.request().postDataJSON();
+      const turns: PlanningTurn[] = [
+        {
+          ...first,
+          ideas: cards.slice(0, 1),
+          steps: [
+            {
+              kind: 'web',
+              label: '웹 검색',
+              details: ['SSAFY 교육 과정'],
+              sources: ['https://www.ssafy.com/']
+            }
+          ]
+        }
+      ];
+      if (count === 0) expect(message).toBe(prompt);
+      else
+        turns.push({
+          ...first,
+          message,
+          answer: '다른 방향도 있어요.',
+          ideas: cards
+        });
+      return route.fulfill({
+        contentType: 'text/event-stream',
+        body:
+          'event:result\ndata:' +
+          JSON.stringify({ topic: prompt, turns }) +
+          '\n\n'
+      });
+    }
+    return route.continue();
+  });
+  await page.goto('/발표', { waitUntil: 'networkidle' });
+  await page.getByRole('link', { name: 'Hype 홈' }).click();
+  const input = page.getByRole('textbox', { name: '영상 주제' });
+  await input.fill(prompt);
+  await input.press('Enter');
+  await page.getByRole('button', { name: '기획안 다시 만들기' }).click();
+  await expect(page.getByText('· 출처 1개')).toBeVisible();
+  await page.getByText('웹 검색').click();
+  await expect(page.getByText('SSAFY 교육 과정')).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'www.ssafy.com/' })
+  ).toBeVisible();
+  const lists = page.getByRole('list', { name: '기획안 비교' });
+  await expect(lists.first().getByRole('button')).toHaveCount(1);
+  await expect(page.getByText(first.answer)).toHaveCount(1);
+  const chat = page.getByRole('textbox', { name: '기획안 추가 요청' });
+  await chat.fill('다른 방향도 보여줘');
+  await chat.press('Enter');
+  await expect(lists).toHaveCount(2);
+  for (const index of [0, 1]) {
+    const list = lists.nth(index);
+    await expect(list.getByRole('button')).toHaveCount(index + 1);
+    expect(
+      await list.evaluate(
+        (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length
+      )
+    ).toBe(index + 1);
+  }
 });

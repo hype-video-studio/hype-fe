@@ -39,6 +39,8 @@ const draft = ref('');
 const steps = ref<PlanningStep[]>([]);
 const pending = ref(false);
 const failure = ref('');
+const incomplete = ref(!!props.thread?.pending);
+const retrying = ref(false);
 const sent = ref('');
 const history = ref<HTMLElement>();
 const footer = ref<HTMLElement>();
@@ -134,14 +136,19 @@ function explain(error: unknown) {
   }
   return '답변을 받지 못했어요. 저장된 작업은 그대로 남아 있어요.';
 }
-async function generate(message: string) {
+function retryPitches() {
+  const last = turns.value.at(-1);
+  if (last && incomplete.value) void generate(last.message, true);
+}
+async function generate(message: string, retry = false) {
   if (pending.value || props.disabled || props.selected) return;
   reply.value = '';
+  retrying.value = retry;
   sent.value = message;
   steps.value = [];
   pending.value = true;
   failure.value = '';
-  draft.value = '';
+  if (!retry) draft.value = '';
   void follow(true);
   try {
     while (!controller.signal.aborted) {
@@ -161,7 +168,7 @@ async function generate(message: string) {
             body: JSON.stringify({
               previous: props.prompt,
               message,
-              count: turns.value.length
+              count: turns.value.length - (retry ? 1 : 0)
             }),
             signal: controller.signal
           }
@@ -171,6 +178,7 @@ async function generate(message: string) {
           else steps.value.push(step);
           void follow();
         });
+        incomplete.value = !!thread.pending;
         turns.value = thread.turns;
         if (thread.topic) emit('updated', thread.topic);
         break;
@@ -183,7 +191,7 @@ async function generate(message: string) {
   } catch (error) {
     if (controller.signal.aborted) return;
     failure.value = explain(error);
-    draft.value = message;
+    if (!retry) draft.value = message;
   } finally {
     pending.value = false;
     void follow();
@@ -254,19 +262,27 @@ function keydown(e: KeyboardEvent) {
                 turn.steps.find((step) => step.kind === 'summary')?.label ??
                 (index
                   ? '새 기획안을 준비했어요.'
-                  : '30초 세로 영상으로 만들 수 있는 기획안 세 가지를 준비했어요.')
+                  : '영상 기획안을 준비했어요.')
               }}
             </p>
             <p
               v-if="turn === active && !selected && !pending"
               class="text-zinc-400"
             >
-              마음에 드는 안을 선택하거나 아래에서 조건을 더해 주세요.
+              안을 선택하면 두 컷의 연출을 기획하고 필요할 때 참고 이미지를
+              생성해요. OpenAI 사용료가 발생할 수 있어요.
             </p>
           </div>
           <ol
             v-if="turn.ideas.length"
-            class="grid grid-cols-3 items-stretch gap-1.5 min-[420px]:gap-2 sm:gap-4"
+            :class="
+              turn.ideas.length === 1
+                ? 'grid-cols-1'
+                : turn.ideas.length === 2
+                  ? 'grid-cols-2'
+                  : 'grid-cols-3'
+            "
+            class="grid items-stretch gap-1.5 min-[420px]:gap-2 sm:gap-4"
             aria-label="기획안 비교"
           >
             <li v-for="(card, i) in turn.ideas" :key="card.id" class="min-w-0">
@@ -310,11 +326,26 @@ function keydown(e: KeyboardEvent) {
           </ol>
         </article>
         <div
+          v-if="incomplete && !pending && !failure && !selected"
+          class="space-y-2"
+        >
+          <p role="status" class="text-zinc-300">
+            대화는 저장했어요. 기획안만 다시 만들 수 있어요.
+          </p>
+          <button
+            class="cursor-pointer text-sm text-sky-300 hover:underline"
+            @click="retryPitches"
+          >
+            기획안 다시 만들기
+          </button>
+        </div>
+        <div
           v-if="pending || failure || !turns.length"
           aria-live="polite"
           class="space-y-6"
         >
           <p
+            v-if="!retrying"
             class="ml-auto w-fit max-w-[86%] rounded-3xl bg-[#193f76] px-5 py-3 whitespace-pre-wrap wrap-anywhere text-white"
           >
             {{ sent || prompt }}
@@ -331,7 +362,7 @@ function keydown(e: KeyboardEvent) {
             <p role="alert" class="text-amber-200">{{ failure }}</p>
             <button
               class="cursor-pointer text-sm text-sky-300 hover:underline"
-              @click="generate(sent)"
+              @click="generate(sent, retrying)"
             >
               다시 시도
             </button>

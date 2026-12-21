@@ -37,9 +37,12 @@ export default defineEventHandler(async (event) => {
           (error: unknown) => ({ error })
         );
     const view = await studio;
-    if (editingProject && !view.selection)
+    if (
+      editingProject &&
+      (!view.selection || (view.production && view.status !== 'COMPLETE'))
+    )
       return { redirect: '/flow/' + encodeURIComponent(id) };
-    if (!editingProject && view.selection)
+    if (!editingProject && view.selection && !view.production)
       return { redirect: '/edit?flow=' + encodeURIComponent(id) };
     const result = await saved;
     if (result && 'error' in result) throw result.error;

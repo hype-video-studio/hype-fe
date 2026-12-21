@@ -29,7 +29,11 @@ const groups = computed(() => {
     if (step.kind === 'web' && last?.[0].kind === step.kind) last.push(step);
     else rows.push([step]);
   }
-  return rows;
+  return rows.map((steps) => ({
+    steps,
+    sources: new Set(steps.flatMap((step) => step.sources.filter(sourceLabel)))
+      .size
+  }));
 });
 const status = computed(
   () =>
@@ -60,7 +64,7 @@ function sourceLabel(url: string) {
       <ChevronDown :size="15" :class="{ '-rotate-90': !expanded }" />
     </button>
     <div v-show="expanded" class="space-y-3">
-      <template v-for="(group, i) in groups" :key="i">
+      <template v-for="({ steps: group, sources }, i) in groups" :key="i">
         <p
           v-if="group[0].kind === 'message'"
           class="py-2 text-base leading-7 text-zinc-100 break-keep wrap-anywhere"
@@ -87,6 +91,7 @@ function sourceLabel(url: string) {
                 ? '웹 탐색 ' + group.length + '회'
                 : group[0].label
             }}
+            <span v-if="sources" class="text-sm">· 출처 {{ sources }}개</span>
             <ChevronDown :size="15" class="group-open:rotate-180" />
           </summary>
           <div

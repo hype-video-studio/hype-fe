@@ -17,7 +17,7 @@ import {
   VolumeX
 } from '@lucide/vue';
 import PlanningBoard from '~/components/flow/PlanningBoard.vue';
-import PlanDirection from '~/components/flow/PlanDirection.vue';
+import ProductionChat from './ProductionChat.vue';
 import PlanningChat from './PlanningChat.vue';
 import type { PlanningThread } from '#shared/planningThread';
 import { useVisiblePolling } from '~/composables/useVisiblePolling';
@@ -71,29 +71,19 @@ const props = defineProps<{
 }>();
 const router = useRouter();
 const view = shallowRef(props.initial);
-const idea = shallowRef<Idea | null>(null);
-const direction = shallowRef('');
-onMounted(() => {
-  if (props.initial.localMode || props.initial.selection) return;
-  const key = 'hype-directions:' + props.id;
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
-    if (
-      saved?.base === props.initial.prompt &&
-      typeof saved?.direction === 'string'
-    ) {
-      direction.value = saved.direction.slice(0, 300);
-    }
-  } catch {}
-  watch(direction, (value) => {
-    try {
-      sessionStorage.setItem(
-        key,
-        JSON.stringify({ base: view.value.prompt, direction: value })
-      );
-    } catch {}
-  });
-});
+const idea = shallowRef<Idea | null>(
+  props.initial.production
+    ? (props.initialIdeas?.find(
+        (card) => card.id === props.initial.selection?.ideaId
+      ) ?? null)
+    : null
+);
+const inChat = computed(
+  () =>
+    !props.editing &&
+    !view.value.localMode &&
+    (!view.value.selection || view.value.production)
+);
 const audio = shallowRef<AudioMode | null>(
   props.initial.selection?.audioMode ?? null
 );
@@ -102,9 +92,7 @@ const localPlan = shallowRef<{
   card: Idea;
 }>();
 const musicHeading = shallowRef<HTMLElement>();
-const audioTitle = computed(
-  () => localPlan.value?.card.title ?? idea.value?.title
-);
+const audioTitle = computed(() => localPlan.value?.card.title);
 const writerUnavailable = computed(
   () => view.value.localMode && view.value.creation?.openAiScript === false
 );
@@ -129,18 +117,6 @@ function planMusic(selection: Omit<Selection, 'audioMode'>, card: Idea) {
     musicHeading.value?.closest('main')?.scrollTo({ top: 0 });
   });
 }
-function selectIdea(card: Idea) {
-  selectedCard =
-    document.activeElement instanceof HTMLButtonElement
-      ? document.activeElement
-      : null;
-  idea.value = card;
-  error.value = '';
-  void nextTick(() => {
-    musicHeading.value?.focus({ preventScroll: true });
-    musicHeading.value?.closest('section')?.scrollIntoView({ block: 'start' });
-  });
-}
 function goBackToIdeas() {
   localPlan.value = undefined;
   idea.value = null;
@@ -155,15 +131,6 @@ function beginScript() {
   if (plan) {
     if (writerUnavailable.value) return;
     void request('script', { ...plan, audioMode: mode });
-  } else if (idea.value) {
-    const { id: ideaId, title, hook } = idea.value;
-    void request('script', {
-      ideaId,
-      title,
-      hook,
-      ...(direction.value.trim() ? { direction: direction.value.trim() } : {}),
-      audioMode: mode
-    });
   }
 }
 function retryScript() {
@@ -329,7 +296,8 @@ onMounted(() =>
     () => {
       const editing = props.editing;
       const id = props.id;
-      if (editorReady.value && !editing) router.replace(studioEditorHref(id));
+      if (editorReady.value && !editing && !inChat.value)
+        router.replace(studioEditorHref(id));
     },
     { immediate: true, flush: 'post' }
   )
@@ -877,7 +845,7 @@ async function refreshVersions(version: string) {
 }
 </script>
 <template>
-  <template v-if="view.selection"
+  <template v-if="view.selection && !inChat"
     ><output v-if="!editing">편집 화면을 여는 중이에요.</output
     ><StudioEditor
       v-else
@@ -935,7 +903,7 @@ async function refreshVersions(version: string) {
     "
   />
   <PlanningChat
-    v-if="!view.selection && !view.localMode"
+    v-if="inChat"
     :key="id"
     :id="id"
     :prompt="view.prompt"
@@ -943,52 +911,37 @@ async function refreshVersions(version: string) {
     :thread="thread ?? null"
     :selected="idea"
     :disabled="pending || waiting"
-    @pick="selectIdea"
+    @pick="idea = $event"
     @updated="view = { ...view, prompt: $event }"
   />
-  <div
-    v-if="!view.selection && (idea || localPlan)"
-    class="dark flex flex-1 flex-col"
-  >
-    <section
-      v-if="audioTitle"
-      class="mx-auto w-full pt-1"
-      :class="localPlan ? 'max-w-[1160px] lg:my-auto' : 'max-w-3xl pt-6'"
-    >
-      <p
-        v-if="!localPlan"
-        class="ml-auto mb-6 w-fit max-w-[86%] rounded-3xl bg-[#193f76] px-5 py-3 wrap-anywhere text-white"
-      >
-        {{ audioTitle }} 선택
-      </p>
+  <ProductionChat
+    v-if="inChat && idea"
+    :key="idea.id"
+    :id="id"
+    :idea="idea"
+    :resume="!!initial.production"
+    @back="idea = null"
+  />
+  <div v-if="!view.selection && localPlan" class="dark flex flex-1 flex-col">
+    <section v-if="audioTitle" class="mx-auto w-full max-w-[1160px] lg:my-auto">
       <button
         type="button"
         :disabled="pending || waiting"
         class="mb-3 sm:mb-7 inline-flex min-h-10 cursor-pointer items-center gap-2 text-sm text-white/65 hover:text-white disabled:opacity-40"
         @click="goBackToIdeas"
       >
-        <ArrowLeft :size="16" aria-hidden="true" />{{
-          localPlan ? '기획안 다시 비교' : '소재 다시 선택'
-        }}
+        <ArrowLeft :size="16" aria-hidden="true" />기획안 다시 비교
       </button>
-      <div
-        :class="
-          localPlan
-            ? 'grid items-start gap-5 lg:grid-cols-[1fr_1.1fr] lg:gap-12'
-            : ''
-        "
-      >
+      <div class="grid items-start gap-5 lg:grid-cols-[1fr_1.1fr] lg:gap-12">
         <SelectedPlan
-          v-if="localPlan"
           :idea="localPlan.card"
           :direction="localPlan.selection.direction"
         />
-        <div class="min-w-0" :class="{ 'lg:self-center': localPlan }">
+        <div class="min-w-0 lg:self-center">
           <h1
             ref="musicHeading"
             tabindex="-1"
-            class="font-semibold tracking-tight break-keep focus:outline-none!"
-            :class="localPlan ? 'text-2xl lg:text-[28px]' : 'text-lg'"
+            class="text-2xl font-semibold tracking-tight break-keep focus:outline-none! lg:text-[28px]"
           >
             영상에 어떤 음악을 넣을까요?
           </h1>
@@ -1016,52 +969,35 @@ async function refreshVersions(version: string) {
               }}</label
             >
           </fieldset>
-          <template v-if="localPlan">
-            <p
-              v-for="{ mode } in audioOptions.filter(({ mode }) =>
-                unavailableAudio(mode)
-              )"
-              :id="id + '-' + mode"
-              :key="mode"
-              class="mt-2 text-sm leading-relaxed text-zinc-300"
-            >
-              {{ unavailableAudio(mode) }}
-            </p>
-            <p class="mt-2 text-sm leading-relaxed text-zinc-300">
-              <template v-if="audio === 'INSTRUMENTAL'"
-                >영상 생성 시 이 PC에서 ACE-Step 연주곡을 만들어요. 음악은 약
-                2~3분 걸려요.</template
-              >
-              <template v-else>내 음악은 편집기에서 올릴 수 있어요.</template>
-            </p>
-            <p
-              v-if="writerUnavailable"
-              role="alert"
-              class="mt-3 text-sm text-amber-200"
-            >
-              대본 작성 서비스에 연결할 수 없어요. 연결 후 새로고침해 주세요.
-            </p>
-            <p v-else class="mt-2 text-sm leading-relaxed text-zinc-300">
-              대본의 장소와 시간대에 맞는 실제 사진을 먼저 찾아요. OpenAI 대본
-              작성과 맞는 사진이 없는 컷의 이미지 생성에는 API 비용이 들 수
-              있어요.
-            </p>
-          </template>
-          <PlanDirection
-            v-if="!view.localMode && idea"
-            v-model="direction"
-            show-hint
-            class="mt-5 w-full"
-            :disabled="pending || waiting"
-            :invalid="error === directionError"
-            @update:model-value="error === directionError && (error = '')"
-          />
+
           <p
-            v-if="!localPlan"
-            class="mt-3 text-sm leading-relaxed text-zinc-400"
+            v-for="{ mode } in audioOptions.filter(({ mode }) =>
+              unavailableAudio(mode)
+            )"
+            :id="id + '-' + mode"
+            :key="mode"
+            class="mt-2 text-sm leading-relaxed text-zinc-300"
           >
-            편집기를 열면 대본과 장면 이미지를 준비해요. OpenAI 사용료가 발생할
-            수 있어요.
+            {{ unavailableAudio(mode) }}
+          </p>
+          <p class="mt-2 text-sm leading-relaxed text-zinc-300">
+            <template v-if="audio === 'INSTRUMENTAL'"
+              >영상 생성 시 이 PC에서 ACE-Step 연주곡을 만들어요. 음악은 약
+              2~3분 걸려요.</template
+            >
+            <template v-else>내 음악은 편집기에서 올릴 수 있어요.</template>
+          </p>
+          <p
+            v-if="writerUnavailable"
+            role="alert"
+            class="mt-3 text-sm text-amber-200"
+          >
+            대본 작성 서비스에 연결할 수 없어요. 연결 후 새로고침해 주세요.
+          </p>
+          <p v-else class="mt-2 text-sm leading-relaxed text-zinc-300">
+            대본의 장소와 시간대에 맞는 실제 사진을 먼저 찾아요. OpenAI 대본
+            작성과 맞는 사진이 없는 컷의 이미지 생성에는 API 비용이 들 수
+            있어요.
           </p>
           <div class="mt-4 flex justify-end sm:mt-6">
             <button

@@ -90,6 +90,7 @@ export function videoProviderName(provider?: string | null) {
 }
 
 export type StudioView = {
+  production?: boolean;
   prompt: string;
   status:
     | 'SCRIPT_PENDING'

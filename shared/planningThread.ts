@@ -16,5 +16,10 @@ export type PlanningTurn = {
 export type PlanningThread = {
   topic?: string;
   general?: boolean;
+  pending?: {
+    brief: string;
+    general: boolean;
+    research?: boolean | null;
+  } | null;
   turns: PlanningTurn[];
 };
