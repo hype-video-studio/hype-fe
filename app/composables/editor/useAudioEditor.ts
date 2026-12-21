@@ -76,6 +76,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
   const history = useTrackHistory<Arrangement>();
   const media = shallowRef<AudioMedia[]>([]);
   const available = shallowRef(false);
+  const loading = shallowRef(true);
   const operation = shallowRef<'upload' | 'save' | 'export' | null>(null);
   const conflict = shallowRef(false);
   const error = shallowRef('');
@@ -125,9 +126,11 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
           lastExport.value = null;
         }
 
+        loading.value = true;
         void getAudioView(current, request.signal).then(
           (data) => {
             if (request.signal.aborted) return;
+            loading.value = false;
             available.value = data !== null;
             saved.value = data?.arrangement ?? null;
             media.value = data?.media ?? [];
@@ -146,6 +149,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
           },
           () => {
             if (request.signal.aborted) return;
+            loading.value = false;
             available.value = true;
             error.value = '음악 보관함을 불러오지 못했어요.';
           }
@@ -386,6 +390,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     draft,
     media,
     available,
+    loading,
     ready: computed(() => saved.value !== null),
     dirty,
     error,

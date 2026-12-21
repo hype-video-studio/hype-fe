@@ -31,8 +31,10 @@ export function useEditProposals(
       return '직접 쓰던 자막이 있어요. 자막 탭에서 입력을 마쳐 주세요.';
     if (timelineBusy.value || player.preparingPicture.value)
       return '현재 작업을 마친 뒤 다시 요청해 주세요.';
-    if (!picture.draft || !picture.view || !audio.ready || picture.loading)
-      return picture.error || audio.error || '영상과 음악을 불러오고 있어요.';
+    if (picture.loading || audio.loading)
+      return '영상과 음악을 불러오고 있어요.';
+    if (!picture.draft || !picture.view)
+      return picture.error || '지금은 이 영상의 타임라인을 열 수 없어요.';
     return '';
   });
   function context(): EditContext {
@@ -94,6 +96,22 @@ export function useEditProposals(
         '편집 내용이 바뀌었어요. 현재 장면을 확인하고 다시 요청해 주세요.'
       );
     if (blocked.value) throw Error(blocked.value);
+    if (
+      !audio.ready &&
+      actions.some((a) =>
+        [
+          'SONG',
+          'VOLUME',
+          'MUTE',
+          'MUSIC_IN',
+          'MUSIC_OUT',
+          'ORIGINAL'
+        ].includes(a.kind)
+      )
+    )
+      throw Error(
+        '음악을 다시 불러온 뒤 소리를 조절해 주세요. 화면과 자막은 지금도 편집할 수 있어요.'
+      );
     const plan = buildPlan(base, actions);
     const first = plan.steps[0];
     if (!first) {

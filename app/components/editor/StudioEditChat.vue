@@ -238,6 +238,10 @@ async function run(command: Control) {
       return;
     }
     if (command === 'export') {
+      if (!audio.ready) {
+        feedback('음악을 다시 불러와야 소리 설정을 포함해 내보낼 수 있어요.');
+        return;
+      }
       props.timeline.reviewExport();
       return;
     }
@@ -522,7 +526,36 @@ async function openAi() {
       </div>
       <p v-if="blocked && !asking" class="text-xs text-zinc-300" role="status">
         {{ blocked }}
+        <button
+          v-if="
+            picture.error &&
+            !picture.loading &&
+            !picture.draft &&
+            !picture.conflict
+          "
+          type="button"
+          class="ml-1 min-h-8 font-semibold text-sky-200"
+          @click="picture.reload()"
+        >
+          다시 불러오기
+        </button>
       </p>
+      <div
+        v-else-if="!audio.loading && !audio.ready && !review && !confirmAi"
+        role="status"
+        class="flex items-center gap-2 text-xs text-zinc-300"
+      >
+        <span class="flex-1"
+          >음악을 불러오지 못했어요. 장면과 자막은 편집할 수 있어요.</span
+        >
+        <button
+          type="button"
+          class="min-h-8 shrink-0 font-semibold text-sky-200"
+          @click="audio.reload()"
+        >
+          음악 다시 불러오기
+        </button>
+      </div>
       <div
         v-if="review && !confirmAi"
         class="flex flex-wrap items-center gap-1 text-xs"
