@@ -5,12 +5,6 @@ import { destinationError } from '#shared/prompt';
 
 const push = vi.hoisted(() => vi.fn<(path: string) => Promise<unknown>>());
 vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }));
-vi.mock('~/composables/useWorkspaceAccess', () => ({
-  useWorkspaceAccess: () => ({
-    offline: true,
-    prepareSave: async () => 'ready'
-  })
-}));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -82,7 +76,6 @@ it('keeps a refused topic on the form without a login prompt or navigation', asy
   const flow = composer({ error: destinationError });
   expect(await flow.submit()).toBeFalsy();
   expect(flow.error.value).toBe(destinationError);
-  expect(flow.needsEntry.value).toBe(false);
   expect(flow.savedHref.value).toBe('');
   expect(push).not.toHaveBeenCalled();
 });
@@ -107,6 +100,5 @@ it('offers an alternative without saving or submitting a second topic', async ()
   expect(await flow.submit()).toBeFalsy();
   expect(flow.suggestion.value).toBe('서울 먹거리 골목');
   expect(flow.post).toHaveBeenCalledTimes(1);
-  expect(flow.needsEntry.value).toBe(false);
   expect(push).not.toHaveBeenCalled();
 });

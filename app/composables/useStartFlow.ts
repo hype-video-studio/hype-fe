@@ -1,11 +1,8 @@
 import { inject, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { useWorkspaceAccess } from '~/composables/useWorkspaceAccess';
-import { connectionError } from '~/utils/localSession';
 
 export function useStartFlow(source: 'composer' | 'example') {
   const router = useRouter();
-  const { offline, entry, prepareSave } = useWorkspaceAccess();
   const result = inject<{ source: string; error: string; suggestion?: string }>(
     'flow-form-result'
   );
@@ -14,7 +11,6 @@ export function useStartFlow(source: 'composer' | 'example') {
     result?.source === source ? result.suggestion : undefined
   );
   const pending = ref(false);
-  const needsEntry = ref(false);
   const savedHref = ref('');
   async function submit(event: SubmitEvent) {
     event.preventDefault();
@@ -26,28 +22,17 @@ export function useStartFlow(source: 'composer' | 'example') {
     pending.value = true;
     error.value = '';
     suggestion.value = undefined;
-    needsEntry.value = false;
     savedHref.value = '';
     let href: string;
     try {
       try {
-        const access = await prepareSave();
-        if (access !== 'ready') {
-          if (access === 'signed-out') needsEntry.value = true;
-          else error.value = connectionError;
-          return;
-        }
         const result = await $fetch('/api/start', {
           method: 'POST',
           body: { prompt }
         });
         if ('error' in result) {
-          if ('sessionRequired' in result && result.sessionRequired && offline)
-            needsEntry.value = true;
-          else {
-            error.value = result.error ?? '';
-            if ('suggestion' in result) suggestion.value = result.suggestion;
-          }
+          error.value = result.error ?? '';
+          if ('suggestion' in result) suggestion.value = result.suggestion;
           return;
         }
         if (typeof result.id !== 'string' || !result.id.trim())
@@ -74,9 +59,6 @@ export function useStartFlow(source: 'composer' | 'example') {
     suggestion,
     pending,
     submit,
-    needsEntry,
-    offline,
-    entry,
     savedHref
   };
 }

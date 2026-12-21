@@ -20,7 +20,7 @@ import {
 } from '~/utils/device/wan';
 
 const props = defineProps<{
-  offline: boolean;
+  localModels: boolean;
   machine?: NativeMachine;
   suggestion?: WanProfile;
   probing: boolean;
@@ -114,7 +114,7 @@ const modelName =
       class="text-[13px] leading-relaxed text-amber-200"
     >
       브라우저용 모델을 찾을 수 없어요.
-      <template v-if="offline"
+      <template v-if="localModels"
         >위의 ‘모델 설치 및 저장공간’에서 필요한 기능을 설치해 주세요.</template
       >
       <template v-else>일반 편집은 계속할 수 있어요.</template>
@@ -162,7 +162,7 @@ const modelName =
           </span>
         </li>
       </template>
-      <li v-if="offline" :class="row">
+      <li v-if="localModels" :class="row">
         <Clapperboard :size="16" class="text-[#9dd1ff]" aria-hidden="true" />
         <div class="text-[13px] text-zinc-300 sm:font-medium sm:text-zinc-100">
           AI 동작 생성
@@ -250,7 +250,7 @@ const modelName =
           <span class="text-xs leading-5">영상 후처리 · NVIDIA GPU</span>
         </li>
       </ul>
-      <p v-if="offline && settings.cpuOnly" class="mt-1 text-xs">
+      <p v-if="localModels && settings.cpuOnly" class="mt-1 text-xs">
         CPU만 사용할 때는 Wan 설치 여부를 검사하지 않아요.
       </p>
     </details>

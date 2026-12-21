@@ -44,6 +44,7 @@ test('a mobile draft survives reload and unsupported lengths require an explicit
     starts.push(route.request().method());
     return route.abort();
   });
+  await page.setExtraHTTPHeaders({ 'X-Hype-Offline': '1' });
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/', { waitUntil: 'networkidle' });
   const topic = page.getByRole('textbox', { name: '영상 주제' });
@@ -74,19 +75,11 @@ test('a mobile draft survives reload and unsupported lengths require an explicit
     .locator('header')
     .getByRole('button', { name: '로컬 작업실 메뉴' })
     .or(page.locator('header').getByRole('link', { name: '작업실 열기' }));
-  if (await local.isVisible()) {
-    await open.press('Enter');
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(open).toBeFocused();
-  } else {
-    await expect(open).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /샘플 편집/ })).toHaveCount(
-      0
-    );
-    await page.getByRole('button', { name: /경주.*따라하기/ }).press('Enter');
-    await expect(topic).toHaveValue(/경주, 바다에서 월정교까지/);
-  }
+  await expect(local).toHaveCount(0);
+  await expect(open).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /샘플 편집/ })).toHaveCount(0);
+  await page.getByRole('button', { name: /경주.*따라하기/ }).press('Enter');
+  await expect(topic).toHaveValue(/경주, 바다에서 월정교까지/);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth)
   ).toBeLessThanOrEqual(375);

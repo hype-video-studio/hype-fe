@@ -1,11 +1,10 @@
 import { resolve } from 'node:path';
 import { fromNodeMiddleware } from 'h3';
 import serveStatic from 'serve-static';
-import { hasWidthComparison, screeningFiles } from '../utils/local-screening';
+import { screeningFiles } from '../utils/local-screening';
 
 const root = resolve('.hype-previews');
 const files = screeningFiles(resolve(root, 'screening'));
-const fullWidth = !!files && hasWidthComparison(files);
 const prefix = '/screening/';
 const serve = fromNodeMiddleware(
   serveStatic(root, {
@@ -18,7 +17,6 @@ const serve = fromNodeMiddleware(
 
 export default defineEventHandler((event) => {
   const available = files && getHeader(event, 'x-hype-offline') === '1';
-  if (available) event.context.localScreening = { fullWidth };
   const path = event.path.split('?')[0]!;
   if (!path.startsWith(prefix)) return;
   if (!available || !files.has(path.slice(prefix.length)))

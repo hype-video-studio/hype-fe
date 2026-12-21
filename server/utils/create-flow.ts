@@ -1,6 +1,12 @@
 import { durationConflict, topicIssue } from '#shared/prompt';
 import type { H3Event } from 'h3';
-export async function createFlow(event: H3Event, value: unknown) {
+
+type FlowResult = { id: string } | { error: string; suggestion?: string };
+
+export async function createFlow(
+  event: H3Event,
+  value: unknown
+): Promise<FlowResult> {
   const {
     public: { apiBaseUrl: apiUrl }
   } = useRuntimeConfig(event);
@@ -13,8 +19,7 @@ export async function createFlow(event: H3Event, value: unknown) {
     return { error: '현재 영상 길이는 30초예요. 길이를 확인해 주세요.' };
   const cookie = sessionHeader(event);
   const loginError = {
-    error: '로그인 후 주제를 저장할 수 있습니다.',
-    sessionRequired: true
+    error: '로그인 후 주제를 저장할 수 있습니다.'
   };
   if (!cookie) return loginError;
 

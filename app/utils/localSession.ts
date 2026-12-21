@@ -3,7 +3,9 @@ type Access = 'ready' | 'signed-out' | 'unavailable';
 export const connectionError =
   '로컬 작업실에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.';
 
-export async function checkLocalSession(): Promise<Access> {
+export async function checkLocalSession(apiBaseUrl: string): Promise<Access> {
+  if (window.location.origin !== new URL(apiBaseUrl).origin)
+    return 'unavailable';
   const get = (path: string) =>
     fetch(path, {
       mode: 'same-origin',

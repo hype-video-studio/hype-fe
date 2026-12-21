@@ -29,7 +29,7 @@ import {
 } from '~/utils/device/installation';
 import { storageSize, workerThreads, type Mode } from '~/utils/device/models';
 import { suggestWan, type NativeMachine } from '~/utils/device/wan';
-const props = defineProps<{ offline: boolean }>();
+const props = defineProps<{ localModels?: boolean }>();
 const ai = useDeviceAI();
 const { settings, profile, available, checking, loading, busy, ephemeral } = ai;
 const modal = ref<InstanceType<typeof DeviceDialog>>();
@@ -150,7 +150,7 @@ const probing = ref(false);
 const motionAvailable = computed(
   () =>
     opened.value &&
-    props.offline &&
+    props.localModels &&
     settings.value.mode !== 'off' &&
     !settings.value.cpuOnly
 );
@@ -197,7 +197,7 @@ function open() {
   opened.value = true;
   modal.value?.open();
   modal.value?.top();
-  if (props.offline) {
+  if (props.localModels) {
     // Another tab may have finished installing after this tab read its inventory.
     void ai.refreshModels();
     void installer.refresh();
@@ -206,14 +206,14 @@ function open() {
 function checkAgain() {
   void probe();
   void ai.check(true);
-  if (props.offline) void installer.refresh();
+  if (props.localModels) void installer.refresh();
 }
 onMounted(() => void ai.init());
 </script>
 
 <template>
   <button
-    v-if="available || offline"
+    v-if="available || localModels"
     type="button"
     :aria-label="
       installing && job
@@ -222,7 +222,7 @@ onMounted(() => void ai.init());
     "
     aria-haspopup="dialog"
     :title="
-      offline
+      localModels
         ? '로컬 모델과 여유 RAM, 그래픽 메모리 확인'
         : '기능별 로컬 모델과 기기 설정 보기'
     "
@@ -256,7 +256,7 @@ onMounted(() => void ai.init());
     "
   >
     <DeviceInstall
-      v-if="offline && managing"
+      v-if="localModels && managing"
       :store="installer"
       :actions="actions"
       :machine="device"
@@ -266,7 +266,7 @@ onMounted(() => void ai.init());
     />
     <template v-else>
       <button
-        v-if="offline"
+        v-if="localModels"
         type="button"
         class="flex w-full items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-left hover:bg-white/10"
         @click="managing = true"
@@ -354,7 +354,7 @@ onMounted(() => void ai.init());
         />
         <DeviceModelList
           v-if="opened"
-          :offline="offline"
+          :local-models="localModels"
           :machine="device"
           :suggestion="suggestion"
           :probing="probing"
@@ -444,7 +444,7 @@ onMounted(() => void ai.init());
       <p class="text-xs leading-5 text-zinc-300">
         <template v-if="settings.mode !== 'off'">
           모델은 도구를 쓸 때 이 기기에서 무료로 실행돼요.
-          <template v-if="offline"
+          <template v-if="localModels"
             >기본 기획과 사진 영상은 모델 없이 만들어요.</template
           >
           외부 영상 API는 직접 선택하고 요금에 동의해야 사용해요.

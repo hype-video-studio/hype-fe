@@ -14,7 +14,6 @@ import {
   TriangleAlert
 } from '@lucide/vue';
 import { useDeviceAI } from '~/composables/useDeviceAI';
-import { useWorkspaceAccess } from '~/composables/useWorkspaceAccess';
 import {
   capacityHint,
   suggestWan,
@@ -42,8 +41,8 @@ import GenerationTime from '~/components/editor/GenerationTime.vue';
 import { wanEstimate } from '~/utils/generation-time';
 import { memoryCheck, memoryReference } from '~/utils/device/wanMemory';
 
-const { screening } = useWorkspaceAccess();
 const props = defineProps<{
+  screening?: { fullWidth: boolean };
   endpoint: string;
   actions?: HTMLElement;
   revision: string;
@@ -173,7 +172,7 @@ watch([areaActive, profile, onlyCut], () => {
   fullWidth.value = false;
 });
 const comparison = computed(() => {
-  if (useFullWidth.value && screening?.fullWidth)
+  if (useFullWidth.value && props.screening?.fullWidth)
     return { id: 'width', label: '가로 1080픽셀 비교' };
   if (areaActive.value) return { id: 'area', label: '부분 동작 비교' };
   if (profile.value && isWanHd(profile.value))
@@ -564,7 +563,7 @@ onBeforeUnmount(() => {
       >
         <a
           class="inline-flex min-h-8 items-center gap-1 hover:underline"
-          :href="screening.reel"
+          href="/screening/index.html#reel"
           target="_blank"
           rel="noopener"
           >15초 FHD 편집본 <ExternalLink :size="13" aria-hidden="true" />
@@ -572,7 +571,7 @@ onBeforeUnmount(() => {
         </a>
         <a
           class="inline-flex min-h-8 items-center gap-1 hover:underline"
-          :href="screening.studio + '#' + comparison.id"
+          :href="'/screening/studio.html#' + comparison.id"
           target="_blank"
           rel="noopener"
           >{{ comparison.label }} <ExternalLink :size="13" aria-hidden="true" />

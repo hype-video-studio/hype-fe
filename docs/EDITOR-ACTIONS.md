@@ -1,5 +1,7 @@
 # Hype 편집기 동작과 실행 조건
 
+> 현재 로컬 작업실 진입은 제거됐다. 아래 로컬 작업실 전용 항목은 보존한 구현을 설명하며 일반 화면에서는 열 수 없다.
+
 이 문서는 [편집 도우미 설계](EDITOR-ASSISTANT.md)의 기능별 점검표다. **편집기를 조작하는 OpenAI 챗봇은 아직 연결되지 않았다.** 현재 화면에 연결된 동작과 이후 도우미가 지켜야 할 조건을 구분한다. 대본과 사진에 쓰이는 OpenAI 연동이나 홈의 `ChatComposer`는 편집 명령을 실행하지 않는다.
 
 ## 읽는 법
@@ -24,8 +26,8 @@
 | 후보 사진과 기획 내용 비교                | `CardBack`, `CardFront.pick`, `PlanningBoard.cover`, `SelectedPlan`                               | 카드가 준비되면 선택할 수 있다. 상세 비교를 열면 사진·이유·도입·스타일·전환·장소별 문구를 볼 수 있다.                                                               | 사진 누락 시에도 선택한 제목과 조건을 확인한다. 카드 이동·비교만으로 대본을 요청하지 않는다.                                 |
 | 추가 지시·안 선택·다시 비교               | `PlanDirection`, `PlanningBoard.restore / pick`, `FlowWorkspace.planMusic / goBackToIdeas`        | 지시 300자. 원래 카드의 제목·종류·도입부와 노선 미리보기를 묶는다. 주제 오류가 해소되어야 선택할 수 있다.                                                           | 돌아갈 때 입력·선택 위치가 유지되고 장소별 교체는 편집기에서 한다.                                                           |
 | 음악 방식 선택·대본 요청                  | `FlowWorkspace.unavailableAudio / beginScript / request`                                          | 확인. 무음, 지원되는 배경음악 또는 가사 모드 중 하나를 고른다. 로컬에서는 `creation`에 따라 제한하고 `POST /script?writer=openai`를 쓴다.                           | 작성기 미연결·지시 오류·요청 한도·다른 탭 변경을 구분하고 자동 재요청하지 않는다. 음악 선택과 편집 트랙 존재를 구분한다.     |
-| 내 파일로 시작                            | `NewProject.setup / add / move / remove / create`                                                 | 로컬 작업실에서 직접 선택·드롭. JPG·PNG 12MB, MP4 60MB, 최대 8개·합계 120MB. 파일명 140자, 작업명 100자 이내. 앞뒤 이동·빼기·영상 소리 유지·파일명 자막을 확정한다. | 미리보기 순서대로 `POST /api/flows/local-project`에 전송한다. 잘못된 형식·초과·인증·처리 중 오류 시 다른 파일을 잃지 않는다. |
-| 경주 샘플·최근 작업·둘러보기              | `NewProject.setup('sample') / create`, `resume.href`, `SampleEditor`                              | 로컬 작업실에서만 `sample=true`로 편집 작업을 만든다. 일반 모드에서는 샘플 재생과 주제 따라하기를 제공한다. 최근 작업은 기존 링크를 쓰고 `/edit` 단독은 체험용이다. | 체험용에서 재생·정지·앞뒤 프레임·탐색·음량·음소거·전체 화면·분할 크기 변경을 확인한다. 실제 작업 저장과 구분한다.            |
+| 내 파일로 시작                            | `LocalProject.setup / add / move / remove / create`                                                 | 로컬 작업실에서 직접 선택·드롭. JPG·PNG 12MB, MP4 60MB, 최대 8개·합계 120MB. 파일명 140자, 작업명 100자 이내. 앞뒤 이동·빼기·영상 소리 유지·파일명 자막을 확정한다. | 미리보기 순서대로 `POST /api/flows/local-project`에 전송한다. 잘못된 형식·초과·인증·처리 중 오류 시 다른 파일을 잃지 않는다. |
+| 경주 샘플·최근 작업·둘러보기              | `LocalProject.setup('sample') / create`, `resume.href`, `SampleEditor`                              | 로컬 작업실에서만 `sample=true`로 편집 작업을 만든다. 일반 모드에서는 샘플 재생과 주제 따라하기를 제공한다. 최근 작업은 기존 링크를 쓰고 `/edit` 단독은 체험용이다. | 체험용에서 재생·정지·앞뒤 프레임·탐색·음량·음소거·전체 화면·분할 크기 변경을 확인한다. 실제 작업 저장과 구분한다.            |
 | 목록 검색·선택·복원·이름·복제             | `ProjectLibrary.recentHref / clearSearch / changeList / manage / submit`                          | 최근 작업과 휴지통을 전환하고 검색·페이지·새로고침을 쓴다. 이름 100자. 확인 후 이름 변경·복제·복원한다.                                                             | 처리 중 복제 충돌을 표시한다. 일반 복제와 아래의 대본 사본 만들기를 구분한다.                                                |
 | 개별·일괄 휴지통 이동                     | `ProjectLibrary.toggleSelection / togglePage / stopSelecting`, `TrashReview.move / confirmAction` | 확인. 선택 해제·현재 페이지 전체 선택 가능. 대본·영상 처리 중, 영상 접수 불명 작업은 제외한다.                                                                      | 검토한 ID만 이동하고 충돌 시 목록을 다시 읽는다. 이동과 영구 삭제 권한을 분리한다.                                           |
 | 휴지통 전체 비우기                        | `TrashReview.empty / confirmAction`                                                               | 직접. 목록 미리보기와 승인 체크, 최신 `revision`이 필요하다. 목록이나 상태가 바뀌면 다시 검토한다.                                                                  | 취소·목록 변경 시 영구 삭제가 없다. 삭제 수와 미디어 정리 실패 수를 구분한다.                                                |

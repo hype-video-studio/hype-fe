@@ -14,16 +14,8 @@ const props = defineProps<{
   seed?: string;
   label?: string;
 }>();
-const {
-  error,
-  suggestion,
-  pending,
-  submit,
-  needsEntry,
-  offline,
-  entry,
-  savedHref
-} = useStartFlow('composer');
+const { error, suggestion, pending, submit, savedHref } =
+  useStartFlow('composer');
 const field = useId(),
   box = ref<HTMLTextAreaElement>();
 const key = 'hype-prompt:v2';
@@ -39,9 +31,7 @@ onBeforeUnmount(() =>
 );
 const conflict = computed(() => durationConflict(value.value));
 const rejectedTopic = computed(() => isTopicError(error.value));
-const loginPrompt = ref(false);
 const storageFailed = ref(false);
-const accessLink = ref<HTMLAnchorElement>();
 function remember() {
   try {
     if (value.value.trim()) sessionStorage.setItem(key, value.value);
@@ -65,7 +55,6 @@ onMounted(() => {
   watch(
     value,
     () => {
-      loginPrompt.value = false;
       savedHref.value = '';
       error.value = '';
       suggestion.value = undefined;
@@ -90,12 +79,7 @@ async function send(event: SubmitEvent) {
   }
   remember();
   if (props.guest) {
-    if (!offline) {
-      document.querySelector<HTMLDialogElement>('#login-dialog')?.showModal();
-      return;
-    }
-    loginPrompt.value = true;
-    accessLink.value?.focus();
+    document.querySelector<HTMLDialogElement>('#login-dialog')?.showModal();
     return;
   }
   if (await submit(event)) {
@@ -184,33 +168,9 @@ defineExpose({ setTopic, useExample });
         30초로 변경
       </button>
     </p>
-    <p
-      v-if="(guest || needsEntry) && (offline || storageFailed)"
-      class="mt-2 text-sm text-slate-300"
-      :role="loginPrompt || needsEntry ? 'status' : undefined"
-    >
-      <span v-if="storageFailed" class="text-amber-200"
-        >이 탭에서 임시 저장을 쓸 수 없어요. 이동하기 전에 주제를 따로 보관해
-        주세요.</span
-      >
-      <span v-else-if="offline"
-        >{{
-          loginPrompt
-            ? '주제를 보관했어요. 작업실을 열고 확인해 주세요.'
-            : '저장하려면 로컬 작업실을 열어 주세요.'
-        }}
-        <template v-if="!loginPrompt"
-          >주제는 이 탭에 임시 보관해요.</template
-        ></span
-      >
-      <a
-        v-if="offline"
-        ref="accessLink"
-        :href="entry"
-        @click="remember"
-        class="text-sky-200 underline underline-offset-4"
-        >작업실에서 이어서 만들기</a
-      >
+    <p v-if="guest && storageFailed" class="mt-2 text-sm text-amber-200">
+      이 탭에서 임시 저장을 쓸 수 없어요. 이동하기 전에 주제를 따로 보관해
+      주세요.
     </p>
     <p v-else-if="savedHref" role="status" class="mt-2 text-sm text-sky-200">
       주제를 저장했어요.
