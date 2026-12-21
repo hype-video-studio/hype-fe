@@ -32,6 +32,7 @@ const props = defineProps<{
   draggingTimelineMedia: boolean;
   storyboardScope: string;
   mobileTool: MobileTool;
+  strip?: string;
   timelineThumbnail: (index: number) => string | undefined;
   snapTargets: number[];
 }>();
@@ -343,6 +344,7 @@ function timelineFrame(frame: number) {
           v-model:selected="selectedPicture"
           :busy="timelineBusy"
           :frame="audioFrame"
+          :strip="strip"
           :thumbnail="timelineThumbnail"
           :exact-frame="timelineFrame"
           :scene-analysis-url="url + '/timeline/scene-changes' + versionQuery"

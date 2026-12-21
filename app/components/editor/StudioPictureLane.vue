@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { hasVisualDrag, visualDropFrame } from '#shared/studio-visual';
-import { useFilmstrip } from '~/composables/editor/usePictureStills';
 import { useTimelineCutDrag } from '~/composables/editor/useTimelineDrag';
 import { Bookmark, Scissors, SlidersHorizontal, X } from '@lucide/vue';
 import {
@@ -33,6 +32,7 @@ const props = defineProps<{
   production?: boolean;
   frame: number;
   busy: boolean;
+  strip?: string;
   thumbnail: (cutIndex: number) => string | undefined;
   exactFrame: (sourceFrame: number) => string;
   sceneAnalysisUrl: string;
@@ -46,10 +46,9 @@ const emit = defineEmits<{
   reviewJoin: [frame: number];
 }>();
 const selected = defineModel<string | null>('selected', { required: true });
-const strip = useFilmstrip(() => (props.production ? props.scope : null));
 
 function backdrop(clip: PictureClip) {
-  if (!strip.value) {
+  if (!props.strip) {
     const still = props.thumbnail(clip.cutIndex);
     return still ? { backgroundImage: `url(${still})` } : undefined;
   }
@@ -58,7 +57,7 @@ function backdrop(clip: PictureClip) {
   const length = clip.sourceOutFrame - clip.sourceInFrame;
   const unused = TOTAL_FRAMES - length;
   return {
-    backgroundImage: `url(${strip.value})`,
+    backgroundImage: `url(${props.strip})`,
     backgroundSize: `${(TOTAL_FRAMES / length) * 100}% 100%`,
     backgroundPosition: `${unused > 0 ? (clip.sourceInFrame / unused) * 100 : 0}% 50%`,
     backgroundRepeat: 'no-repeat'

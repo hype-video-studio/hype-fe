@@ -18,13 +18,16 @@ async function readStill(url: URL, signal: AbortSignal) {
 
 export function usePictureStills(
   endpoint: () => string | null,
-  sourceCuts: () => PictureSourceCut[] | undefined
+  sourceCuts: () => PictureSourceCut[] | undefined,
+  includeStrip: () => boolean
 ) {
+  const strip = shallowRef<string>();
   const stills = shallowRef<(string | undefined)[]>([]);
   onMounted(() => {
     watch(
-      [endpoint, sourceCuts],
-      ([url, cuts], _, onCleanup) => {
+      [endpoint, sourceCuts, includeStrip],
+      async ([url, cuts, detailed], _, onCleanup) => {
+        strip.value = undefined;
         stills.value = [];
         if (!url || !cuts?.length) return;
         const request = new AbortController();
@@ -35,49 +38,33 @@ export function usePictureStills(
         });
         const base = new URL(url, window.location.origin);
         // A single extraction slot is shared with the editor preview.
-        void (async () => {
-          for (const [index, cut] of cuts.entries()) {
-            if (request.signal.aborted) break;
-            const frame = Math.floor((cut.startFrame + cut.endFrame) / 2);
-            const still = new URL(base);
-            still.pathname += '/frames/' + frame;
-            const blob = await readStill(still, request.signal);
-            if (!blob || request.signal.aborted) continue;
-            const image = URL.createObjectURL(blob);
-            created.push(image);
+        async function load(path: string) {
+          const next = new URL(base);
+          next.pathname += path;
+          const blob = await readStill(next, request.signal);
+          if (!blob || request.signal.aborted) return;
+          const image = URL.createObjectURL(blob);
+          created.push(image);
+          return image;
+        }
+        for (const [index, cut] of cuts.entries()) {
+          const frame = Math.floor((cut.startFrame + cut.endFrame) / 2);
+          const image = await load('/frames/' + frame);
+          if (request.signal.aborted) return;
+          if (image) {
             const current = [...stills.value];
             current[index] = image;
             stills.value = current;
           }
-        })();
+        }
+        // The sheet uses the same server extraction slot. Prioritize the scene list.
+        if (detailed) {
+          const image = await load('/filmstrip');
+          if (!request.signal.aborted) strip.value = image;
+        }
       },
       { immediate: true }
     );
   });
-  return (index: number) => stills.value[index];
-}
-
-export function useFilmstrip(endpoint: () => string | null) {
-  const strip = shallowRef<string>();
-  onMounted(() => {
-    watch(
-      endpoint,
-      async (url, _, onCleanup) => {
-        strip.value = undefined;
-        if (!url) return;
-        const request = new AbortController();
-        const path = new URL(url, window.location.origin);
-        path.pathname += '/filmstrip';
-        onCleanup(() => {
-          request.abort();
-          if (strip.value) URL.revokeObjectURL(strip.value);
-        });
-        const blob = await readStill(path, request.signal);
-        if (!blob || request.signal.aborted) return;
-        strip.value = URL.createObjectURL(blob);
-      },
-      { immediate: true }
-    );
-  });
-  return strip;
+  return { sourceStill: (index: number) => stills.value[index], strip };
 }

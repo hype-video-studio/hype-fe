@@ -229,9 +229,10 @@ const {
   togglePlayback
 } = playback;
 
-const sourceStill = usePictureStills(
+const { sourceStill, strip } = usePictureStills(
   () => timelineEndpoint.value,
-  () => pictureTimeline.view?.sourceCuts
+  () => pictureTimeline.view?.sourceCuts,
+  () => detail.value
 );
 const timeline = useStudioTimeline(
   props,
@@ -1142,6 +1143,7 @@ async function dropMediaFiles(event: DragEvent) {
           :storyboard-scope="storyboardScope"
           :mobile-tool="mobileTool"
           :timeline-thumbnail="timelineThumbnail"
+          :strip="strip"
           :snap-targets="snapTargets"
           @open-captions="openCaptionEditor"
           @clear-selection="
