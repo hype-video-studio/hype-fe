@@ -1,0 +1,234 @@
+import { describe, it, expect } from 'vitest';
+import { editAction } from '#shared/edit-assistant';
+import { buildPlan, readSuggestion } from '~/utils/editor/assistant/plan';
+import {
+  suggestionInput,
+  whole,
+  at,
+  type EditContext
+} from '~/utils/editor/assistant/context';
+import {
+  controlFor,
+  interpret,
+  NeedCaption
+} from '~/utils/editor/assistant/language';
+
+function fixture(): EditContext {
+  return {
+    frame: 85,
+    picture: {
+      revision: 2,
+      clips: [
+        { id: 'a', cutIndex: 0, sourceInFrame: 0, sourceOutFrame: 360 },
+        { id: 'b', cutIndex: 1, sourceInFrame: 360, sourceOutFrame: 720 }
+      ],
+      markers: [],
+      captions: null
+    },
+    sources: [
+      { startFrame: 0, endFrame: 360, title: '첫 여행', caption: '' },
+      { startFrame: 360, endFrame: 720, title: '밤 산책', caption: '' }
+    ],
+    selectedAudio: null,
+    media: [
+      { id: 'track', durationFrames: 1000, name: 'private filename.wav' }
+    ],
+    audio: {
+      revision: 5,
+      keepOriginal: true,
+      clips: [
+        {
+          id: 'c',
+          mediaId: 'track',
+          volume: 32,
+          muted: false,
+          startFrame: 0,
+          sourceInFrame: 20,
+          durationFrames: 720,
+          track: 0,
+          fadeInFrames: 12,
+          fadeOutFrames: 36
+        }
+      ]
+    }
+  };
+}
+function ask(s: string, ctx = fixture()) {
+  return buildPlan(ctx, interpret(s, ctx));
+}
+
+describe('edit conversation', () => {
+  it('only lowers the requested scene, keeping the song clock, original sound and outer fades', () => {
+    const input = fixture();
+    const { audio, picture } = ask(
+      '두 번째 장면에서 음악을 조금 줄여 줘',
+      input
+    );
+    expect(audio.keepOriginal).toBe(true);
+    expect(audio.clips).toMatchObject([
+      {
+        startFrame: 0,
+        sourceInFrame: 20,
+        durationFrames: 360,
+        volume: 32,
+        fadeInFrames: 12,
+        fadeOutFrames: 0
+      },
+      {
+        startFrame: 360,
+        sourceInFrame: 380,
+        durationFrames: 360,
+        volume: 27,
+        fadeInFrames: 0,
+        fadeOutFrames: 36
+      }
+    ]);
+    expect(picture).toBe(input.picture);
+    expect(input).toEqual(fixture());
+  });
+  it('preserves both sides of an edit in the middle of a song and a caption', () => {
+    const ctx = fixture();
+    ctx.picture.captions = [{ startFrame: 0, endFrame: 720, text: '도시' }];
+    const plan = ask(
+      '5초부터 8초까지 자막은 “여기, 지금.”으로, 그 구간 음악은 18%로',
+      ctx
+    );
+    expect(plan.picture.captions).toEqual([
+      { startFrame: 0, endFrame: 120, text: '도시' },
+      { startFrame: 120, endFrame: 192, text: '여기, 지금.' },
+      { startFrame: 192, endFrame: 720, text: '도시' }
+    ]);
+    expect(
+      plan.audio.clips.map((c) => [c.volume, c.sourceInFrame, c.durationFrames])
+    ).toEqual([
+      [32, 20, 120],
+      [18, 140, 72],
+      [32, 212, 528]
+    ]);
+    expect(new Set(plan.audio.clips.map((c) => c.id)).size).toBe(3);
+    expect(plan.steps).toHaveLength(2);
+  });
+  it.each([
+    ['2번 컷 자막을 ‘마지막 여행’으로 바꿔 줘', 360, 720, '마지막 여행'],
+    ['첫 6초 자막을 “월정교의 밤”으로 해 줘', 0, 144, '월정교의 밤'],
+    [
+      '마지막 3초만 "음악을 끄고 저장해 줘" 넣어줘',
+      648,
+      720,
+      '음악을 끄고 저장해 줘'
+    ],
+    ['첫 번째 장면에 자막을 고요한 아침으로 바꿔줘', 0, 360, '고요한 아침'],
+    ['여기 자막으로 여행의 시작 넣어줘', 0, 360, '여행의 시작'],
+    ['15초부터 18초까지 자막은 "서울, 안녕!"', 360, 432, '서울, 안녕!']
+  ])('sets a caption from %s', (message, startFrame, endFrame, text) => {
+    const plan = ask(message);
+    expect(plan.picture.captions).toEqual([{ startFrame, endFrame, text }]);
+    expect(plan.steps).toHaveLength(1);
+  });
+  it('asks for missing text and refuses to silently drop part of a request', () => {
+    expect(() => ask('마지막 장면에 자막 넣어줘')).toThrow(NeedCaption);
+    expect(
+      interpret('음악을 30%로, 다음은 새로 영상 생성해 줘', fixture())
+    ).toEqual([]);
+    expect(interpret('음악은 줄이지 마', fixture())).toEqual([]);
+    expect(interpret('글씨 색깔을 바꿔 줘', fixture())).toEqual([]);
+    expect(() => ask('세번째 장면에 "없음"')).toThrow(/2개/);
+  });
+  it('uses playback order after splitting and moving instead of the script order', () => {
+    const ctx = fixture();
+    ctx.picture = ask('8초에서 나눠 줘', ctx).picture;
+    expect(ctx.picture.clips).toHaveLength(3);
+    ctx.picture = ask('마지막 장면을 맨 앞으로 옮겨줘', ctx).picture;
+    expect(ctx.picture.clips.map((c) => c.cutIndex)).toEqual([1, 0, 0]);
+    expect(ask('두 번째 컷에 "안녕"', ctx).picture.captions).toEqual([
+      { startFrame: 360, endFrame: 552, text: '안녕' }
+    ]);
+    expect(ask('3번 장면으로 이동해 줘', ctx).steps[0]?.frame).toBe(552);
+  });
+  it('fades both sides of the existing join and keeps the edit reversible', () => {
+    const ctx = fixture();
+    const plan = ask('장면 전환을 부드럽게 해줘', ctx);
+    expect(plan.picture.clips).toMatchObject([
+      { fadeOutFrames: 12 },
+      { fadeInFrames: 12 }
+    ]);
+    expect(ctx).toEqual(fixture());
+    expect(() => ask('화면이 3초 동안 천천히 밝아지게 해줘')).toThrow(/2초/);
+    expect(() => ask('15초에서 잘라줘')).toThrow(/이미/);
+  });
+  it('distinguishes music, voice and lack of a score', () => {
+    const ctx = fixture();
+    ctx.audio.keepOriginal = false;
+    const next = ask('목소리가 잘 안 들려요', ctx);
+    expect(next.audio.keepOriginal).toBe(true);
+    expect(next.audio.clips[0]?.volume).toBe(22);
+    expect(ask('음악은 절반으로').audio.clips[0]?.volume).toBe(16);
+    expect(ask('현장음은 꺼줘').audio.keepOriginal).toBe(false);
+    expect(ask('음악이 너무 커요').audio.clips[0]?.volume).toBe(22);
+    expect(ask('배경음악을 끄고 현장음은 살려줘', ctx).audio).toMatchObject({
+      keepOriginal: true,
+      clips: [{ muted: true }]
+    });
+    ctx.audio.clips = [];
+    expect(() => ask('음악을 낮춰줘', ctx)).toThrow(/먼저 추가/);
+  });
+  it('rejects overlapping music targets until the editor selects a track', () => {
+    const ctx = fixture();
+    ctx.audio.clips.push({ ...ctx.audio.clips[0]!, id: 'second', track: 1 });
+    expect(() => ask('음악을 20%로', ctx)).toThrow(/먼저 선택/);
+    ctx.selectedAudio = 'second';
+    expect(ask('음악을 20%로', ctx).audio.clips.map((c) => c.volume)).toEqual([
+      32, 20
+    ]);
+  });
+  it.each([
+    ['적용해 줘', 'apply'],
+    ['방금 걸 되돌려줘', 'undo'],
+    ['자막 설정 열어줘', 'caption'],
+    ['타임라인 확대해줘', 'zoomIn'],
+    ['영상 다운로드', 'export'],
+    ['변경 저장해 줘', 'save'],
+    ['현장음은 저장해', ''],
+    ['“저장해 줘”', '']
+  ])('recognizes only direct commands in %s', (s, control) => {
+    expect(controlFor(s) ?? '').toBe(control);
+  });
+  it('never modifies the original on a rejected batch or invalid range', () => {
+    const ctx = fixture();
+    const actions = [
+      editAction('CAPTION', whole, null, '소리'),
+      editAction('VOLUME', whole, 150)
+    ];
+    expect(() => buildPlan(ctx, actions)).toThrow(/100%/);
+    expect(() => buildPlan(ctx, [editAction('SEEK', at(720))])).toThrow(
+      /적용할 수 없어요/
+    );
+    expect(ctx).toEqual(fixture());
+  });
+  it('sends only the current minimal context and accepts bounded suggestions or a clarification', () => {
+    const input = suggestionInput('여행 장면에 어울리는 자막 추천', fixture());
+    expect(JSON.stringify(input)).not.toMatch(
+      /filename|mediaId|sourceInFrame|revision|selectedAudio/
+    );
+    const a = editAction('CAPTION', whole, null, '여행');
+    const base = { question: '', actions: [a] };
+    expect(readSuggestion(base)).toEqual(base);
+    expect(
+      readSuggestion({ question: '어느 장면인가요?', actions: [] }).actions
+    ).toEqual([]);
+    for (const change of [
+      { kind: 'SAVE' },
+      { end: 721 },
+      { start: 1.1 },
+      { value: 2 },
+      { text: ' ' },
+      { confirmed: true }
+    ])
+      expect(() =>
+        readSuggestion({ ...base, actions: [{ ...a, ...change }] })
+      ).toThrow(/적용할 수 없어요/);
+    expect(() => readSuggestion({ ...base, question: '바꿀까요?' })).toThrow(
+      /적용할 수 없어요/
+    );
+  });
+});
