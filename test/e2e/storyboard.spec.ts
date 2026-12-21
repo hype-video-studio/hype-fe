@@ -9,7 +9,7 @@ test('storyboard edits stay in this tab until explicitly saved', async ({
     prompt: '경주 여행',
     status: 'REVIEW',
     selection: {
-      kind: 'kind1',
+      ideaId: 'idea-1',
       title: '경주',
       hook: '경주 여행',
       audioMode: 'SILENT'

@@ -9,7 +9,7 @@ const draft = {
   prompt: '경주 관광',
   status: 'VIDEO_PENDING',
   selection: {
-    kind: 'kind1',
+    ideaId: 'idea-1',
     title: '경주 관광',
     hook: '',
     audioMode: 'SILENT'

@@ -36,6 +36,7 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
       <CardBack :index="index" /><CardFront
         v-if="idea"
         :idea="idea"
+        :index="index"
         :number="numbered ? index + 1 : undefined"
         :picked="state === 'picked'"
         :disabled="disabled"

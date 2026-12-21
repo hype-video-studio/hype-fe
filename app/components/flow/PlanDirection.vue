@@ -5,6 +5,7 @@ const direction = defineModel<string>({ required: true });
 const props = defineProps<{
   disabled: boolean;
   example?: string;
+  showHint?: boolean;
   invalid?: boolean;
 }>();
 const id = useId();
@@ -67,17 +68,19 @@ watch(
     <p
       v-else
       :id="id + '-hint'"
-      class="sr-only text-sm leading-relaxed break-keep text-slate-300 group-focus-within:not-sr-only group-focus-within:mt-2 group-focus-within:px-3"
+      class="text-sm leading-relaxed break-keep text-slate-300"
+      :class="
+        showHint
+          ? 'mt-2 px-3'
+          : 'sr-only group-focus-within:not-sr-only group-focus-within:mt-2 group-focus-within:px-3'
+      "
     >
       <template v-if="example">{{
         direction.trim()
           ? '기획안을 선택하면 추가 지시도 함께 저장돼요.'
           : '“' + example + '”처럼 적어 보세요.'
       }}</template>
-      <template v-else
-        >외부 AI에는 구도, 속도, 분위기 등 인식된 연출 조건만
-        전달해요.</template
-      >
+      <template v-else>원하는 구도, 속도, 분위기를 적어 주세요.</template>
     </p>
   </div>
 </template>

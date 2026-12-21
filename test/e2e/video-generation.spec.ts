@@ -26,7 +26,7 @@ const view: StudioView = {
   localMode: true,
   canGenerateShots: true,
   selection: {
-    kind: 'kind1',
+    ideaId: 'idea-1',
     title: '경주',
     hook: '경주 여행',
     audioMode: 'SILENT'

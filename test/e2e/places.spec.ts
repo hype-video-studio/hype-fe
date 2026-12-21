@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import type { Selection, StudioView, Script, Photo } from '../../shared/studio';
-import { IDEA_KINDS } from '../../shared/types/idea';
 
 test('one selection opens the editor and only a confirmed place change writes a script', async ({
   page
@@ -8,8 +7,8 @@ test('one selection opens the editor and only a confirmed place change writes a 
   const id = '00000000-0000-4000-8000-000000000513';
   const endpoint = '/api/flows/' + id + '/studio';
   const places = ['월정교', '경주 첨성대', '경주 계림', '경주 교촌마을'];
-  const ideas = IDEA_KINDS.map((kind, i) => ({
-    kind,
+  const ideas = ['idea-1', 'idea-2', 'idea-3'].map((id, i) => ({
+    id,
     title: ['경주의 달빛', '경주를 걷다', '경주의 오후'][i],
     hook: '월정교의 달빛',
     itinerary: places,
@@ -198,7 +197,7 @@ test('one selection opens the editor and only a confirmed place change writes a 
   const open = page.getByRole('button', { name: '컷 1 장소 교체' });
   await open.click();
   expect(creates).toMatchObject([
-    { kind: 'kind3', direction: '첫 장면은 천천히', audioMode: 'SILENT' }
+    { ideaId: 'idea-3', direction: '첫 장면은 천천히', audioMode: 'SILENT' }
   ]);
   const dialog = page.getByRole('dialog');
   const field = dialog.getByRole('textbox', {
@@ -317,7 +316,7 @@ test('an explicit image request previews a single AI candidate without replacing
     localMode: true,
     prompt: '경주 월정교 야경',
     selection: {
-      kind: 'kind1',
+      ideaId: 'idea-1',
       title: '월정교',
       hook: '월정교 야경',
       audioMode: 'SILENT'

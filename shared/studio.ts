@@ -36,9 +36,10 @@ export type Script = {
 export type AudioMode = 'SILENT' | 'INSTRUMENTAL' | 'VOCAL';
 
 export type Selection = Pick<Idea, 'title' | 'hook'> & {
+  general?: boolean;
   itinerary?: string[];
   direction?: string | null;
-  kind: Idea['kind'] | 'story' | 'education' | 'trend';
+  ideaId: Idea['id'];
   audioMode: AudioMode;
 };
 

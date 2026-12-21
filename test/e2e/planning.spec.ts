@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
 import type { Selection, StudioView } from '../../shared/studio';
-import { IDEA_KINDS } from '../../shared/types/idea';
 
 test('one inline direction follows a plan from comparison to the script request', async ({
   page
@@ -22,8 +21,8 @@ test('one inline direction follows a plan from comparison to the script request'
     errorCode: null
   };
   const choices = ['월정교', '경주 첨성대', '경주 불국사', '경주 석굴암'];
-  const ideas = IDEA_KINDS.map((kind, i) => ({
-    kind,
+  const ideas = ['idea-1', 'idea-2', 'idea-3'].map((id, i) => ({
+    id,
     title: ['월정교의 밤', '경주 산책', '돌에 비친 빛'][i],
     hook: '월정교의 불빛을 담아요.',
     itinerary: [...choices.slice(i), ...choices.slice(0, i)],
@@ -117,7 +116,7 @@ test('one inline direction follows a plan from comparison to the script request'
     {
       writer: 'openai',
       selection: {
-        kind: 'kind2',
+        ideaId: 'idea-2',
         audioMode: 'VOCAL',
         title: ideas[1].title,
         direction: note + ', 코드 작성',
@@ -127,7 +126,7 @@ test('one inline direction follows a plan from comparison to the script request'
     {
       writer: 'openai',
       selection: {
-        kind: 'kind2',
+        ideaId: 'idea-2',
         audioMode: 'INSTRUMENTAL',
         direction: note,
         itinerary: [choices[2], choices[1], choices[3], choices[0]]
@@ -144,7 +143,7 @@ test('five recommendations append to the original three, keep notes, and send th
   const choices = ['월정교', '경주 첨성대', '경주 불국사', '경주 석굴암'];
   const hook = '남천에 비친 월정교의 붉은 기둥에서 시선을 들어 올려요.';
   const card = (i: number) => ({
-    kind: IDEA_KINDS[i % 3],
+    id: `idea-${i}`,
     topic: ['물에 비친 야경', '돌담길 산책', '다리 위에서'][i % 3],
     title: [
       '물결에 담긴 월정교',
@@ -319,7 +318,7 @@ test('five recommendations append to the original three, keep notes, and send th
     '대본이나 음악을 준비할 수 없어요'
   );
   expect(scripts).toMatchObject([
-    { kind: 'kind2', title: card(7).title, hook: card(7).hook, direction: note }
+    { ideaId: 'idea-7', title: card(7).title, hook: card(7).hook, direction: note }
   ]);
   await page.getByRole('button', { name: '기획안 다시 비교' }).click();
   await expect(choose).toHaveCount(8);
@@ -336,8 +335,8 @@ test('a failed first recommendation retries the saved topic without creating a s
   const prompt = '경주 월정교 야경';
   let starts = 0;
   let attempts = 0;
-  const ideas = IDEA_KINDS.map((kind, i) => ({
-    kind,
+  const ideas = ['idea-1', 'idea-2', 'idea-3'].map((id, i) => ({
+    id,
     title: ['물에 비친 월정교', '다리 위에서', '처마 너머의 저녁'][i],
     hook: '월정교의 야경 ' + (i + 1),
     itinerary: ['월정교']

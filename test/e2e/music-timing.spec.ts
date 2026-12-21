@@ -14,7 +14,7 @@ test('local music shows timing before generation, during the run, and before mak
     status: 'REVIEW',
     localMode: true,
     selection: {
-      kind: 'kind1',
+      ideaId: 'idea-1',
       title: '경주',
       hook: '경주 여행',
       audioMode: 'SILENT'

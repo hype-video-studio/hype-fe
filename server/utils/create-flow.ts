@@ -1,4 +1,3 @@
-import { durationConflict, topicIssue } from '#shared/prompt';
 import type { H3Event } from 'h3';
 
 type FlowResult = { id: string } | { error: string; suggestion?: string };
@@ -15,8 +14,6 @@ export async function createFlow(
 
   if (prompt.length > 2000)
     return { error: '주제는 2,000자까지 입력할 수 있어요.' };
-  if (durationConflict(prompt))
-    return { error: '현재 영상 길이는 30초예요. 길이를 확인해 주세요.' };
   const cookie = sessionHeader(event);
   const loginError = {
     error: '로그인 후 주제를 저장할 수 있습니다.'
@@ -31,8 +28,6 @@ export async function createFlow(
       body: JSON.stringify({ prompt })
     });
     if (response.status === 401) return loginError;
-    const notice = await topicIssue(response);
-    if (notice) return notice;
     if (!response.ok) throw new Error();
 
     const result = await response.json();

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { useId, type CSSProperties, computed } from 'vue';
 import { getIdeaLyrics } from '~/utils/ideaLyrics';
-import { IDEA_KIND_META } from '~/utils/ideaKinds';
+import { themes } from '~/utils/ideaThemes';
 import type { Idea } from '#shared/types/idea';
 const TILT_DEG = 8;
 const TILT_PROPERTIES = ['--tilt-x', '--tilt-y', '--glare-x', '--glare-y'];
 const props = defineProps<{
   idea: Idea;
+  index: number;
   number?: number;
   picked: boolean;
   disabled?: boolean;
@@ -16,10 +17,10 @@ const kindId = useId();
 const titleId = useId();
 const hookId = useId();
 const actionId = useId();
-const lyrics = computed(() => getIdeaLyrics(props.idea));
-const Icon = computed(() => IDEA_KIND_META[props.idea.kind].Icon);
-const stroke = computed(() => IDEA_KIND_META[props.idea.kind].stroke);
-const chipClass = computed(() => IDEA_KIND_META[props.idea.kind].chipClass);
+const lyrics = computed(() => getIdeaLyrics(props.idea, props.index));
+const Icon = computed(() => themes[props.index % themes.length]!.Icon);
+const stroke = computed(() => themes[props.index % themes.length]!.stroke);
+const chipClass = computed(() => themes[props.index % themes.length]!.chipClass);
 function tilt(event: PointerEvent) {
   if (event.pointerType !== 'mouse') return;
   const card = event.currentTarget as HTMLElement;

@@ -9,7 +9,7 @@ import {
 
 const choices = ['바다', '숲', '항구', '모래', '시장', '전망대'];
 const idea = {
-  kind: 'kind1' as const,
+  id: 'idea-1' as const,
   title: '푸른 길',
   hook: '파도를 따라서',
   itinerary: choices.slice(0, 4),

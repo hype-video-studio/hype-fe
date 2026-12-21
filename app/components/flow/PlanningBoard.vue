@@ -150,11 +150,11 @@ function pick(idea: Idea) {
   if (!saved) return;
   emit('clear');
   // Identify the original card even when a direction changes the route preview.
-  const { title, kind, hook } = saved;
+  const { title, id: ideaId, hook } = saved;
   emit(
     'choose',
     {
-      kind,
+      ideaId,
       title,
       hook,
       ...(direction.value.trim() ? { direction: direction.value.trim() } : {}),

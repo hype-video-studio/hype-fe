@@ -1,12 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount, watch, useId } from 'vue';
+import { ref, watch, useId } from 'vue';
 import { ArrowUp, LoaderCircle } from '@lucide/vue';
-import {
-  durationConflict,
-  asThirtySeconds,
-  isTopicError
-} from '#shared/prompt';
-import TopicNotice from './TopicNotice.vue';
 import { useStartFlow } from '~/composables/useStartFlow';
 const props = defineProps<{
   busy: boolean;
@@ -14,54 +8,13 @@ const props = defineProps<{
   seed?: string;
   label?: string;
 }>();
-const { error, suggestion, pending, submit, savedHref } =
-  useStartFlow('composer');
+const { error, pending, submit, savedHref } = useStartFlow('composer');
 const field = useId(),
   box = ref<HTMLTextAreaElement>();
-const key = 'hype-prompt:v2';
 const value = ref(props.seed ?? '');
-const restored = ref(false);
-const compact = ref(false);
-let smallScreen: MediaQueryList | undefined;
-function resizePlaceholder() {
-  compact.value = !!smallScreen?.matches;
-}
-onBeforeUnmount(() =>
-  smallScreen?.removeEventListener('change', resizePlaceholder)
-);
-const conflict = computed(() => durationConflict(value.value));
-const rejectedTopic = computed(() => isTopicError(error.value));
-const storageFailed = ref(false);
-function remember() {
-  try {
-    if (value.value.trim()) sessionStorage.setItem(key, value.value);
-    else sessionStorage.removeItem(key);
-    storageFailed.value = false;
-  } catch {
-    storageFailed.value = true;
-  }
-}
-onMounted(() => {
-  smallScreen = matchMedia('(max-width: 450px)');
-  resizePlaceholder();
-  smallScreen.addEventListener('change', resizePlaceholder);
-  try {
-    const raw = sessionStorage.getItem(key);
-    if (!value.value && raw) {
-      value.value = raw.slice(0, 2000);
-      restored.value = true;
-    }
-  } catch {}
-  watch(
-    value,
-    () => {
-      savedHref.value = '';
-      error.value = '';
-      suggestion.value = undefined;
-      remember();
-    },
-    { flush: 'sync' }
-  );
+watch(value, () => {
+  savedHref.value = '';
+  error.value = '';
 });
 function enter(e: KeyboardEvent) {
   if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229 && !e.shiftKey) {
@@ -71,23 +24,16 @@ function enter(e: KeyboardEvent) {
   }
 }
 async function send(event: SubmitEvent) {
-  if (!value.value.trim() || props.busy || pending.value || conflict.value)
-    return;
+  if (!value.value.trim() || props.busy || pending.value) return;
   if (savedHref.value) {
     window.location.assign(savedHref.value);
     return;
   }
-  remember();
   if (props.guest) {
     document.querySelector<HTMLDialogElement>('#login-dialog')?.showModal();
     return;
   }
-  if (await submit(event)) {
-    restored.value = false;
-    try {
-      sessionStorage.removeItem(key);
-    } catch {}
-  } else if (rejectedTopic.value) box.value?.focus();
+  if (!(await submit(event)) && error.value) box.value?.focus();
 }
 function setTopic(text: string) {
   value.value = text;
@@ -98,7 +44,6 @@ function useExample(text: string) {
   if (pending.value || props.busy) return;
   if (value.value && text !== value.value) previousTopic.value = value.value;
   setTopic(text);
-  restored.value = false;
   box.value?.scrollIntoView({ block: 'center' });
 }
 defineExpose({ setTopic, useExample });
@@ -107,13 +52,13 @@ defineExpose({ setTopic, useExample });
   <form method="post" @submit.prevent="send">
     <label :for="field" class="sr-only">영상 주제</label>
     <div
-      class="flex items-end gap-2 rounded-[28px] bg-[#1e2127] p-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-1 ring-white/[0.06] focus-within:ring-white/40"
+      class="grid grid-cols-[1fr_auto] items-center gap-1 rounded-[26px] border border-white/15 bg-[#242428] px-4 py-3 shadow-lg focus-within:border-white/35"
     >
       <textarea
         ref="box"
         :id="field"
-        :aria-describedby="rejectedTopic ? field + '-notice' : undefined"
-        :aria-invalid="rejectedTopic || undefined"
+        :aria-describedby="error ? field + '-notice' : undefined"
+        :aria-invalid="!!error || undefined"
         v-model="value"
         :readonly="pending"
         name="prompt"
@@ -121,12 +66,8 @@ defineExpose({ setTopic, useExample });
         required
         maxlength="2000"
         @keydown="enter"
-        :placeholder="
-          compact
-            ? '영상 주제를 입력하세요'
-            : '만들고 싶은 영상의 주제를 입력하세요'
-        "
-        class="max-h-52 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-3 py-1.5 text-base leading-6 text-slate-100 field-sizing-content placeholder:text-[#9ba7b9] focus-visible:outline-none!"
+        placeholder="무엇이든 이야기해 보세요"
+        class="col-span-2 max-h-52 min-h-10 min-w-0 resize-none bg-transparent px-1 py-1 text-base leading-6 text-slate-100 field-sizing-content placeholder:text-[#9ba7b9] focus-visible:outline-none!"
       />
       <button
         type="submit"
@@ -140,8 +81,8 @@ defineExpose({ setTopic, useExample });
         :title="
           savedHref ? '저장한 기획안 열기' : (label ?? '아이디어 발굴하기')
         "
-        :disabled="!value.trim() || busy || pending || !!conflict"
-        class="flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-black transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#1e2127] disabled:opacity-25"
+        :disabled="!value.trim() || busy || pending"
+        class="col-start-2 flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-black transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#1e2127] disabled:opacity-25"
       >
         <LoaderCircle
           v-if="pending || busy"
@@ -150,46 +91,11 @@ defineExpose({ setTopic, useExample });
         <ArrowUp v-else class="size-4.5" :strokeWidth="2.5" />
       </button>
     </div>
-    <TopicNotice
-      v-if="rejectedTopic"
-      :id="field + '-notice'"
-      :message="error"
-      :suggestion="suggestion"
-      class="mt-2 px-2 text-center"
-      @use="useExample"
-    />
-    <p v-if="conflict" role="alert" class="mt-2 text-sm text-amber-200">
-      {{ conflict }}를 요청하셨어요. 지금은 30초 영상을 만들 수 있어요.
-      <button
-        type="button"
-        class="p-1 font-semibold underline underline-offset-4"
-        @click="setTopic(asThirtySeconds(value))"
-      >
-        30초로 변경
-      </button>
-    </p>
-    <p v-if="guest && storageFailed" class="mt-2 text-sm text-amber-200">
-      이 탭에서 임시 저장을 쓸 수 없어요. 이동하기 전에 주제를 따로 보관해
-      주세요.
-    </p>
-    <p v-else-if="savedHref" role="status" class="mt-2 text-sm text-sky-200">
+    <p v-if="savedHref" role="status" class="mt-2 text-sm text-sky-200">
       주제를 저장했어요.
       <a :href="savedHref" class="font-semibold underline underline-offset-4"
         >저장한 기획안 열기</a
       >
-    </p>
-    <p v-else-if="restored" class="mt-2 text-sm text-sky-200">
-      작성 중이던 주제를 불러왔어요.
-      <button
-        type="button"
-        class="underline"
-        @click="
-          value = '';
-          restored = false;
-        "
-      >
-        지우기
-      </button>
     </p>
     <p v-if="previousTopic" class="mt-2 text-center text-sm text-zinc-300">
       예시를 입력했어요.
@@ -205,7 +111,8 @@ defineExpose({ setTopic, useExample });
       </button>
     </p>
     <p
-      v-if="error && !rejectedTopic"
+      v-if="error"
+      :id="field + '-notice'"
       role="alert"
       class="mt-2 text-sm text-red-300"
     >

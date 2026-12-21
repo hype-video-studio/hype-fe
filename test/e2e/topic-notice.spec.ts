@@ -1,6 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { StudioView } from '../../shared/studio';
-import { IDEA_KINDS } from '../../shared/types/idea';
 
 const prompt = '서울 맛집';
 const notice = {
@@ -12,7 +11,7 @@ const suggestionLabel = '‘서울 먹거리 골목’으로 바꾸기';
 
 async function mockWorkspace(
   page: Page,
-  start: { id: string } | typeof notice,
+  start: { id: string },
   workspace?: { view: StudioView; ideas: object[]; savedNotice: typeof notice }
 ) {
   const writes: Array<{ path: string; method: string; prompt?: string }> = [];
@@ -34,42 +33,13 @@ async function mockWorkspace(
       return route.fulfill({ json: workspace });
     return route.continue();
   });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.route('**/api/recent**', (route) =>
+    route.fulfill({ json: { kind: 'ready', items: [], hasMore: false } })
+  );
+  await page.goto('/발표', { waitUntil: 'networkidle' });
+  await page.getByRole('link', { name: 'Hype 홈' }).click();
   return writes;
 }
-
-test('topic rejection keeps the home draft and lets the user edit it', async ({
-  page
-}) => {
-  const writes = await mockWorkspace(page, notice);
-  const field = page.getByRole('textbox', { name: '영상 주제' });
-  const submit = page.getByRole('button', { name: '아이디어 발굴하기' });
-  const alert = page.getByRole('alert');
-  const suggestion = page.getByRole('button', { name: suggestionLabel });
-
-  await field.fill(prompt);
-  await submit.click();
-  await expect(alert).toHaveCount(1);
-  await expect(alert).toHaveText(notice.error);
-  await expect(field).toHaveValue(prompt);
-  await expect(field).toBeFocused();
-
-  await suggestion.click();
-  await expect(field).toHaveValue(notice.suggestion);
-  await expect(field).toBeFocused();
-  await expect(alert).toHaveCount(0);
-  await expect(submit).toBeEnabled();
-  expect(writes).toEqual([{ path: '/api/start', method: 'POST', prompt }]);
-
-  await field.fill(prompt);
-  await submit.click();
-  await expect(alert).toHaveText(notice.error);
-  await field.fill(prompt + ' 골목');
-  await expect(alert).toHaveCount(0);
-  await expect(suggestion).toHaveCount(0);
-  await expect(field).toHaveValue(prompt + ' 골목');
-  expect(writes).toHaveLength(2);
-});
 
 test('a saved topic notice keeps the original plans when revision is canceled', async ({
   page
@@ -90,8 +60,8 @@ test('a saved topic notice keeps the original plans when revision is canceled', 
     errorCode: null
   };
   const choices = ['광장시장', '통인시장', '망원시장', '남대문시장'];
-  const ideas = IDEA_KINDS.map((kind, i) => ({
-    kind,
+  const ideas = ['idea-1', 'idea-2', 'idea-3'].map((id, i) => ({
+    id,
     title: ['시장 산책', '오래된 골목', '서울의 야시장'][i],
     hook: '서울의 시장을 걸어요.',
     itinerary: choices,

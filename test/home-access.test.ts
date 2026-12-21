@@ -20,8 +20,7 @@ async function home(origin: string, launcher: boolean, guest: boolean) {
   );
   vi.stubGlobal('useRequestEvent', () => undefined);
   const app = createSSRApp(NewProject, {
-    guest,
-    resume: guest ? undefined : { href: '/edit?flow=saved', title: '저장본' }
+    guest
   });
   app.provide('flow-form-result', null);
   return renderToString(app);
@@ -46,6 +45,9 @@ it.each([
     expect(html).not.toContain('샘플 편집');
     expect(html).not.toContain('이 샘플로 편집 연습');
     expect(html).not.toContain('type="file"');
-    expect(html.includes('/edit?flow=saved')).toBe(!guest);
+    expect(html).not.toContain('이어서 편집');
+    expect(html).not.toContain('작성 중이던 주제를 불러왔어요');
+    expect(html).not.toContain('여행 영상 · 9:16 · 30초');
+    expect(html).toContain('무엇이든 이야기해 보세요');
   }
 );

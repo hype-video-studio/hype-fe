@@ -18,13 +18,12 @@ import {
 } from '@lucide/vue';
 import PlanningBoard from '~/components/flow/PlanningBoard.vue';
 import PlanDirection from '~/components/flow/PlanDirection.vue';
-import ChatComposer from '~/components/flow/ChatComposer.vue';
-import IdeaChooser from '~/components/flow/IdeaChooser.vue';
+import PlanningChat from './PlanningChat.vue';
+import type { PlanningThread } from '#shared/planningThread';
 import { useVisiblePolling } from '~/composables/useVisiblePolling';
 import { MAX_IDEAS, type Idea } from '#shared/types/idea';
 import SelectedPlan from './SelectedPlan.vue';
 import {
-  isTopicError,
   directionError,
   topicIssue,
   type TopicNotice,
@@ -65,6 +64,7 @@ const {
 const props = defineProps<{
   id: string;
   initial: StudioView;
+  thread?: PlanningThread | null;
   initialIdeas?: Idea[] | null;
   savedNotice?: TopicNotice | null;
   editing?: boolean;
@@ -89,7 +89,7 @@ onMounted(() => {
     try {
       sessionStorage.setItem(
         key,
-        JSON.stringify({ base: props.initial.prompt, direction: value })
+        JSON.stringify({ base: view.value.prompt, direction: value })
       );
     } catch {}
   });
@@ -129,6 +129,18 @@ function planMusic(selection: Omit<Selection, 'audioMode'>, card: Idea) {
     musicHeading.value?.closest('main')?.scrollTo({ top: 0 });
   });
 }
+function selectIdea(card: Idea) {
+  selectedCard =
+    document.activeElement instanceof HTMLButtonElement
+      ? document.activeElement
+      : null;
+  idea.value = card;
+  error.value = '';
+  void nextTick(() => {
+    musicHeading.value?.focus({ preventScroll: true });
+    musicHeading.value?.closest('section')?.scrollIntoView({ block: 'start' });
+  });
+}
 function goBackToIdeas() {
   localPlan.value = undefined;
   idea.value = null;
@@ -144,9 +156,9 @@ function beginScript() {
     if (writerUnavailable.value) return;
     void request('script', { ...plan, audioMode: mode });
   } else if (idea.value) {
-    const { kind, title, hook } = idea.value;
+    const { id: ideaId, title, hook } = idea.value;
     void request('script', {
-      kind,
+      ideaId,
       title,
       hook,
       ...(direction.value.trim() ? { direction: direction.value.trim() } : {}),
@@ -247,7 +259,8 @@ onMounted(() =>
 
       const initialIdeas = props.initialIdeas;
 
-      if (editing || editorReady.value || initialIdeas) return;
+      if (!view.value.localMode || editing || editorReady.value || initialIdeas)
+        return;
       const controller = new AbortController();
       let timer: ReturnType<typeof setTimeout>;
       async function load() {
@@ -921,15 +934,33 @@ async function refreshVersions(version: string) {
       attemptState++;
     "
   />
+  <PlanningChat
+    v-if="!view.selection && !view.localMode"
+    :key="id"
+    :id="id"
+    :prompt="view.prompt"
+    :ideas="initialIdeas"
+    :thread="thread ?? null"
+    :selected="idea"
+    :disabled="pending || waiting"
+    @pick="selectIdea"
+    @updated="view = { ...view, prompt: $event }"
+  />
   <div
-    v-if="!view.selection && (!view.localMode || localPlan)"
+    v-if="!view.selection && (idea || localPlan)"
     class="dark flex flex-1 flex-col"
   >
     <section
       v-if="audioTitle"
       class="mx-auto w-full pt-1"
-      :class="localPlan ? 'max-w-[1160px] lg:my-auto' : 'max-w-xl sm:pt-10'"
+      :class="localPlan ? 'max-w-[1160px] lg:my-auto' : 'max-w-3xl pt-6'"
     >
+      <p
+        v-if="!localPlan"
+        class="ml-auto mb-6 w-fit max-w-[86%] rounded-3xl bg-[#193f76] px-5 py-3 wrap-anywhere text-white"
+      >
+        {{ audioTitle }} 선택
+      </p>
       <button
         type="button"
         :disabled="pending || waiting"
@@ -953,13 +984,11 @@ async function refreshVersions(version: string) {
           :direction="localPlan.selection.direction"
         />
         <div class="min-w-0" :class="{ 'lg:self-center': localPlan }">
-          <p v-if="!localPlan" class="mb-2 text-sm text-white/65">
-            {{ audioTitle }}
-          </p>
           <h1
             ref="musicHeading"
             tabindex="-1"
-            class="text-2xl font-semibold tracking-tight break-keep focus:outline-none! lg:text-[28px]"
+            class="font-semibold tracking-tight break-keep focus:outline-none!"
+            :class="localPlan ? 'text-2xl lg:text-[28px]' : 'text-lg'"
           >
             영상에 어떤 음악을 넣을까요?
           </h1>
@@ -1018,6 +1047,22 @@ async function refreshVersions(version: string) {
               있어요.
             </p>
           </template>
+          <PlanDirection
+            v-if="!view.localMode && idea"
+            v-model="direction"
+            show-hint
+            class="mt-5 w-full"
+            :disabled="pending || waiting"
+            :invalid="error === directionError"
+            @update:model-value="error === directionError && (error = '')"
+          />
+          <p
+            v-if="!localPlan"
+            class="mt-3 text-sm leading-relaxed text-zinc-400"
+          >
+            편집기를 열면 대본과 장면 이미지를 준비해요. OpenAI 사용료가 발생할
+            수 있어요.
+          </p>
           <div class="mt-4 flex justify-end sm:mt-6">
             <button
               type="button"
@@ -1048,45 +1093,5 @@ async function refreshVersions(version: string) {
         </div>
       </div>
     </section>
-    <template v-else
-      ><div v-if="error" role="alert" class="py-10 text-center">
-        <p>{{ error }}</p>
-        <button
-          v-if="!isTopicError(error)"
-          type="button"
-          class="mt-3 rounded-lg bg-white/10 px-4 py-2"
-          @click="
-            () => {
-              error = '';
-              attemptState = attemptState + 1;
-            }
-          "
-        >
-          다시 시도
-        </button>
-      </div>
-      <IdeaChooser
-        v-else
-        :prompt="view.prompt"
-        :ideas="ideas"
-        :picked="null"
-        @pick="idea = $event"
-    /></template>
-    <PlanDirection
-      v-if="!view.localMode && ideas"
-      v-model="direction"
-      class="mx-auto mt-auto w-full max-w-3xl pt-6"
-      :disabled="pending || waiting"
-      :invalid="error === directionError"
-      @update:model-value="error === directionError && (error = '')"
-    />
-    <div
-      v-else-if="!view.localMode && error"
-      class="mx-auto mt-auto w-full max-w-3xl pt-6"
-    >
-      <ChatComposer
-        :busy="pending || waiting || (!ideas && !isTopicError(error))"
-      />
-    </div>
   </div>
 </template>

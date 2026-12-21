@@ -169,13 +169,13 @@ watch(
     >
       <IdeaCard
         v-for="{ index, idea } in ideaCards"
-        :key="index"
+        :key="idea?.id ?? index"
         :idea="idea"
         :index="index"
         :numbered="numbered"
         :disabled="disabled || adding"
         :state="
-          !picked ? 'idle' : picked.kind === idea?.kind ? 'picked' : 'passed'
+          !picked ? 'idle' : picked.id === idea?.id ? 'picked' : 'passed'
         "
         @pick="emit('pick', $event)"
       />

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { studioEditorHref } from '#shared/studio';
 import type { RecentResult } from '#shared/types/recent';
 import ProjectLibrary from '~/components/home/ProjectLibrary.vue';
 import NewProject from '~/components/home/NewProject.vue';
@@ -19,25 +18,10 @@ const { data, refresh } = await useFetch('/api/recent', {
   query: { page: page.value, trash: initialTrash }
 });
 const unavailable: RecentResult = { kind: 'error' };
-const recent = computed(() =>
-  data.value?.kind === 'ready' && !initialTrash && !trash.value
-    ? data.value.items[0]
-    : null
-);
-const resume = computed(() =>
-  recent.value
-    ? {
-        title: recent.value.title,
-        href: recent.value.status
-          ? studioEditorHref(recent.value.id)
-          : '/flow/' + encodeURIComponent(recent.value.id)
-      }
-    : undefined
-);
 </script>
 <template>
   <div class="min-w-0">
-    <NewProject :guest="!data || data.kind === 'login'" :resume="resume" />
+    <NewProject :guest="!data || data.kind === 'login'" />
     <ProjectLibrary
       :initial="data ?? unavailable"
       :initial-page="page"

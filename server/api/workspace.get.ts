@@ -1,3 +1,4 @@
+import type { PlanningThread } from '#shared/planningThread';
 import type { StudioView } from '#shared/studio';
 import type { Idea } from '#shared/types/idea';
 import { topicNotice } from '#shared/prompt';
@@ -29,6 +30,7 @@ export default defineEventHandler(async (event) => {
       ? null
       : load<{
           ideas: Idea[] | null;
+          thread?: PlanningThread;
           topicIssue?: { code: string; suggestion?: string };
         }>(url).then(
           (flow) => ({ flow }),
@@ -45,6 +47,7 @@ export default defineEventHandler(async (event) => {
     return {
       view,
       ideas: flow?.ideas ?? null,
+      thread: flow?.thread ?? null,
       savedNotice: topicNotice(flow?.topicIssue)
     };
   } catch (error) {
