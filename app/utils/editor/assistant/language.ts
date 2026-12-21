@@ -6,7 +6,9 @@ import {
 import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
 import { at, cues, scenes, whole, type EditContext } from './context';
 import { musicTargets } from './music';
-import { mediaRequest, type Operation } from './media';
+import { mediaRequest } from './media';
+import { timingRequest } from './timing';
+import type { Operation } from './operation';
 import { recommendations } from './recommendations';
 
 // Match short navigation commands separately. Words inside a caption must never trigger a command.
@@ -306,6 +308,13 @@ function clause(
   )
     return [];
   if (quoted === undefined) {
+    const timing = timingRequest(
+      s,
+      ctx,
+      () => pointFor(s, ctx),
+      () => sceneFor(s, ctx)
+    );
+    if (timing) return [timing];
     const placement = mediaRequest(
       s,
       ctx,
@@ -333,6 +342,8 @@ function clause(
       throw Error('같은 제목의 장면이 여러 개예요. 장면 번호로 알려 주세요.');
     if (matches[0]) return [editAction('SEEK', at(matches[0].start))];
   }
+  if (/마커|책갈피/.test(s) && /지워|제거|없애|빼|삭제|옮겨|이동/.test(s))
+    return [];
   if (/표시해둬|마커|책갈피|표시남겨|표시해놔/.test(s))
     return [
       editAction('MARKER', at(pointFor(s, ctx)), null, quoted || '확인할 부분')

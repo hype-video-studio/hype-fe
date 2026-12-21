@@ -1,4 +1,4 @@
-import type { EditAction, FrameRange } from '#shared/edit-assistant';
+import type { FrameRange } from '#shared/edit-assistant';
 import {
   AUDIO_TRACKS,
   EDITOR_FPS as fps,
@@ -16,12 +16,11 @@ import {
 import { overlaps, type EditContext } from './context';
 
 // Project media identifiers never form part of the assistant's wire format.
-type MediaEdit = FrameRange &
+export type MediaEdit = FrameRange &
   (
     | { kind: 'VISUAL'; clip: VisualClip; remove: boolean }
     | { kind: 'SONG'; clip: AudioClip }
   );
-export type Operation = EditAction | MediaEdit;
 
 export class MediaRequired extends Error {
   constructor(
@@ -70,7 +69,7 @@ export function mediaRequest(
   s: string,
   ctx: EditContext,
   scope: (words: string) => FrameRange
-): Operation[] | undefined {
+): MediaEdit[] | undefined {
   const visual = names.test(s);
   const song = songs.test(s) && add.test(s) && !/다시켜|페이드|음소거/.test(s);
   if (!visual && !song) return;

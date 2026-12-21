@@ -14,7 +14,8 @@ import {
   LoaderCircle,
   X
 } from '@lucide/vue';
-import { MediaRequired, type Operation } from '~/utils/editor/assistant/media';
+import { MediaRequired } from '~/utils/editor/assistant/media';
+import type { Operation } from '~/utils/editor/assistant/operation';
 import { EDITOR_FPS as fps } from '#shared/studio-audio';
 import { picturePositions } from '#shared/studio-timeline';
 import { timecode } from '#shared/studio';

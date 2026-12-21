@@ -1,5 +1,5 @@
 import { computed, shallowRef, watch, type Ref } from 'vue';
-import type { Operation } from '~/utils/editor/assistant/media';
+import type { Operation } from '~/utils/editor/assistant/operation';
 import { EDITOR_FPS, TOTAL_FRAMES, sameAudioEdit } from '#shared/studio-audio';
 import { samePictureEdit } from '#shared/studio-timeline';
 import type { EditContext } from '~/utils/editor/assistant/context';

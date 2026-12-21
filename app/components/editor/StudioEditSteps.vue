@@ -26,7 +26,7 @@ function icon({ action }: EditStep) {
   if (action.kind === 'ORIGINAL') return Volume2;
   if (['VOLUME', 'MUTE', 'MUSIC_IN', 'MUSIC_OUT'].includes(action.kind))
     return Music2;
-  return action.kind === 'MARKER' ? Bookmark : Film;
+  return action.kind.includes('MARKER') ? Bookmark : Film;
 }
 function scope({ action: { start, end } }: EditStep) {
   if (start === 0 && end === TOTAL_FRAMES) return '영상 전체';

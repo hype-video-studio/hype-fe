@@ -1,6 +1,6 @@
 import { interpret } from './language';
 import type { EditContext } from './context';
-import type { Operation } from './media';
+import type { Operation } from './operation';
 
 // Match only a complete approval sentence. Captions containing these words are ordinary text.
 export function subsetFor(request: string) {
@@ -22,7 +22,7 @@ export function subsetFor(request: string) {
           ? kind === 'ORIGINAL'
           : /사진|동영상/.test(category)
             ? kind === 'VISUAL'
-            : kind === 'FADE_IN' || kind === 'FADE_OUT';
+            : kind === 'FADE_IN' || kind === 'FADE_OUT' || kind === 'ROLL';
     return selected === keep;
   };
 }

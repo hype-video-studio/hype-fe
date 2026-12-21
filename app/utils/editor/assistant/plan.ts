@@ -14,7 +14,9 @@ import {
   splitPicture
 } from '#shared/studio-timeline';
 import { cues, seconds, type EditContext, type EditState } from './context';
-import { editMedia, type Operation } from './media';
+import { editMedia } from './media';
+import { editTiming } from './timing';
+import type { Operation } from './operation';
 import { editMusic } from './music';
 
 export type EditStep = {
@@ -123,6 +125,7 @@ function replaceText(
 }
 
 function perform(context: EditContext, action: Operation, id: () => string) {
+  if ('delta' in action) return editTiming(context, action);
   if (action.kind === 'VISUAL' || action.kind === 'SONG')
     return editMedia(context, action, id);
   validate(action);
@@ -268,10 +271,12 @@ export function buildPlan(
   if (
     actions.length > 8 ||
     (actions.length > 1 &&
-      actions.some((a) => ['MOVE', 'SPLIT', 'SEEK'].includes(a.kind)))
+      actions.some((a) => ['MOVE', 'SPLIT', 'SEEK', 'ROLL'].includes(a.kind)))
   )
     throw Error(
-      '장면 순서를 바꾸거나 나눌 때는 그 작업부터 하나씩 요청해 주세요.'
+      actions.length > 8
+        ? '한 번에 편집할 수 있는 항목은 최대 8개예요. 요청을 나눠 주세요.'
+        : '장면을 나누거나 경계, 순서, 재생 위치를 바꿀 때는 하나씩 요청해 주세요.'
     );
   let state: EditState = { picture: context.picture, audio: context.audio };
   const steps: EditStep[] = [];

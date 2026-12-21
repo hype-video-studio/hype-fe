@@ -456,3 +456,49 @@ describe('conversational review and navigation', () => {
     expect(controlFor(request)).toBe(command);
   });
 });
+describe('manual timeline operations reached through chat', () => {
+  it('moves, splits and restores captions with the same validation as the caption form', () => {
+    const ctx = fixture();
+    ctx.picture.captions = [
+      { startFrame: 48, endFrame: 120, text: '하나' },
+      { startFrame: 130, endFrame: 200, text: '둘' }
+    ];
+    expect(ask('이 자막을 0.5초 앞당겨 줘', ctx).picture.captions).toEqual([
+      { startFrame: 36, endFrame: 108, text: '하나' },
+      ctx.picture.captions[1]
+    ]);
+    expect(
+      ask('모든 자막을 두 프레임 뒤로 옮겨 줘', ctx).picture.captions?.map(
+        (c) => c.startFrame
+      )
+    ).toEqual([50, 132]);
+    expect(() => ask('이 자막을 1초 뒤로 밀어 줘', ctx)).toThrow(/겹쳐/);
+    expect(ask('자막을 3초에서 나눠줘', ctx).picture.captions).toEqual([
+      { startFrame: 48, endFrame: 72, text: '하나' },
+      { startFrame: 72, endFrame: 120, text: '하나' },
+      ctx.picture.captions[1]
+    ]);
+    expect(ask('자동 자막 복원해 줘', ctx).picture.captions).toBeNull();
+    expect(ctx.picture.captions).toHaveLength(2);
+  });
+  it('rolls contiguous shot boundaries without losing frames or clamping the request', () => {
+    const plan = ask('첫 장면의 끝을 한 프레임 앞당겨 줘');
+    expect(plan.picture.clips).toMatchObject([
+      { sourceOutFrame: 359 },
+      { sourceInFrame: 359, sourceOutFrame: 720 }
+    ]);
+    expect(() => ask('첫 장면 경계를 16초 뒤로 옮겨줘')).toThrow(/경계/);
+    expect(() => ask('마지막 장면 경계를 1초 뒤로')).toThrow(/경계/);
+  });
+  it('removes only a precisely targeted marker, never creating one for delete', () => {
+    const ctx = fixture();
+    ctx.picture = ask('5초에 “확인해 볼 곳” 마커 넣어 줘', ctx).picture;
+    expect(ctx.picture.markers).toEqual([
+      { frame: 120, label: '확인해 볼 곳' }
+    ]);
+    expect(ask('5초 마커 지워줘', ctx).picture.markers).toEqual([]);
+    expect(() => ask('1초 마커 삭제해줘', ctx)).toThrow(/없어요/);
+    expect(() => ask('마커 전체 지워줘', ctx)).toThrow(/하나씩/);
+    expect(ctx.picture.markers).toHaveLength(1);
+  });
+});
