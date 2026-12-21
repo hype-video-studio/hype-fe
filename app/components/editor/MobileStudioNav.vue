@@ -6,12 +6,14 @@ import {
   Captions,
   Monitor,
   GalleryHorizontalEnd,
+  MessageCircleMore,
   ScrollText
 } from '@lucide/vue';
 export type MobileTool =
-  'viewer' | 'script' | 'timeline' | 'caption' | 'audio' | 'media';
+  'viewer' | 'chat' | 'script' | 'timeline' | 'caption' | 'audio' | 'media';
 const props = defineProps<{
   current: MobileTool;
+  conversation?: boolean;
   captions: boolean;
   audio: boolean;
   dirtyCaption: boolean;
@@ -25,7 +27,14 @@ const items = computed(
     [
       { key: 'viewer', icon: Monitor, label: '뷰어' },
       {
+        key: 'chat',
+        icon: MessageCircleMore,
+        label: '대화',
+        hide: !props.conversation
+      },
+      {
         key: 'script',
+        hide: props.conversation,
         icon: ScrollText,
         label: '대본',
         dirty: props.dirtyScript
@@ -64,7 +73,9 @@ const items = computed(
         v-if="!('hide' in item && item.hide)"
         type="button"
         :aria-label="item.label"
-        :aria-pressed="current === item.key"
+        :aria-pressed="
+          current === item.key || (item.key === 'chat' && current === 'script')
+        "
         class="relative grid min-h-14 min-w-0 flex-1 content-center justify-items-center gap-1 border-t-2 border-transparent text-xs font-semibold text-zinc-300 aria-pressed:border-blue-300 aria-pressed:bg-[#2c2c2e] aria-pressed:text-white"
         @click="$emit('open', item.key)"
       >

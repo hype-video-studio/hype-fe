@@ -26,6 +26,8 @@ const props = defineProps<{
   url: string;
   desktop: boolean;
   localMode?: boolean;
+  reviewing?: boolean;
+  production?: boolean;
   videoPlan?: VideoPlan | null;
   draggingTimelineMedia: boolean;
   storyboardScope: string;
@@ -70,10 +72,18 @@ const {
   removeVisual
 } = props.visuals;
 const undoLabel = computed(() =>
-  historyTrack.value === 'audio' ? '음악 편집 실행 취소' : '영상 편집 실행 취소'
+  props.timeline.pairedHistory.value === 'undo'
+    ? '영상과 음악 편집 실행 취소'
+    : historyTrack.value === 'audio'
+      ? '음악 편집 실행 취소'
+      : '영상 편집 실행 취소'
 );
 const redoLabel = computed(() =>
-  historyTrack.value === 'audio' ? '음악 편집 다시 실행' : '영상 편집 다시 실행'
+  props.timeline.pairedHistory.value === 'redo'
+    ? '영상과 음악 편집 다시 실행'
+    : historyTrack.value === 'audio'
+      ? '음악 편집 다시 실행'
+      : '영상 편집 다시 실행'
 );
 const zoom = shallowRef(1);
 const timelineRuler = shallowRef<HTMLInputElement | null>(null);
@@ -99,6 +109,12 @@ async function setTimelineZoom(step: number) {
       viewport.clientWidth / 2
   );
 }
+defineExpose({
+  setTimelineZoom,
+  setSnap(enabled: boolean) {
+    snap.value = enabled;
+  }
+});
 function seekRuler(event: Event) {
   // Native range keyboard events must advance one frame even near a snap point.
   if (pointerScrub.value) return;
@@ -258,7 +274,9 @@ function timelineFrame(frame: number) {
           class="min-h-8 rounded px-1.5 text-xs font-medium sm:px-2 text-(--edit-accent) hover:bg-white/10 focus-visible:outline-(--edit-accent) disabled:text-(--edit-secondary) disabled:opacity-60"
           title="타임라인 편집 저장"
           aria-live="polite"
-          :disabled="timelineBusy || (!canSavePicture && !canSaveAudio)"
+          :disabled="
+            reviewing || timelineBusy || (!canSavePicture && !canSaveAudio)
+          "
           @click="saveTimeline"
         >
           {{
@@ -285,6 +303,7 @@ function timelineFrame(frame: number) {
     >
       <div class="relative">
         <div
+          data-time-scale
           class="relative flex h-7 justify-between border-b border-(--edit-separator) text-[10px] text-(--edit-secondary)"
         >
           <span
@@ -320,6 +339,7 @@ function timelineFrame(frame: number) {
         <StudioPictureLane
           v-if="pictureTimeline.view"
           :timeline="pictureTimeline"
+          :production="production"
           v-model:selected="selectedPicture"
           :busy="timelineBusy"
           :frame="audioFrame"
@@ -383,7 +403,9 @@ function timelineFrame(frame: number) {
                   ? '꺼짐'
                   : pictureTimeline.draft?.captions != null
                     ? '직접 편집'
-                    : '자동'
+                    : production && !captionTrack.length
+                      ? '없음'
+                      : '자동'
               }}
             </span>
             <button
@@ -396,10 +418,23 @@ function timelineFrame(frame: number) {
             </button>
           </div>
           <ol
+            data-caption-lane
             class="relative h-7 rounded-sm border border-(--edit-separator)"
             @dragover="allowCaptionDrop"
             @drop="dropCaption"
           >
+            <li
+              v-if="production && !captionTrack.length && captionsEnabled"
+              class="h-full"
+            >
+              <button
+                type="button"
+                class="flex h-full w-full cursor-pointer items-center rounded px-2 text-[11px] text-[#cfbfe9] hover:bg-violet-400/10"
+                @click="emit('openCaptions')"
+              >
+                ＋ 자막 추가
+              </button>
+            </li>
             <li
               v-for="cue in captionTrack"
               :key="cue.startFrame"

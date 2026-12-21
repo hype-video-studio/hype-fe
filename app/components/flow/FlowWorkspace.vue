@@ -490,6 +490,7 @@ function showVersion(version: string) {
     ><output v-if="!editing">편집 화면을 여는 중이에요.</output
     ><StudioEditor
       v-else
+      :flow-id="id"
       :url="url"
       :view="view"
       :script="view.script"

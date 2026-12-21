@@ -4,6 +4,19 @@ const desktopColumns = [
   { defaultSize: '34%', minSize: 90 },
   { defaultSize: '47%', minSize: 280 }
 ];
+export const conversationColumns = [
+  { defaultSize: '22%', minSize: 215 },
+  { defaultSize: '49%', minSize: 300 },
+  { defaultSize: '29%', minSize: 320 }
+];
+export const focusedColumns = [
+  { defaultSize: '26%', minSize: 215 },
+  { defaultSize: '74%', minSize: 300 }
+];
+export const conversationRows = [
+  { defaultSize: '68%', minSize: 300 },
+  { defaultSize: '32%', minSize: 216 }
+];
 const mobileColumns = [
   { defaultSize: '40%', minSize: 100 },
   { defaultSize: '60%', minSize: 90 }

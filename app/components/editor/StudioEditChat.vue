@@ -1,0 +1,654 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, shallowRef, watch } from 'vue';
+import {
+  ArrowUp,
+  ArrowUpRight,
+  Check,
+  Captions,
+  Film,
+  Lightbulb,
+  Music2,
+  PlayCircle,
+  Sparkles,
+  Undo2,
+  LoaderCircle,
+  X
+} from '@lucide/vue';
+import {
+  editAction,
+  type EditAction,
+  type FrameRange
+} from '#shared/edit-assistant';
+import { EDITOR_FPS as fps } from '#shared/studio-audio';
+import { timecode } from '#shared/studio';
+import { useEditProposals } from '~/composables/editor/useEditProposals';
+import { useEditSuggestions } from '~/composables/editor/useEditSuggestions';
+import type { StudioTimeline } from '~/composables/editor/useStudioTimeline';
+import type { StudioPlayback } from '~/composables/editor/useStudioPlayback';
+import type { EditPlan } from '~/utils/editor/assistant/plan';
+import {
+  controlFor,
+  interpret,
+  NeedCaption,
+  type Control
+} from '~/utils/editor/assistant/language';
+import type { EditContext } from '~/utils/editor/assistant/context';
+import StudioEditGuide from './StudioEditGuide.vue';
+import StudioEditSteps from './StudioEditSteps.vue';
+
+const props = defineProps<{
+  url: string;
+  timeline: StudioTimeline;
+  playback: StudioPlayback;
+  title: string;
+  desktop: boolean;
+  visible: boolean;
+}>();
+const emit = defineEmits<{ tool: [command: Control]; watchVideo: [] }>();
+const preview = defineModel<EditPlan | null>('proposal', { required: true });
+const guide = shallowRef<InstanceType<typeof StudioEditGuide>>();
+const guideIndex = shallowRef(-1);
+const partial = shallowRef<EditPlan | null>(null);
+const proposal = shallowRef<EditPlan | null>(null);
+watch([proposal, partial], () => {
+  preview.value = proposal.value ? (partial.value ?? proposal.value) : null;
+});
+const before = defineModel<boolean>('before', { required: true });
+const {
+  audioEditor: audio,
+  pictureTimeline: picture,
+  canSaveAudio,
+  canSavePicture
+} = props.timeline;
+const { playing, togglePlayback, stopPlayback } = props.playback;
+const { options, asking, checking, load, request } = useEditSuggestions(
+  props.url
+);
+const messages = shallowRef<{ user: boolean; text: string }[]>([]);
+const input = ref('');
+const field = shallowRef<HTMLTextAreaElement>();
+const scroll = shallowRef<HTMLElement>();
+const examplesOpen = shallowRef(false);
+const confirmAi = shallowRef(false);
+const followup = shallowRef<{ range: FrameRange; base: EditContext } | null>(
+  null
+);
+const retry = shallowRef('');
+const {
+  review,
+  frame,
+  blocked,
+  context,
+  current,
+  inspect,
+  suggest,
+  toggle,
+  cancel,
+  apply,
+  history,
+  canUndo
+} = useEditProposals(
+  props.timeline,
+  props.playback,
+  proposal,
+  before,
+  feedback
+);
+const active = computed(() =>
+  picture.positions.findIndex((p) => frame.value < p.endFrame)
+);
+const cutTitle = computed(() => {
+  const current = picture.positions[active.value];
+  return current
+    ? picture.view?.sourceCuts[current.clip.cutIndex]?.title
+    : undefined;
+});
+const examples = computed(() => {
+  const title = (props.title || cutTitle.value || '여행의 시작')
+    .replace(/[“”"'‘’]/g, '')
+    .slice(0, 36);
+  const cuts = picture.positions;
+  return [
+    { icon: Captions, text: `첫 3초에 “${title}” 넣어 줘` },
+    ...(audio.draft.clips.length
+      ? [{ icon: Music2, text: '이 장면에서 음악을 조금 줄여 줘' }]
+      : [{ icon: Music2, text: '음악 탭 열어 줘' }]),
+    {
+      icon: Film,
+      text:
+        cuts.length > 1
+          ? '장면 전환을 부드럽게 해 줘'
+          : '마지막에 화면이 서서히 어두워지게 해 줘'
+    }
+  ];
+});
+
+function feedback(text: string, user = false) {
+  messages.value = [...messages.value.slice(-19), { text, user }];
+}
+async function bottom() {
+  await nextTick();
+  const el = scroll.value;
+  if (el) el.scrollTop = el.scrollHeight;
+}
+watch([messages, review, examplesOpen, confirmAi, () => props.visible], bottom);
+watch([before, playing], () => guide.value?.stop());
+watch(
+  () => review.value?.all,
+  () => guide.value?.stop(),
+  { flush: 'sync' }
+);
+watch([() => picture.draft, () => audio.draft], () => {
+  followup.value = null;
+  retry.value = '';
+  confirmAi.value = false;
+});
+function showVideo(position: number, play = false) {
+  guide.value?.stop();
+  inspect(position);
+  emit('watchVideo');
+  if (play) togglePlayback();
+}
+function dismiss() {
+  const staged = !!review.value || !!followup.value;
+  cancel();
+  followup.value = null;
+  confirmAi.value = false;
+  feedback(staged ? '적용하지 않고 취소했어요.' : '진행 중인 제안이 없어요.');
+}
+
+async function run(command: Control) {
+  guide.value?.stop();
+  if (command === 'apply') {
+    apply();
+    return;
+  }
+  if (command === 'cancel') {
+    dismiss();
+    return;
+  }
+  if (command === 'help') {
+    examplesOpen.value = true;
+    feedback(
+      '장면 번호나 시간과 함께 원하는 변화를 적어 주세요. 다음 예시를 눌러 볼 수도 있어요.'
+    );
+    return;
+  }
+  if (command === 'undo' || command === 'redo') {
+    history(command === 'redo');
+    return;
+  }
+  if (command === 'play' || command === 'pause') {
+    if (command === 'play' && !playing.value) togglePlayback();
+    if (command === 'pause') stopPlayback();
+    if (command === 'play') emit('watchVideo');
+    return;
+  }
+  if (command === 'preview' || command === 'before' || command === 'after') {
+    const first = proposal.value?.steps[0];
+    if (!first) {
+      feedback('먼저 편집하고 싶은 내용을 알려 주세요.');
+      return;
+    }
+    before.value = command === 'before';
+    showVideo(first.frame, command === 'preview');
+    return;
+  }
+  if (command === 'save' || command === 'export') {
+    if (review.value) {
+      feedback('먼저 제안에서 원하는 항목을 적용하거나 취소해 주세요.');
+      return;
+    }
+    if (blocked.value) {
+      feedback(blocked.value);
+      return;
+    }
+    if (command === 'export') {
+      props.timeline.reviewExport();
+      return;
+    }
+    if (!canSaveAudio.value && !canSavePicture.value) {
+      feedback('이미 저장된 상태예요.');
+      return;
+    }
+    const hadPicture = canSavePicture.value;
+    await props.timeline.saveTimeline();
+    const failure = picture.error || audio.error;
+    if (failure || picture.dirty || audio.dirty)
+      feedback(
+        (hadPicture && !picture.dirty && audio.dirty
+          ? '화면은 저장됐고 음악은 초안에 남아 있어요. '
+          : '') + (failure || '저장 상태를 확인해 주세요.')
+      );
+    else feedback('이 프로젝트에 변경 내용을 저장했어요.');
+    return;
+  }
+  emit('tool', command);
+}
+
+function revise(message: string, base: EditContext) {
+  const editing = review.value;
+  const previous =
+    editing?.selected.map((i) => editing.all.steps[i]!.action) ?? [];
+  const volume = previous.find((a) => a.kind === 'VOLUME');
+  const short = message.replace(/\s/g, '').replace(/^아니[,，]?/, '');
+  if (
+    volume &&
+    /^(?:(?:음악|배경음악)(?:은|을)?)?(?:(?:조금|살짝)?더(?:작게|크게|낮춰|줄여|키워)|\d+%)(?:로|만|해|줘|요|해줘)*$/.test(
+      short
+    )
+  ) {
+    const amount = short.match(/(\d+)%/);
+    const value = amount
+      ? Number(amount[1])
+      : Math.max(
+          0,
+          Math.min(100, volume.value! + (/크게|키워/.test(short) ? 5 : -5))
+        );
+    return previous.map((a) => (a === volume ? { ...a, value } : a));
+  }
+  const actions = interpret(message, base);
+  if (!actions.length || !previous.length) return actions;
+  if (/^(?:그리고|추가로|거기에|또\s)/.test(message))
+    return [...previous, ...actions];
+  return actions;
+}
+
+async function send(text = input.value, ai = false) {
+  const message = text.trim();
+  if (!message || asking.value || message.length > 800) return;
+  const command = ai ? undefined : controlFor(message);
+  const answering = followup.value;
+  if (blocked.value && !command) {
+    feedback(blocked.value);
+    return;
+  }
+  input.value = '';
+  retry.value = '';
+  examplesOpen.value = false;
+  confirmAi.value = false;
+  feedback(message, true);
+  try {
+    if (command && (!answering || command === 'cancel')) {
+      await run(command);
+      return;
+    }
+    const base = answering?.base ?? context();
+    if (!current(base)) {
+      followup.value = null;
+      feedback('편집이 바뀌었어요. 어느 장면인지 다시 알려 주세요.');
+      return;
+    }
+    let actions: EditAction[];
+    if (answering) {
+      actions = [editAction('CAPTION', answering.range, null, message)];
+      followup.value = null;
+    } else if (ai) {
+      const response = await request(message, base);
+      if (!response) return;
+      if (response.question) {
+        feedback(response.question);
+        return;
+      }
+      actions = response.actions;
+    } else {
+      try {
+        actions = revise(message, base);
+      } catch (error) {
+        if (!(error instanceof NeedCaption)) throw error;
+        cancel();
+        followup.value = { base, range: error.range };
+        feedback(error.message);
+        return;
+      }
+    }
+    if (!actions.length) {
+      retry.value = message;
+      feedback(
+        '어디를 어떻게 바꿀지 조금 더 알려 주세요. “마지막 장면 음악을 줄여 줘”처럼 말해 보세요.'
+      );
+      return;
+    }
+    suggest(base, actions);
+    if (actions[0]?.kind === 'SEEK') emit('watchVideo');
+  } catch (error) {
+    feedback(
+      error instanceof Error
+        ? error.message
+        : '편집 내용을 확인할 수 없어요. 다시 시도해 주세요.'
+    );
+  }
+}
+function enter(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229 || event.shiftKey) return;
+  event.preventDefault();
+  if (!confirmAi.value) void send();
+}
+async function openAi() {
+  if (!input.value.trim() && retry.value) input.value = retry.value;
+  stopPlayback();
+  confirmAi.value = true;
+  await load();
+  if (!confirmAi.value) return;
+  if (!options.value?.remaining) {
+    confirmAi.value = false;
+    feedback(
+      options.value
+        ? '오늘의 AI 제안 횟수를 모두 썼어요. 이 기기에서 편집은 계속할 수 있어요.'
+        : '지금은 AI 제안에 연결할 수 없어요. 입력한 내용은 전송하지 않았어요. 예시를 선택하거나 직접 편집해 주세요.'
+    );
+    return;
+  }
+  await nextTick();
+  field.value?.focus();
+}
+</script>
+<template>
+  <div class="flex min-h-0 flex-1 flex-col" data-edit-chat>
+    <div
+      ref="scroll"
+      data-edit-log
+      class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 text-sm leading-relaxed break-keep [scrollbar-width:thin]"
+    >
+      <div v-if="!messages.length" data-intro class="space-y-2">
+        <p
+          class="flex items-center gap-1.5 text-[13px] font-semibold text-[#99ceff]"
+        >
+          <Sparkles :size="15" aria-hidden="true" /> Hype
+        </p>
+        <p class="text-[15px] font-medium">어떤 부분을 다듬을까요?</p>
+        <p class="text-[13px] leading-relaxed text-zinc-300">
+          원하는 장면과 바꿀 내용을 편하게 적어 주세요. 적용하기 전에 영상으로
+          확인할 수 있어요.
+        </p>
+      </div>
+      <div
+        role="log"
+        aria-label="편집 대화 내역"
+        class="space-y-3 empty:hidden"
+      >
+        <div
+          v-for="(message, index) in messages"
+          :key="index"
+          class="wrap-anywhere whitespace-pre-line"
+          :class="
+            message.user
+              ? 'ms-auto w-fit max-w-[92%] rounded-2xl rounded-br-sm bg-[#213f63] px-3.5 py-2.5 text-slate-50'
+              : 'space-y-1 text-zinc-100'
+          "
+        >
+          <p
+            v-if="!message.user"
+            class="flex items-center gap-1.5 text-[13px] font-semibold text-[#99ceff]"
+          >
+            <Sparkles :size="15" aria-hidden="true" /> Hype
+          </p>
+          <span v-else class="sr-only">내 요청</span>{{ message.text }}
+        </div>
+        <p v-if="asking" class="flex items-center gap-2 text-zinc-300">
+          <LoaderCircle
+            :size="15"
+            class="animate-spin motion-reduce:animate-none"
+          />편집 제안을 만들고 있어요.
+        </p>
+      </div>
+      <StudioEditSteps
+        v-if="review"
+        :steps="review.all.steps"
+        :active="guideIndex"
+        :selected="review.selected"
+        :disabled="!!blocked || asking"
+        @toggle="
+          guide?.stop();
+          toggle($event);
+        "
+        @inspect="showVideo"
+      />
+      <div
+        v-if="(!messages.length || examplesOpen) && !followup && !confirmAi"
+        class="space-y-2"
+        role="group"
+        aria-label="편집 요청 예시"
+      >
+        <button
+          v-for="example in examples"
+          :key="example.text"
+          type="button"
+          :disabled="!!blocked || asking"
+          class="group flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2.5 text-left text-[13px] leading-5 text-slate-100 hover:border-[#80bbff]/50 hover:bg-[#23364d] disabled:cursor-default disabled:opacity-60"
+          @click="send(example.text)"
+        >
+          <component
+            :is="example.icon"
+            :size="16"
+            aria-hidden="true"
+            class="shrink-0 text-[#95caff]"
+          />
+          <span class="flex-1 wrap-anywhere">{{ example.text }}</span>
+          <ArrowUpRight
+            :size="14"
+            class="shrink-0 text-zinc-400 group-hover:text-white"
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+      <div v-if="retry" class="flex flex-wrap items-center gap-2">
+        <button
+          class="rounded-lg border border-white/15 p-2 text-xs text-sky-200"
+          type="button"
+          @click="
+            input = retry;
+            field?.focus();
+          "
+        >
+          요청 고치기
+        </button>
+        <button
+          v-if="!confirmAi && !checking"
+          class="rounded-lg border border-white/15 p-2 text-xs text-sky-200"
+          type="button"
+          @click="openAi"
+        >
+          AI로 해석하기
+        </button>
+      </div>
+    </div>
+    <div class="shrink-0 space-y-2 px-3 pb-3 pt-1">
+      <div
+        class="flex items-center justify-between gap-1 text-xs text-zinc-400"
+        data-guide-toolbar
+      >
+        <span
+          v-if="guideIndex >= 0 && review"
+          role="status"
+          class="truncate font-medium text-[#a3d5ff]"
+          >{{ guideIndex + 1 }}/{{ review.all.steps.length }} ·
+          {{ review.all.steps[guideIndex]?.title }}</span
+        >
+        <span v-else class="truncate ps-1">{{
+          confirmAi
+            ? '전송 전 확인'
+            : asking
+              ? 'AI 제안 요청 중'
+              : '이 기기에서 해석'
+        }}</span>
+        <StudioEditGuide
+          ref="guide"
+          :plan="review?.all ?? null"
+          :base="review?.base"
+          :visible="visible"
+          :desktop="desktop"
+          v-model:showing="partial"
+          v-model:index="guideIndex"
+          @inspect="inspect"
+        />
+      </div>
+      <p v-if="blocked && !asking" class="text-xs text-zinc-300" role="status">
+        {{ blocked }}
+      </p>
+      <div v-if="review" class="flex flex-wrap items-center gap-1 text-xs">
+        <button
+          type="button"
+          class="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-1.5 font-medium text-[#a2d0ff] hover:bg-white/5 disabled:opacity-45"
+          :disabled="!proposal || !!blocked || asking"
+          @click="run('preview')"
+        >
+          <PlayCircle :size="15" aria-hidden="true" />미리 재생
+        </button>
+        <button
+          type="button"
+          class="ml-auto min-h-9 cursor-pointer rounded-lg border border-white/15 px-2.5 text-zinc-200 hover:bg-white/10"
+          :disabled="asking"
+          @click="dismiss"
+        >
+          취소
+        </button>
+        <button
+          type="button"
+          class="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg bg-[#0876e5] px-3 font-semibold text-white hover:bg-[#0067cc] disabled:cursor-default disabled:opacity-45"
+          :disabled="
+            guideIndex >= 0 || !!blocked || !proposal?.steps.length || asking
+          "
+          @click="apply"
+        >
+          <Check :size="15" aria-hidden="true" />{{ review.selected.length }}개
+          적용
+        </button>
+      </div>
+      <div
+        v-else-if="followup"
+        class="flex items-center justify-between text-xs text-sky-200"
+      >
+        <span
+          >{{ timecode(Math.floor(followup.range.start / fps)) }} –
+          {{ timecode(Math.floor(followup.range.end / fps)) }} 자막 입력</span
+        ><button type="button" class="px-2 py-1" @click="dismiss">취소</button>
+      </div>
+      <div
+        v-else-if="canUndo && messages.length && !confirmAi"
+        class="flex items-center justify-end gap-3 text-xs text-[#9bcfff]"
+      >
+        <button
+          type="button"
+          class="inline-flex min-h-8 cursor-pointer items-center gap-1"
+          :disabled="!!blocked || asking"
+          @click="history(false)"
+        >
+          <Undo2 :size="14" aria-hidden="true" />되돌리기
+        </button>
+        <button
+          v-if="canSavePicture || canSaveAudio"
+          type="button"
+          class="min-h-8 cursor-pointer rounded-lg border border-white/15 px-2"
+          :disabled="!!blocked || asking"
+          @click="run('save')"
+        >
+          프로젝트에 저장
+        </button>
+      </div>
+      <div
+        v-if="confirmAi && options"
+        class="rounded-xl bg-[#263243] p-3 text-xs leading-5 text-slate-200"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <strong>AI 제안 · 오늘 {{ options.remaining }}회 남음</strong>
+          <button
+            aria-label="AI 제안 닫기"
+            type="button"
+            @click="confirmAi = false"
+          >
+            <X :size="16" />
+          </button>
+        </div>
+        <p>
+          이번 요청, 장면 제목·시간, 현재 자막과 음악 설정을 OpenAI에 보냅니다.
+          서버의 API 사용료가 발생할 수 있어요.
+        </p>
+        <button
+          type="button"
+          class="mt-2 min-h-9 w-full rounded-md bg-slate-100 px-2 font-semibold text-zinc-950 disabled:opacity-50"
+          :disabled="!!blocked || !input.trim() || asking || !options.remaining"
+          @click="send(input, true)"
+        >
+          이번 요청만 보내기
+        </button>
+      </div>
+      <div
+        class="rounded-2xl border border-[#474b55] bg-[#25262d] p-2.5 focus-within:border-[#79baff]"
+      >
+        <textarea
+          ref="field"
+          v-model="input"
+          aria-label="편집 요청"
+          :placeholder="
+            followup
+              ? '영상에 넣을 문구를 적어 주세요'
+              : review
+                ? '더 바꾸거나 “적용해 줘”라고 해 보세요'
+                : '예: 이 장면에서 음악을 조금 줄여 줘'
+          "
+          class="block min-h-11 w-full resize-none bg-transparent px-1 py-0.5 text-sm leading-5 placeholder:text-[#a6abb7] focus-visible:!outline-none"
+          rows="2"
+          maxlength="800"
+          :disabled="asking"
+          @keydown.enter="enter"
+          @keydown.esc="
+            confirmAi ? (confirmAi = false) : (examplesOpen = false)
+          "
+        />
+        <div class="mt-1.5 flex items-center gap-1.5">
+          <button
+            type="button"
+            class="inline-flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg bg-sky-400/10 px-2 text-xs text-[#a3d5ff] disabled:opacity-60"
+            :disabled="!cutTitle"
+            :title="cutTitle"
+            @click="emit('tool', 'cut')"
+          >
+            <Film :size="13" class="shrink-0" aria-hidden="true" /><span
+              class="truncate"
+              >{{
+                active >= 0 ? active + 1 + ' · ' + cutTitle : '장면 불러오는 중'
+              }}</span
+            >
+          </button>
+          <button
+            v-if="messages.length && !followup"
+            type="button"
+            class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1 text-xs text-zinc-300 hover:bg-white/10"
+            :aria-pressed="examplesOpen"
+            @click="examplesOpen = !examplesOpen"
+          >
+            <Lightbulb :size="13" aria-hidden="true" />예시
+          </button>
+          <button
+            v-if="!followup"
+            type="button"
+            :disabled="asking || checking"
+            class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1 text-xs text-zinc-300 hover:bg-white/10 disabled:opacity-50"
+            :aria-expanded="confirmAi"
+            title="원하는 요청만 AI로 제안 받기"
+            @click="confirmAi ? (confirmAi = false) : openAi()"
+          >
+            <LoaderCircle
+              v-if="checking"
+              class="animate-spin motion-reduce:animate-none"
+              :size="13"
+              aria-hidden="true"
+            /><Sparkles v-else :size="13" aria-hidden="true" />{{
+              checking ? '확인 중' : 'AI 제안'
+            }}
+          </button>
+          <button
+            aria-label="편집 요청 보내기"
+            type="button"
+            class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-white text-[#101013] disabled:cursor-default disabled:bg-[#494e5a] disabled:text-zinc-300"
+            :disabled="!input.trim() || asking || confirmAi"
+            @click="send()"
+          >
+            <ArrowUp :size="18" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>

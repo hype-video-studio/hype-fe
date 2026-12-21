@@ -4,7 +4,7 @@ import type { PictureTimeline } from './usePictureTimeline';
 export function usePicturePreview(
   url: () => string,
   query: () => string,
-  timeline: PictureTimeline
+  timeline: Pick<PictureTimeline, 'draft' | 'needsRender'>
 ) {
   const render = shallowRef<{ signature: string; id: string } | null>(null);
   const preparing = shallowRef(false);

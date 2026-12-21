@@ -20,7 +20,7 @@ const props = defineProps<{
   photos: StudioPhotos;
   versions: StudioVersions;
   visuals: StudioVisuals;
-  audioEditor: AudioEditor;
+  audioEditor: Pick<AudioEditor, 'draft'>;
   pictureTimeline: PictureTimeline;
   url: string;
   view: StudioView;
@@ -30,10 +30,16 @@ const props = defineProps<{
   storyboardTime: number;
   preparing: boolean;
   captionTools: boolean;
+  reviewing?: boolean;
   caption?: string;
   hasCaptions: boolean;
 }>();
-const emit = defineEmits<{ openCaptions: []; downloadCaptions: [] }>();
+const emit = defineEmits<{
+  openCaptions: [];
+  downloadCaptions: [];
+  returnToChat: [];
+}>();
+const before = defineModel<boolean>('before', { required: true });
 const captionVisible = defineModel<boolean>('captionVisible', {
   required: true
 });
@@ -73,9 +79,52 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
 </script>
 <template>
   <div class="flex h-11 shrink-0 items-center gap-2 px-4">
-    <h2 class="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold">
+    <template v-if="reviewing">
+      <span
+        v-if="desktop"
+        class="mr-auto min-w-0 truncate text-xs font-medium text-[#9dceff]"
+        >적용 전 미리보기</span
+      >
+      <div
+        class="inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-black/30 p-0.5 text-xs"
+        role="group"
+        aria-label="변경 비교"
+      >
+        <button
+          v-for="option in [
+            { value: true, label: '변경 전' },
+            { value: false, label: '변경 후' }
+          ]"
+          :key="option.label"
+          :aria-pressed="option.value === before"
+          type="button"
+          class="min-h-7 cursor-pointer rounded-md px-2.5 text-zinc-300 hover:text-white aria-pressed:bg-white/15 aria-pressed:text-white"
+          @click="before = option.value"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+      <button
+        v-if="!desktop"
+        type="button"
+        class="ml-auto shrink-0 rounded-md bg-[#006de2] px-3 text-xs font-semibold"
+        @click="emit('returnToChat')"
+      >
+        대화로 돌아가기
+      </button>
+    </template>
+    <h2
+      v-else
+      class="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold"
+    >
       <Monitor :size="15" class="shrink-0" />
-      <span class="shrink-0 whitespace-nowrap">뷰어</span>
+      <span class="shrink-0 whitespace-nowrap">{{
+        view.production ? '미리보기' : '뷰어'
+      }}</span><span
+        v-if="view.production && desktop"
+        class="font-normal text-(--edit-secondary)"
+        >9:16</span
+      >
       <span
         v-if="!desktop && cuts[complete ? active : previewPhoto]?.place"
         class="ml-auto min-w-0 truncate font-normal text-(--edit-secondary)"
@@ -83,7 +132,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
       >
     </h2>
     <button
-      v-if="captionTools && desktop"
+      v-if="captionTools && desktop && !reviewing"
       type="button"
       class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-sky-400/10 px-2 text-[13px] font-medium text-[#9dd1ff] hover:bg-sky-400/20"
       @click="emit('openCaptions')"
@@ -91,7 +140,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
       <Captions :size="15" aria-hidden="true" />자막 설정
     </button>
     <button
-      v-if="pictureTimeline.view"
+      v-if="pictureTimeline.view && !reviewing"
       type="button"
       title="제목·장소명·자막의 예상 위치를 표시해요. 영상 파일에는 들어가지 않아요."
       :aria-pressed="guides"
@@ -101,7 +150,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
       글자 영역
     </button>
     <button
-      v-if="complete && needsPictureRender"
+      v-if="complete && needsPictureRender && !reviewing"
       type="button"
       class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-[#8bc7ff] hover:bg-white/10"
       @click="inspectPicture"
@@ -110,7 +159,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
       {{ preparingPicture ? '기다리기 취소' : '정밀 미리보기' }}
     </button>
     <span
-      v-else-if="renderedPicture"
+      v-else-if="renderedPicture && !reviewing"
       class="text-xs text-[#8bc7ff]"
       role="status"
       >정밀 미리보기 준비됨</span

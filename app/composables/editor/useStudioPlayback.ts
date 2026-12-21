@@ -17,8 +17,11 @@ import type { StudioVersions } from '~/composables/editor/useStudioVersions';
 export function useStudioPlayback(
   props: { url: string; script: Script | null; view: StudioView },
   versions: StudioVersions,
-  pictureTimeline: PictureTimeline,
-  audioEditor: AudioEditor,
+  pictureTimeline: Pick<
+    PictureTimeline,
+    'draft' | 'positions' | 'reordered' | 'needsRender'
+  >,
+  audioEditor: Pick<AudioEditor, 'draft'>,
   previewTime: (seconds: number) => number,
   pointerScrub: Ref<boolean>
 ) {

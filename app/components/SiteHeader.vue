@@ -29,6 +29,7 @@ defineProps<{ email: string | null }>();
         ></NuxtLink
       >
     </div>
+    <div id="editor-heading" class="min-w-0 flex-1 mx-2 empty:hidden sm:mx-5" />
     <div v-if="email" class="flex items-center gap-1 sm:gap-2">
       <button
         type="button"

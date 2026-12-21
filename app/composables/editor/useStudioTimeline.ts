@@ -37,11 +37,50 @@ export function useStudioTimeline(
         historyTrack.value = 'audio';
     }
   );
-  const timelineHistory = computed(() =>
+  const activeHistory = computed(() =>
     historyTrack.value === 'audio' && audioEditor.ready
       ? audioEditor
       : pictureTimeline
   );
+  // A single conversation turn can change both independent history stacks. Keep the
+  // next undo/redo together only while both entries are still at the top.
+  const pairedHistory = shallowRef<'undo' | 'redo' | null>(null);
+  watch(
+    [() => pictureTimeline.draft, () => audioEditor.draft],
+    () => {
+      pairedHistory.value = null;
+    },
+    { flush: 'sync' }
+  );
+  function stepHistory(direction: 'undo' | 'redo') {
+    if (timelineBusy.value) return;
+    if (pairedHistory.value !== direction) {
+      activeHistory.value[direction]();
+      return;
+    }
+    const allowed = direction === 'undo' ? 'canUndo' : 'canRedo';
+    if (
+      !pictureTimeline[allowed] ||
+      !audioEditor[allowed] ||
+      pictureTimeline.loading
+    )
+      return;
+    pictureTimeline[direction]();
+    audioEditor[direction]();
+    pairedHistory.value = direction === 'undo' ? 'redo' : 'undo';
+  }
+  const timelineHistory = computed(() => ({
+    canUndo:
+      pairedHistory.value === 'undo'
+        ? pictureTimeline.canUndo && audioEditor.canUndo
+        : activeHistory.value.canUndo,
+    canRedo:
+      pairedHistory.value === 'redo'
+        ? pictureTimeline.canRedo && audioEditor.canRedo
+        : activeHistory.value.canRedo,
+    undo: () => stepHistory('undo'),
+    redo: () => stepHistory('redo')
+  }));
   const timelineBusy = computed(
     () =>
       exporting.value ||
@@ -142,6 +181,7 @@ export function useStudioTimeline(
     timelineViewport,
     historyTrack,
     timelineHistory,
+    pairedHistory,
     canSavePicture,
     canSaveAudio,
     timelineBusy,

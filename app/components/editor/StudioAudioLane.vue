@@ -20,6 +20,7 @@ import { snapPictureFrame } from '#shared/studio-timeline';
 
 const props = defineProps<{
   editor: AudioEditor;
+  production?: boolean;
   url: string;
   frame: number;
   busy?: boolean;
@@ -90,7 +91,12 @@ function waveformBars(clip: AudioClip) {
   const peaks = waveforms.value[clip.mediaId];
   const duration = mediaById.value.get(clip.mediaId)?.durationFrames;
   if (!peaks?.length || !duration) return [];
-  const bars = Math.min(32, clip.durationFrames);
+  const bars = Math.min(
+    props.production
+      ? Math.ceil((peaks.length * clip.durationFrames) / duration)
+      : 32,
+    clip.durationFrames
+  );
   return Array.from({ length: bars }, (_, index) => {
     const inFrame = clip.sourceInFrame + (index * clip.durationFrames) / bars;
     const bucket = Math.min(
@@ -337,7 +343,10 @@ function remove(clip: AudioClip) {
 
 <template>
   <section class="mt-2" aria-label="음악 트랙">
-    <div class="mb-1 flex flex-wrap items-center gap-1.5 text-xs">
+    <div
+      data-sound-tools
+      class="mb-1 flex flex-wrap items-center gap-1.5 text-xs"
+    >
       <span
         class="mr-1 inline-flex items-center gap-1.5 font-medium text-(--edit-secondary)"
       >
@@ -387,6 +396,7 @@ function remove(clip: AudioClip) {
         type="checkbox"
         class="accent-(--edit-accent)"
         :disabled="disabled"
+        data-original-sound
         :checked="editor.draft.keepOriginal"
         @change="
           editor.edit({
@@ -453,12 +463,21 @@ function remove(clip: AudioClip) {
           v-if="waveform.length"
           aria-hidden="true"
           class="pointer-events-none absolute inset-x-0.5 inset-y-0 flex items-center justify-between gap-px opacity-30"
+          :class="
+            production
+              ? clip.muted
+                ? '!opacity-10'
+                : '!opacity-80 text-[#55d9c6]'
+              : ''
+          "
         >
           <span
             v-for="(peak, index) in waveform"
             :key="index"
             class="min-w-0 flex-1 bg-current"
-            :style="{ height: Math.max(8, Math.sqrt(peak) * 9) + '%' }"
+            :style="{
+              height: Math.max(8, Math.sqrt(peak) * (production ? 15 : 9)) + '%'
+            }"
           />
         </span>
         <VolumeX
@@ -467,7 +486,16 @@ function remove(clip: AudioClip) {
           class="shrink-0"
           aria-hidden="true"
         />
-        <span class="relative truncate">{{ name }}</span>
+        <span
+          class="relative truncate"
+          :class="
+            production ? 'rounded-sm bg-[#103536]/90 px-1.5 text-[11px]' : ''
+          "
+          >{{ name
+          }}<template v-if="production">
+            · {{ clip.muted ? '음소거' : clip.volume + '%' }}</template
+          ></span
+        >
       </button>
     </div>
     <div

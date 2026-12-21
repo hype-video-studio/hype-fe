@@ -29,6 +29,7 @@ import {
 
 const props = defineProps<{
   timeline: PictureTimeline;
+  production?: boolean;
   frame: number;
   busy: boolean;
   thumbnail: (cutIndex: number) => string | undefined;
@@ -425,6 +426,7 @@ function removeMarker() {
           <button
             type="button"
             :draggable="!disabled"
+            :data-picture-clip="production ? clip.id : undefined"
             :aria-pressed="selected === clip.id"
             :aria-current="
               currentPosition?.clip.id === clip.id ? 'true' : undefined

@@ -7,6 +7,8 @@ const props = defineProps<{
   timeline: StudioTimeline;
   versions: StudioVersions;
   desktop: boolean;
+  reviewing?: boolean;
+  production?: boolean;
   mobileExports: HTMLDivElement | null;
   url: string;
 }>();
@@ -20,11 +22,18 @@ const { captionTrack, captionChanged } = props.timeline.captions;
   <Teleport :to="mobileExports ?? 'body'" :disabled="desktop || !mobileExports">
     <button
       v-if="complete && (timelineEndpoint || audioEditor.modifiedSound)"
-      :class="desktop ? action : tool"
+      :class="
+        desktop
+          ? production
+            ? action + ' !bg-[#1475db] hover:!bg-[#0865c2]'
+            : action
+          : tool
+      "
       type="button"
       :aria-label="exporting ? '편집 영상 만드는 중' : '영상 다운로드'"
       title="영상 다운로드"
       :disabled="
+        reviewing ||
         timelineBusy ||
         !audioEditor.ready ||
         pictureTimeline.loading ||
@@ -42,7 +51,13 @@ const { captionTrack, captionChanged } = props.timeline.captions;
       />
       <ArrowDownToLine v-else :size="14" aria-hidden="true" />
       <span v-if="desktop">
-        {{ exporting ? '편집 영상 만드는 중…' : '영상 다운로드' }}
+        {{
+          exporting
+            ? '편집 영상 만드는 중…'
+            : production
+              ? '내보내기'
+              : '영상 다운로드'
+        }}
       </span>
     </button>
     <a
