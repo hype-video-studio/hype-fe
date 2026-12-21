@@ -188,11 +188,12 @@ function point(
   const left = Math.max(clip.left, rect.left + start * rect.width);
   const right = Math.min(clip.right, rect.left + end * rect.width);
   if (right <= left) return;
+  // On phones, point to the row's inspect button without obscuring the user's text.
   const x =
-    left +
-    Math.min((right - left) * 0.65, props.desktop ? 128 : 200) -
-    bounds.left;
-  const y = rect.top - bounds.top + rect.height * 0.56;
+    (props.desktop
+      ? left + Math.min((right - left) * 0.65, 128)
+      : Math.max(left, right - 24)) - bounds.left;
+  const y = rect.top - bounds.top + rect.height * (props.desktop ? 0.56 : 0.42);
   cursor.value = { x, y, label, flip: x > bounds.width - 232 };
   highlight.value = {
     left: left - bounds.left + 'px',
@@ -283,6 +284,15 @@ watch(
 defineExpose({ stop });
 </script>
 <template>
+  <span
+    v-if="running && plan"
+    role="status"
+    class="truncate font-medium text-[#a3d5ff]"
+    :class="{ 'rounded-md bg-[#0c5bb2] px-2 py-1 !text-white': !desktop }"
+  >
+    {{ index + 1 }}/{{ plan.steps.length }} ·
+    {{ !desktop && cursor?.label ? cursor.label : plan.steps[index]?.title }}
+  </span>
   <button
     v-if="plan && replayable && !running && !reduced && enabled"
     type="button"
@@ -360,12 +370,9 @@ defineExpose({ stop });
           class="-translate-x-[4px] -translate-y-[4px] text-white drop-shadow-md"
         />
         <span
-          v-if="cursor.label"
-          :class="[
-            cursor.flip ? 'right-7' : 'left-4',
-            desktop ? 'bottom-8' : 'bottom-16'
-          ]"
-          class="absolute flex max-w-[204px] items-center gap-1.5 rounded-lg border border-sky-200/40 bg-[#0c5bb2] px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-md"
+          v-if="desktop && cursor.label"
+          :class="cursor.flip ? 'right-7' : 'left-4'"
+          class="absolute bottom-8 flex max-w-[204px] items-center gap-1.5 rounded-lg border border-sky-200/40 bg-[#0c5bb2] px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-md"
         >
           <span class="shrink-0 text-blue-100"
             >{{ index + 1 }}/{{ plan?.steps.length }}</span

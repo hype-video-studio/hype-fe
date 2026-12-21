@@ -493,14 +493,7 @@ async function openAi() {
         class="flex items-center justify-between gap-1 text-xs text-zinc-400"
         data-guide-toolbar
       >
-        <span
-          v-if="guideIndex >= 0 && review"
-          role="status"
-          class="truncate font-medium text-[#a3d5ff]"
-          >{{ guideIndex + 1 }}/{{ review.all.steps.length }} ·
-          {{ review.all.steps[guideIndex]?.title }}</span
-        >
-        <span v-else class="truncate ps-1">{{
+        <span v-if="guideIndex < 0 || !review" class="truncate ps-1">{{
           confirmAi
             ? '전송 전 확인'
             : asking
