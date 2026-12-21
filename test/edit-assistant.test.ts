@@ -502,3 +502,9 @@ describe('manual timeline operations reached through chat', () => {
     expect(ctx.picture.markers).toHaveLength(1);
   });
 });
+it('pauses on a visible title frame while playback starts at the fade boundary', () => {
+  const plan = ask('알아서 깔끔하게 다듬어 줘');
+  expect(plan.steps[0]).toMatchObject({ frame: 12, playFrom: 0 });
+  expect(plan.steps[1]).toMatchObject({ frame: 12, playFrom: 0 });
+  expect(plan.steps[2]!.frame).toBeLessThan(719);
+});

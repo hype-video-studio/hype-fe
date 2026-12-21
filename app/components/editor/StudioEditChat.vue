@@ -218,7 +218,8 @@ async function run(command: Control) {
       return;
     }
     before.value = command === 'before';
-    showVideo(first.frame, command === 'preview');
+    const play = command === 'preview';
+    showVideo(play ? (first.playFrom ?? first.frame) : first.frame, play);
     return;
   }
   if (command === 'save' || command === 'export' || command === 'getCaptions') {

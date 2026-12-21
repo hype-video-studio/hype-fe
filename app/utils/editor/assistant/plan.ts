@@ -25,6 +25,8 @@ export type EditStep = {
   before: string;
   after: string;
   frame: number;
+  playFrom?: number;
+  track?: number;
 };
 export type EditPlan = EditState & { steps: EditStep[] };
 
@@ -149,13 +151,14 @@ function perform(context: EditContext, action: Operation, id: () => string) {
     case 'MUSIC_IN':
     case 'MUSIC_OUT': {
       const music = editMusic(context, action, id);
-      return step(
+      const result = step(
         music.title,
         music.before,
         music.after,
         { audio: music.audio },
         kind === 'MUSIC_OUT' ? Math.max(start, end - value!) : start
       );
+      return { ...result, step: { ...result.step, track: music.track } };
     }
     case 'ORIGINAL':
     case 'CAPTIONS': {
@@ -293,6 +296,29 @@ export function buildPlan(
     ) {
       steps.push(step);
       state = { picture, audio };
+    }
+  }
+  // A paused fade-in should show the subject, even when a title and the fade
+  // are separate steps. Play from the exact original boundary on preview.
+  const positions = picturePositions(state.picture.clips);
+  for (const step of steps) {
+    const a = step.action;
+    if (a.kind === 'FADE_OUT' && a.value) {
+      step.playFrom = step.frame;
+      step.frame = a.end - Math.ceil(a.value * 0.8) - 1;
+    } else if (
+      a.kind === 'FADE_IN' ||
+      a.kind === 'CAPTION' ||
+      a.kind === 'VISUAL'
+    ) {
+      const shot = positions.find(
+        (p) => step.frame >= p.startFrame && step.frame < p.endFrame
+      );
+      const fade = shot?.clip.fadeInFrames;
+      if (shot && fade && step.frame < shot.startFrame + fade) {
+        step.playFrom = step.frame;
+        step.frame = Math.min(a.end - 1, shot.startFrame + fade);
+      }
     }
   }
   return { ...state, steps };

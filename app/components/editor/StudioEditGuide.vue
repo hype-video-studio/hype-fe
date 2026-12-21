@@ -41,6 +41,7 @@ const highlight = shallowRef<{
   width: string;
   height: string;
 } | null>(null);
+const meter = shallowRef<number | null>(null);
 const playback = shallowRef(0);
 const running = computed(() => index.value >= 0);
 const key = 'hype-edit-guide';
@@ -53,6 +54,7 @@ function stop() {
   release?.();
   release = undefined;
   index.value = -1;
+  meter.value = null;
   cursor.value = null;
   highlight.value = null;
   showing.value = null;
@@ -126,7 +128,9 @@ function lane(step: EditStep) {
     return `[data-audio-drop-track="${step.action.clip.track}"],[data-audio-track="${step.action.clip.track}"]`;
   if (step.action.kind.includes('CAPTION')) return '[data-caption-lane]';
   if (['VOLUME', 'MUTE', 'MUSIC_IN', 'MUSIC_OUT'].includes(step.action.kind))
-    return '[data-audio-track]';
+    return step.track === undefined
+      ? '[data-audio-track]'
+      : `[data-audio-track="${step.track}"]`;
   if (step.action.kind === 'ORIGINAL') return '[data-sound-tools]';
   return '[data-picture-clip]';
 }
@@ -247,6 +251,10 @@ watch(
         emit('inspect', step.frame);
       await nextTick();
       if (!alive()) return;
+      meter.value =
+        step.action.kind === 'VOLUME' && /^\d+%$/.test(step.before)
+          ? parseInt(step.before, 10)
+          : null;
       point(workspace, step, i, step.title);
       await pause(430);
       if (!alive()) return;
@@ -257,11 +265,16 @@ watch(
               base,
               plan.steps.slice(0, i + 1).map((s) => s.action)
             );
-      if (cursor.value)
+      if (cursor.value) {
+        const level = meter.value !== null && step.action.kind === 'VOLUME';
+        if (step.action.kind === 'VOLUME') meter.value = step.action.value;
         cursor.value = {
           ...cursor.value,
-          label: step.title + ' · ' + step.after
+          label: level
+            ? `음악 ${step.before} → ${step.after}`
+            : step.title + ' · ' + step.after
         };
+      }
       await pause(plan.steps.length > 4 ? 500 : 790);
     }
     if (alive()) stop();
@@ -319,7 +332,18 @@ defineExpose({ stop });
         v-if="highlight"
         :style="highlight"
         class="absolute rounded-md border-2 border-[#71c8ff] bg-sky-400/20 shadow-[0_0_18px_#379bff60] transition-all duration-300 ease-in-out"
-      />
+      >
+        <div
+          v-if="meter !== null"
+          data-edit-level
+          class="absolute inset-x-1 bottom-0.5 h-1 rounded-full bg-slate-950/60"
+        >
+          <div
+            :style="{ transform: 'scaleX(' + meter / 100 + ')' }"
+            class="h-full origin-left rounded-full bg-cyan-200 transition-transform duration-500 ease-out"
+          />
+        </div>
+      </div>
       <div
         class="absolute left-0 top-0 transition-transform duration-[410ms] ease-[cubic-bezier(.25,.7,.23,1)]"
         :style="{

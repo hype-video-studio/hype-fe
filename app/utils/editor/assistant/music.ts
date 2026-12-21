@@ -142,5 +142,11 @@ export function editMusic(
       : kind === 'MUSIC_IN'
         ? '점점 커지는 음악'
         : '점점 작아지는 음악';
-  return { audio: { ...audio, clips }, title, before, after };
+  return {
+    audio: { ...audio, clips },
+    title,
+    before,
+    after,
+    track: audioTrack(hits[0]!)
+  };
 }
