@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { Film, ChevronRight } from '@lucide/vue';
 import { timecode, type Script } from '#shared/studio';
+import { frameTimecode } from '~/utils/editor/frameTimecode';
 import { TOTAL_FRAMES } from '#shared/studio-audio';
 import type { PictureTimeline } from '~/composables/editor/usePictureTimeline';
 import { EDITOR_FPS } from '#shared/studio-audio';
@@ -19,6 +20,12 @@ const props = defineProps<{
   scope: string;
   busy: boolean;
 }>();
+function cutTime(frame: number) {
+  const seconds = frame / EDITOR_FPS;
+  return frame % EDITOR_FPS
+    ? frameTimecode(seconds).slice(3)
+    : timecode(seconds);
+}
 const current = computed(() =>
   props.timeline.positions.findIndex(
     (p) => Math.min(props.frame ?? 0, TOTAL_FRAMES - 1) < p.endFrame
@@ -99,8 +106,7 @@ function dragClip(event: DragEvent, id: string) {
           >
           <span
             class="block truncate text-xs tabular-nums text-(--edit-secondary)"
-            >{{ timecode(Math.floor(startFrame / EDITOR_FPS)) }} –
-            {{ timecode(Math.floor(endFrame / EDITOR_FPS)) }}</span
+            >{{ cutTime(startFrame) }} – {{ cutTime(endFrame) }}</span
           >
         </span>
         <ChevronRight

@@ -240,6 +240,7 @@
 }
 /* Completed chat productions inherit the graphite surfaces of the planning room. */
 [data-edit-workspace][data-production-studio] {
+  min-height: 0;
   --edit-panel: #1c1d23;
   --edit-secondary: #b7bac6;
   --edit-separator: #393b44;
@@ -410,5 +411,34 @@
   textarea {
     height: 36px;
     min-height: 36px;
+  }
+}
+/* On a short landscape screen keep the review and the composer in view together. */
+@media (min-width: 620px) and (max-height: 599px) {
+  [data-production-studio][data-mobile-tool='chat'] [data-edit-chat] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(292px, 43%);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 8px;
+  }
+  [data-production-studio][data-mobile-tool='chat'] [data-edit-footer] {
+    align-self: center;
+    border-left: 1px solid var(--edit-separator);
+    padding-block: 4px;
+  }
+  [data-production-studio][data-mobile-tool='chat'] [data-edit-footer] button {
+    min-height: 32px;
+    font-size: 12px;
+  }
+}
+@container editor-chat (height < 345px) {
+  [data-edit-footer]:has([data-ai-confirm]) [data-guide-toolbar] {
+    display: none;
+  }
+  [data-ai-confirm] {
+    padding-block: 6px;
+  }
+  [data-ai-confirm] button {
+    min-height: 28px;
   }
 }

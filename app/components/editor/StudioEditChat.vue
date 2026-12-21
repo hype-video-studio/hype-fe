@@ -473,7 +473,10 @@ async function openAi() {
         </button>
       </div>
     </div>
-    <div class="shrink-0 space-y-2 px-3 pb-3 pt-1">
+    <div
+      data-edit-footer
+      class="max-h-full shrink-0 space-y-2 overflow-y-auto overscroll-contain px-3 pb-3 pt-1 [scrollbar-width:thin]"
+    >
       <div
         class="flex items-center justify-between gap-1 text-xs text-zinc-400"
         data-guide-toolbar
@@ -512,7 +515,10 @@ async function openAi() {
       <p v-if="blocked && !asking" class="text-xs text-zinc-300" role="status">
         {{ blocked }}
       </p>
-      <div v-if="review" class="flex flex-wrap items-center gap-1 text-xs">
+      <div
+        v-if="review && !confirmAi"
+        class="flex flex-wrap items-center gap-1 text-xs"
+      >
         <button
           type="button"
           class="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-1.5 font-medium text-[#a2d0ff] hover:bg-white/5 disabled:opacity-45"
@@ -574,6 +580,7 @@ async function openAi() {
         </button>
       </div>
       <div
+        data-ai-confirm
         v-if="confirmAi && options"
         class="rounded-xl bg-[#263243] p-3 text-xs leading-5 text-slate-200"
       >

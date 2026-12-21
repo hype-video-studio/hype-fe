@@ -65,7 +65,7 @@ function scope({ action: { start, end } }: EditStep) {
           :class="{ 'opacity-55': !selected.includes(i) }"
         >
           <span
-            class="flex flex-wrap items-center gap-x-1.5 text-xs text-slate-300"
+            class="flex flex-wrap items-center gap-x-1.5 text-xs wrap-anywhere text-slate-300"
           >
             <component
               :is="icon(step)"

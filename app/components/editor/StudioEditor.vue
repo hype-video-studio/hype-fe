@@ -54,6 +54,7 @@ import StudioSourceAudio from './StudioSourceAudio.vue';
 import StudioStoryboardTracks from './StudioStoryboardTracks.vue';
 import StudioMediaPane from './StudioMediaPane.vue';
 import StudioExportActions from './StudioExportActions.vue';
+const props = defineProps<StudioEditorProps>();
 const panel =
   'flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl bg-(--edit-panel)';
 
@@ -64,14 +65,17 @@ const {
   desktopRows,
   columnHandle,
   rowHandle
-} = useEditorLayout('(min-width: 960px) and (min-height: 540px)');
+} = useEditorLayout(
+  props.view.production
+    ? '(min-width: 960px) and (min-height: 600px)'
+    : '(min-width: 960px) and (min-height: 540px)'
+);
 const mobileRows = [
   { defaultSize: 248, minSize: 100 },
   { minSize: 260 },
   { defaultSize: '35%', minSize: 210 }
 ];
 
-const props = defineProps<StudioEditorProps>();
 useMobileFields();
 
 const mobileJobs = shallowRef<HTMLDivElement | null>(null);
