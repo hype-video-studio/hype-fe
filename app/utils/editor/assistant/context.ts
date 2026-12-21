@@ -15,6 +15,7 @@ import type { EditInput, FrameRange } from '#shared/edit-assistant';
 
 export type EditState = { picture: PictureArrangement; audio: Arrangement };
 export type EditContext = EditState & {
+  title?: string;
   frame: number;
   sources: PictureSourceCut[];
   media: AudioMedia[];

@@ -199,6 +199,10 @@ const {
   playbackAudio
 } = useEditPreview(pictureTimeline, audioEditor, showReview);
 const reviewing = computed(() => showReview.value && !!proposal.value);
+watch([timelineEndpoint, detail], () => {
+  proposal.value = null;
+  before.value = false;
+});
 const scrub = useTimelineDrag();
 const playback = useStudioPlayback(
   props,

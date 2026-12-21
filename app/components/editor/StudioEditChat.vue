@@ -14,11 +14,7 @@ import {
   LoaderCircle,
   X
 } from '@lucide/vue';
-import {
-  editAction,
-  type EditAction,
-  type FrameRange
-} from '#shared/edit-assistant';
+import type { EditAction } from '#shared/edit-assistant';
 import { EDITOR_FPS as fps } from '#shared/studio-audio';
 import { timecode } from '#shared/studio';
 import { useEditProposals } from '~/composables/editor/useEditProposals';
@@ -70,9 +66,10 @@ const field = shallowRef<HTMLTextAreaElement>();
 const scroll = shallowRef<HTMLElement>();
 const examplesOpen = shallowRef(false);
 const confirmAi = shallowRef(false);
-const followup = shallowRef<{ range: FrameRange; base: EditContext } | null>(
-  null
-);
+const followup = shallowRef<{
+  question: NeedCaption;
+  base: EditContext;
+} | null>(null);
 const retry = shallowRef('');
 const {
   review,
@@ -119,7 +116,14 @@ const examples = computed(() => {
         cuts.length > 1
           ? '장면 전환을 부드럽게 해 줘'
           : '마지막에 화면이 서서히 어두워지게 해 줘'
-    }
+    },
+    ...(examplesOpen.value
+      ? [
+          { icon: Sparkles, text: '알아서 깔끔하게 다듬어 줘' },
+          { icon: Captions, text: '장면마다 제목을 자막으로 넣어 줘' },
+          { icon: Film, text: '여기에 마커를 남겨 줘' }
+        ]
+      : [])
   ];
 });
 
@@ -132,7 +136,9 @@ async function bottom() {
   if (el) el.scrollTop = el.scrollHeight;
 }
 watch([messages, review, examplesOpen, confirmAi, () => props.visible], bottom);
-watch([before, playing], () => guide.value?.stop());
+watch([before, playing], ([original, isPlaying]) => {
+  if (original || isPlaying) guide.value?.stop();
+});
 watch(
   () => review.value?.all,
   () => guide.value?.stop(),
@@ -273,7 +279,7 @@ async function send(text = input.value, ai = false) {
       await run(command);
       return;
     }
-    const base = answering?.base ?? context();
+    const base = answering?.base ?? { ...context(), title: props.title };
     if (!current(base)) {
       followup.value = null;
       feedback('편집이 바뀌었어요. 어느 장면인지 다시 알려 주세요.');
@@ -281,7 +287,7 @@ async function send(text = input.value, ai = false) {
     }
     let actions: EditAction[];
     if (answering) {
-      actions = [editAction('CAPTION', answering.range, null, message)];
+      actions = answering.question.answer(message);
       followup.value = null;
     } else if (ai) {
       const response = await request(message, base);
@@ -297,7 +303,7 @@ async function send(text = input.value, ai = false) {
       } catch (error) {
         if (!(error instanceof NeedCaption)) throw error;
         cancel();
-        followup.value = { base, range: error.range };
+        followup.value = { base, question: error };
         feedback(error.message);
         return;
       }
@@ -475,6 +481,12 @@ async function openAi() {
         <StudioEditGuide
           ref="guide"
           :plan="review?.all ?? null"
+          :replayable="
+            !before &&
+            !playing &&
+            !!review &&
+            review.selected.length === review.all.steps.length
+          "
           :base="review?.base"
           :visible="visible"
           :desktop="desktop"
@@ -520,8 +532,9 @@ async function openAi() {
         class="flex items-center justify-between text-xs text-sky-200"
       >
         <span
-          >{{ timecode(Math.floor(followup.range.start / fps)) }} –
-          {{ timecode(Math.floor(followup.range.end / fps)) }} 자막 입력</span
+          >{{ timecode(Math.floor(followup.question.range.start / fps)) }} –
+          {{ timecode(Math.floor(followup.question.range.end / fps)) }} 자막
+          입력</span
         ><button type="button" class="px-2 py-1" @click="dismiss">취소</button>
       </div>
       <div

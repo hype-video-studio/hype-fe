@@ -6,6 +6,7 @@ import {
 import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
 import { at, cues, scenes, whole, type EditContext } from './context';
 import { musicTargets } from './music';
+import { recommendations } from './recommendations';
 
 // Match short navigation commands separately. Words inside a caption must never trigger a command.
 const controls = {
@@ -119,6 +120,13 @@ function scopeFor(
   ctx: EditContext,
   defaultAll: boolean
 ): FrameRange {
+  const duration = s.match(
+    /(\d+(?:\.\d+)?)초(?:에서|부터|에)(\d+(?:\.\d+)?)초(?:간|동안)/
+  );
+  if (duration) {
+    const start = frames(duration[1]!);
+    return { start, end: start + frames(duration[2]!) };
+  }
   const between = s.match(
     /(\d+(?:\.\d+)?)초?(?:부터|에서|~|–|-)(\d+(?:\.\d+)?)초/
   );
@@ -139,14 +147,10 @@ function scopeFor(
     const n = frames(from[1]!);
     if (from[2] === '까지') return { start: 0, end: n };
     if (from[2] === '동안') return { start: ctx.frame, end: ctx.frame + n };
-    const length = s.match(
-      /초(?:에서|부터|에)(\d+(?:\.\d+)?)초(?:간|동안)/
-    )?.[1];
     return {
       start: n,
-      end: length
-        ? n + frames(length)
-        : from[2] === '부터'
+      end:
+        from[2] === '부터'
           ? TOTAL_FRAMES
           : (scenes(ctx).find((c) => n < c.end)?.end ?? TOTAL_FRAMES)
     };
@@ -191,13 +195,25 @@ function pointFor(s: string, ctx: EditContext) {
 }
 
 export class NeedCaption extends Error {
-  constructor(public range: FrameRange) {
+  constructor(
+    public range: FrameRange,
+    private actions: EditAction[]
+  ) {
     super('어떤 문구를 넣을까요? 아래에 자막으로 쓸 말만 적어 주세요.');
+  }
+  answer(text: string) {
+    return this.actions.map((a) =>
+      a.kind === 'CAPTION' && a.text === null ? { ...a, text } : a
+    );
   }
 }
 
-function musicEdit(s: string, ctx: EditContext): EditAction[] {
-  let range = scopeFor(s, ctx, true);
+function musicEdit(
+  s: string,
+  ctx: EditContext,
+  inherited?: FrameRange
+): EditAction[] {
+  let range = inherited ?? scopeFor(s, ctx, true);
   const explicit = s.match(/(-?\d+(?:\.\d+)?)(?:%|퍼센트|프로)/);
   const fade = s.match(
     /페이드(인|아웃)|(?:천천히|서서히|점점|자연스럽게|부드럽게).*(사라|작아|줄|끝|마무리|꺼|커지|시작|나오)/
@@ -235,6 +251,8 @@ function musicEdit(s: string, ctx: EditContext): EditAction[] {
     throw Error('음악 크기는 0%에서 100% 사이로 정해 주세요.');
   if (absolute) return [editAction('VOLUME', range, Number(explicit[1]))];
   if (!lower.test(s) && !louder.test(s) && !/절반|반으로/.test(s)) return [];
+  if (targets.some((c) => c.muted))
+    throw Error('음소거된 음악이 있어요. 켜려면 “음악을 켜 줘”라고 해 주세요.');
   if (volumes.size > 1)
     throw Error(
       '구간마다 음악 크기가 달라요. 원하는 크기를 “음악 20%로”처럼 알려 주세요.'
@@ -255,15 +273,27 @@ function musicEdit(s: string, ctx: EditContext): EditAction[] {
 function clause(
   raw: string,
   quoted: string | undefined,
-  ctx: EditContext
+  ctx: EditContext,
+  inherited?: FrameRange
 ): EditAction[] {
-  const s = raw.toLowerCase().replace(/[\s?!。]/g, '');
+  const s = raw
+    .toLowerCase()
+    .replace(/[\s?!。]/g, '')
+    .replace(
+      /(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열)초/g,
+      (_, word: string) =>
+        String(word === '한' ? 1 : ordinals.indexOf(word) + 1) + '초'
+    );
   if (
     /하지마|말고|않게|않아|취소|기존대로|필요없|지말|그만|아니라|아닌|안바|지마/.test(
       s
     )
   )
     return [];
+  if (quoted === undefined) {
+    const suggested = recommendations(s, ctx);
+    if (suggested) return suggested;
+  }
   if (/표시해둬|마커|책갈피|표시남겨|표시해놔/.test(s))
     return [
       editAction('MARKER', at(pointFor(s, ctx)), null, quoted || '확인할 부분')
@@ -274,7 +304,7 @@ function clause(
       !quoted
     )
       return [];
-    const range = scopeFor(s, ctx, false);
+    const range = inherited ?? scopeFor(s, ctx, false);
     if (quoted !== undefined)
       return [editAction('CAPTION', range, null, quoted)];
     if (turnOff.test(s) && !/다시|해제/.test(s)) {
@@ -297,19 +327,31 @@ function clause(
     )
       return [editAction('CAPTION', range, null, content)];
     if (/넣|추가|바꿔|달아|변경|수정|적어|써/.test(s))
-      throw new NeedCaption(range);
+      return [editAction('CAPTION', range)];
     return [];
   }
   if (/(?:목소리|말소리|대사).*(?:묻|안들|잘들|살려|선명|또렷)/.test(s)) {
     const edits: EditAction[] = [];
     if (!ctx.audio.keepOriginal) edits.push(editAction('ORIGINAL', whole, 1));
-    if (ctx.audio.clips.length) edits.push(...musicEdit(s + '낮춰', ctx));
+    const range = inherited ?? scopeFor(s, ctx, true);
+    const audible = ctx.audio.clips.some(
+      (c) =>
+        !c.muted &&
+        c.volume > 0 &&
+        c.startFrame < range.end &&
+        c.startFrame + c.durationFrames > range.start
+    );
+    if (audible) edits.push(...musicEdit(s + '낮춰', ctx, range));
+    if (!edits.length)
+      throw Error(
+        '현장음이 켜져 있고 이 구간에서 들리는 배경음악은 없어요. 음악 탭에서 원본 소리를 확인해 주세요.'
+      );
     return edits;
   }
   if (music.test(s)) {
     if (/교체|새로|생성|작곡|피아노|기타|장르|업로드|다른곡|다른노래/.test(s))
       return [];
-    return musicEdit(s, ctx);
+    return musicEdit(s, ctx, inherited);
   }
   if (source.test(s) && (turnOff.test(s) || turnOn.test(s))) {
     if (/장면|컷|초|여기|지금|번/.test(s))
@@ -385,18 +427,20 @@ function clause(
 }
 
 export function interpret(input: string, ctx: EditContext): EditAction[] {
+  if (input.length > 800 || /[\uE000\uE001]/.test(input)) return [];
   const quoted: string[] = [];
   // Separate quoted copy before scanning for actions, punctuation and Korean conjunctions.
   const sourceText = input
     .trim()
     .replace(
-      /[“‘「"']([^”’」"']+)[”’」"']/gu,
-      (_, text: string) => `\uE000${quoted.push(text) - 1}\uE001`
+      /“([^”]+)”|‘([^’]+)’|「([^」]+)」|"([^"]+)"|'([^']+)'/gu,
+      (_, ...groups) =>
+        `\uE000${quoted.push(groups.slice(0, 5).find(Boolean)) - 1}\uE001`
     );
   if (/["“”‘’「」']/.test(sourceText)) return [];
   const clauses = sourceText
     .split(
-      /[,，;\n]+|[.](?!\d)|(?:그리고|그다음(?:에)?|또한)\s*|(?<=(?:넣|하|켜|끄|달|바꾸|낮추|높이|줄이|키우|적|쓰|살리|보이|나누|해주)고)\s+/
+      /[,，;\n]+|[.](?!\d)|(?:그리고|그다음(?:에)?|또한|추가로|거기에)\s*|(?<=(?:넣|하|켜|끄|달|바꾸|낮추|높이|줄이|키우|적|쓰|살리|보이|나누|띄우|해주|달아주|넣어주|없애|지우)고)\s*/
     )
     .map((p) => p.trim())
     .filter(Boolean);
@@ -407,18 +451,20 @@ export function interpret(input: string, ctx: EditContext): EditAction[] {
     if (refs.length > 1) return [];
     const text = refs[0] ? quoted[Number(refs[0][1])] : undefined;
     const raw = fragment.replace(/\uE000\d+\uE001/g, '');
-    const local = clause(raw, text, ctx);
+    // Resolve references before computing relative volume or choosing an existing cue.
+    const inherited = /그\s*(장면|부분|구간|컷)/.test(raw)
+      ? previous
+      : undefined;
+    const local = clause(raw, text, ctx, inherited);
     if (!local.length) return [];
-    // "그 장면" explicitly carries the preceding scope. An unqualified music edit covers the film.
-    const inherit = /그\s*(장면|부분|구간|컷)/.test(raw);
-    for (const item of local) {
-      if (previous && inherit) {
-        item.start = previous.start;
-        item.end = previous.end;
-      }
-      previous = item;
-      actions.push(item);
-    }
+    previous = local.at(-1);
+    actions.push(...local);
   }
+  const gaps = actions.filter((a) => a.kind === 'CAPTION' && a.text === null);
+  if (gaps.length > 1)
+    throw Error(
+      '자막 문구를 하나씩 알려 주세요. 여러 개라면 문구마다 따옴표를 붙여 주세요.'
+    );
+  if (gaps[0]) throw new NeedCaption(gaps[0], actions);
   return actions;
 }

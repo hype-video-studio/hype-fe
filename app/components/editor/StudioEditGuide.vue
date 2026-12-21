@@ -7,7 +7,7 @@ import {
   shallowRef,
   watch
 } from 'vue';
-import { MousePointer2, SkipForward } from '@lucide/vue';
+import { MousePointer2, RotateCcw, SkipForward } from '@lucide/vue';
 import { TOTAL_FRAMES } from '#shared/studio-audio';
 import {
   buildPlan,
@@ -21,6 +21,7 @@ const props = defineProps<{
   plan: EditPlan | null;
   visible: boolean;
   desktop: boolean;
+  replayable: boolean;
 }>();
 const emit = defineEmits<{ inspect: [frame: number] }>();
 const showing = defineModel<EditPlan | null>('showing', { required: true });
@@ -40,6 +41,7 @@ const highlight = shallowRef<{
   width: string;
   height: string;
 } | null>(null);
+const playback = shallowRef(0);
 const running = computed(() => index.value >= 0);
 const key = 'hype-edit-guide';
 let timer = 0;
@@ -55,6 +57,10 @@ function stop() {
   highlight.value = null;
   showing.value = null;
 }
+function replay() {
+  previous = null;
+  playback.value++;
+}
 function toggle() {
   if (running.value) {
     if (initial !== null) emit('inspect', initial);
@@ -67,6 +73,11 @@ function toggle() {
   } catch {
     /* This tab can still choose. */
   }
+}
+function interact(event: Event) {
+  if (!running.value || !(event.target instanceof Element)) return;
+  // A real timeline drag or click always takes precedence over the tour.
+  if (!event.target.closest('[data-edit-chat]')) stop();
 }
 function skip(event: Event) {
   if (
@@ -90,11 +101,13 @@ onMounted(() => {
     /* Use the default. */
   }
   motion.addEventListener('change', update);
+  window.addEventListener('pointerdown', interact, true);
   window.addEventListener('resize', skip);
   window.addEventListener('keydown', skip);
   onBeforeUnmount(() => {
     stop();
     motion.removeEventListener('change', update);
+    window.removeEventListener('pointerdown', interact, true);
     window.removeEventListener('resize', skip);
     window.removeEventListener('keydown', skip);
   });
@@ -134,7 +147,8 @@ function point(
     ? scenes(props.base).findIndex((s) => step.frame < s.end)
     : 0;
   const row = props.desktop
-    ? items[isPicture ? sceneIndex : 0]
+    ? (items[isPicture ? sceneIndex : 0] ??
+      root.querySelector<HTMLElement>('[data-time-scale]'))
     : items[position];
   if (!row) return;
   const viewport = row.closest<HTMLElement>(
@@ -148,6 +162,15 @@ function point(
       viewport.scrollTop += box.bottom - visible.bottom + 6;
     else if (box.top < visible.top + 2)
       viewport.scrollTop += box.top - visible.top - 4;
+  }
+  if (viewport && props.desktop) {
+    const visible = viewport.getBoundingClientRect();
+    const box = row.getBoundingClientRect();
+    const x = isPicture
+      ? box.left
+      : box.left + (step.frame / TOTAL_FRAMES) * box.width;
+    if (x < visible.left || x > visible.right - 8)
+      viewport.scrollLeft += x - visible.left - visible.width / 5;
   }
   const rect = row.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
@@ -173,7 +196,7 @@ function point(
 }
 
 watch(
-  [() => props.plan, () => props.visible],
+  [() => props.plan, () => props.visible, playback],
   async ([plan, visible], _, cleanup) => {
     stop();
     const base = props.base;
@@ -207,6 +230,7 @@ watch(
       flip: true
     };
     await nextTick();
+    if (!alive()) return;
     await pause(70);
     if (!alive()) return;
     const scene = scenes(base).find((s) => first.frame < s.end);
@@ -243,6 +267,16 @@ watch(
 defineExpose({ stop });
 </script>
 <template>
+  <button
+    v-if="plan && replayable && !running && !reduced && enabled"
+    type="button"
+    aria-label="편집 과정 다시 보기"
+    title="편집 과정 다시 보기"
+    class="ml-auto grid size-8 cursor-pointer place-items-center rounded-lg text-sky-200 hover:bg-white/10"
+    @click="replay"
+  >
+    <RotateCcw :size="14" aria-hidden="true" />
+  </button>
   <button
     ref="host"
     type="button"
@@ -300,8 +334,11 @@ defineExpose({ stop });
         />
         <span
           v-if="cursor.label"
-          :class="cursor.flip ? 'right-7' : 'left-4'"
-          class="absolute bottom-8 flex max-w-[204px] items-center gap-1.5 rounded-lg border border-sky-200/40 bg-[#0c5bb2] px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-md"
+          :class="[
+            cursor.flip ? 'right-7' : 'left-4',
+            desktop ? 'bottom-8' : 'bottom-16'
+          ]"
+          class="absolute flex max-w-[204px] items-center gap-1.5 rounded-lg border border-sky-200/40 bg-[#0c5bb2] px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-md"
         >
           <span class="shrink-0 text-blue-100"
             >{{ index + 1 }}/{{ plan?.steps.length }}</span

@@ -232,3 +232,87 @@ describe('edit conversation', () => {
     );
   });
 });
+describe('everyday Korean editing requests', () => {
+  it('keeps all actions while asking for just the missing caption, and treats the answer as copy', () => {
+    const ctx = fixture();
+    let pending: NeedCaption | undefined;
+    try {
+      interpret('두 번째 장면에 자막 넣고 그 장면 음악도 줄여 줘', ctx);
+    } catch (error) {
+      if (error instanceof NeedCaption) pending = error;
+      else throw error;
+    }
+    expect(pending?.range).toMatchObject({ start: 360, end: 720 });
+    const plan = buildPlan(ctx, pending!.answer('음악은 끄고 저장해 줘'));
+    expect(plan.picture.captions?.[0]?.text).toBe('음악은 끄고 저장해 줘');
+    expect(plan.audio.clips.map((c) => c.volume)).toEqual([32, 22]);
+    expect(plan.steps).toHaveLength(2);
+    expect(interpret('자막 넣고 얼굴을 줌인해 줘', ctx)).toEqual([]);
+  });
+
+  it('uses the target volume for a reference to a different scene', () => {
+    const ctx = fixture();
+    ctx.audio = ask('마지막 장면의 음악 20%로', ctx).audio;
+    const result = ask(
+      '마지막 장면에 “밤”을 넣고 그 장면 음악을 조금 줄여 줘',
+      ctx
+    );
+    expect(result.audio.clips.map((c) => c.volume)).toEqual([32, 15]);
+  });
+
+  it('has no accidental unmute for quiet dialogue or softer music', () => {
+    const ctx = fixture();
+    ctx.audio.clips[0]!.muted = true;
+    ctx.audio.keepOriginal = false;
+    const plan = ask('목소리가 잘 들리게 해 줘', ctx);
+    expect(plan.audio.keepOriginal).toBe(true);
+    expect(plan.audio.clips[0]!.muted).toBe(true);
+    expect(() => ask('음악을 조금 줄여줘', ctx)).toThrow(/음소거/);
+  });
+
+  it('distinguishes time spans, Korean durations and quoted punctuation', () => {
+    expect(
+      ask("5초부터 세 초 동안 자막을 “Let’s go, it's Seoul.”로 바꿔줘").picture
+        .captions
+    ).toEqual([
+      { startFrame: 120, endFrame: 192, text: "Let’s go, it's Seoul." }
+    ]);
+    expect(ask('마지막 두 초만 "여행"').picture.captions?.[0]).toMatchObject({
+      startFrame: 672,
+      endFrame: 720
+    });
+    expect(interpret('자막을 “열린 따옴표로', fixture())).toEqual([]);
+    expect(interpret('“둘” “셋”', fixture())).toEqual([]);
+  });
+
+  it('proposes a light first pass without overwriting existing fades, captions or music', () => {
+    const ctx = fixture();
+    ctx.title = '오사카의 낮과 밤';
+    ctx.picture.clips[1]!.fadeOutFrames = 16;
+    const result = ask('알아서 깔끔하게 다듬어 줘', ctx);
+    expect(result.picture.captions).toEqual([
+      { startFrame: 0, endFrame: 72, text: ctx.title }
+    ]);
+    expect(result.picture.clips).toMatchObject([
+      { fadeInFrames: 12 },
+      { fadeOutFrames: 16 }
+    ]);
+    expect(result.audio).toBe(ctx.audio);
+    ctx.picture.captions = [
+      { startFrame: 26, endFrame: 48, text: '두고 싶어요' }
+    ];
+    const second = ask('장면마다 어울리는 자막 넣어 줘', ctx);
+    expect(second.picture.captions).toEqual([
+      ...ctx.picture.captions,
+      { startFrame: 360, endFrame: 432, text: '밤 산책' }
+    ]);
+    expect(ask('자연스럽게 편집해 줘', ctx).picture.captions).toBe(
+      ctx.picture.captions
+    );
+    expect(interpret('고양이 영상을 만들어 줘', ctx)).toEqual([]);
+    expect(interpret('자동으로 편집하지 마', ctx)).toEqual([]);
+    expect(JSON.stringify(suggestionInput('추천', ctx))).not.toContain(
+      '오사카'
+    );
+  });
+});
