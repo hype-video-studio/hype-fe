@@ -2,7 +2,7 @@
 
 > 현재 로컬 작업실 진입은 제거됐다. 아래 로컬 작업실 전용 항목은 보존한 구현을 설명하며 일반 화면에서는 열 수 없다.
 
-이 문서는 [편집 도우미 설계](EDITOR-ASSISTANT.md)의 기능별 점검표다. **편집기를 조작하는 OpenAI 챗봇은 아직 연결되지 않았다.** 현재 화면에 연결된 동작과 이후 도우미가 지켜야 할 조건을 구분한다. 대본과 사진에 쓰이는 OpenAI 연동이나 홈의 `ChatComposer`는 편집 명령을 실행하지 않는다.
+이 문서는 편집기 전체에 대한 동작 점검표다. 완료된 제작 프로젝트의 대화에서 현재 지원하는 요청은 [편집 대화](EDITOR-ASSISTANT.md)를 참고한다. 전체 동작표에는 직접 조작이나 별도 승인이 필요한 항목과 향후 확장 후보도 포함한다.
 
 ## 읽는 법
 
@@ -95,7 +95,7 @@
 | 미디어 파일 올리기            | `dropMediaFiles / uploadVisuals`, `StudioVisualMedia.selectFile`, `useVisualMedia.upload`, `app/utils/mediaUpload.ts` | 직접 선택·작업실 드롭. `/timeline/media`가 열려야 한다. JPG·PNG 12MB, MP4 60MB. 오디오와 혼합 드롭은 유형에 따라 나눠 처리한다.                                             | 일부 실패 시 성공한 파일을 구분하고, 업로드 도중 프로젝트가 바뀌어도 다음 파일이 다른 프로젝트에 들어가지 않는다. |
 | 컷 위에 배치·겹쳐 놓기        | `StudioVisualMedia.place`, `placeVisualAsset`, `shared/studio-visual.ts`                                              | `REPLACEMENT`는 선택 컷 또는 현재 컷의 시작과 길이에 맞춘다. `OVERLAY`는 재생 위치부터 기본 3초, 오른쪽 위 중간 크기다. 원본과 남은 시간에 맞춰 줄인다.                     | 컷 위 배치는 화면 전체를 덮고 겹치기는 작은 화면을 더한다. 둘 다 AI 영상 생성의 참조 사진은 그대로다.             |
 | 미디어 이동·배치 수정·제거    | `StudioVisualLane`, `dropVisual / selectVisual / updateVisual / removeVisual`, `StudioVisualMedia.position / patch`   | 레이어 간 드래그, 시작·영상 원본 시작·길이, 겹치기의 네 모서리·세 크기. 사진 원본 시작은 0이다. 같은 레이어는 겹칠 수 없고 합계 8개까지다. 확인 후 제거 버튼·Delete를 쓴다. | 잘못된 길이·중첩을 거부한다. 타임라인에서 제거해도 보관함 파일이 남고 실행 취소된다.                              |
-| 저장·다시 열기·실행 취소      | `usePictureTimeline.edit / stepHistory / persist`, `useAudioEditor.edit / step / commit`, `saveTimeline`              | 각 이력은 최대 50단계다. 자막 폼 검증 → 영상 저장 → 같은 대상의 음악 저장 순이다. 내보내기·저장·업로드·음악 작업 중에는 중복 실행하지 않는다.                               | 앞 단계 실패 시 뒤 단계를 실행하지 않는다. 영상 저장 후 음악만 실패하면 두 상태를 따로 알려준다.                  |
+| 저장·다시 열기·실행 취소      | `usePictureTimeline.edit / stepHistory / persist`, `useAudioEditor.edit / step / commit`, `useTrackHistory`              | 이력은 트랙별 50단계다. 양쪽 맨 위의 요청이 일치하면 함께 되돌린다. 자막 폼 검증 → 영상 저장 → 같은 대상의 음악 저장 순이다. 내보내기·저장·업로드·음악 작업 중에는 중복 실행하지 않는다.                               | 앞 단계 실패 시 뒤 단계를 실행하지 않는다. 영상 저장 후 음악만 실패하면 두 상태를 따로 알려준다.                  |
 | 충돌·복구                     | `usePictureTimeline.reload`, `useAudioEditor.reload`, `readDraft / syncDraftStorage`                                  | 탭 초안과 서버 리비전을 비교한다. 충돌 시 해당 트랙 쓰기·이력을 잠근다. 저장본 다시 불러오기는 이 창의 미저장 변경 손실을 확인한다.                                         | 다른 탭의 최신본을 자동 덮어쓰지 않는다. 복구된 초안을 저장된 결과로 보고하지 않는다.                             |
 
 관련 테스트는 단위 `studio-timeline`, `timeline-drag`, `visual-preview`, `media-upload`, E2E `timeline`, `editor`, 서버 `StudioTimeline`, `StudioPictureGraph`, `StudioVisual`이다.
