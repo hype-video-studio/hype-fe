@@ -19,8 +19,8 @@ import DeviceDialog from './DeviceDialog.vue';
 import DeviceModelList from './DeviceModelList.vue';
 import DeviceInstall from './DeviceInstall.vue';
 import DeviceMemory from './DeviceMemory.vue';
-import { useDeviceAI } from '~/composables/useDeviceAI';
-import { useModelInstall } from '~/composables/useModelInstall';
+import { useDeviceAI } from '~/composables/device/useDeviceAI';
+import { useModelInstall } from '~/composables/device/useModelInstall';
 import {
   driveName,
   family,

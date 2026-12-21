@@ -9,7 +9,7 @@ import {
   AudioLines,
   PencilLine
 } from '@lucide/vue';
-import { useProduction } from '~/composables/useProduction';
+import { useProduction } from '~/composables/flow/useProduction';
 import { studioEditorHref, type AudioMode } from '#shared/studio';
 import type { Idea } from '#shared/types/idea';
 

@@ -5,14 +5,17 @@ const {
 } = useRuntimeConfig();
 const shareImage = new URL('/opengraph-image.jpg', appUrl).href;
 useSeoMeta({ ogImage: shareImage, twitterImage: shareImage });
-const formResult = useState<
-  { source: string; error: string; suggestion?: string } | undefined
->('submitted-flow', () => useRequestEvent()?.context.flowForm);
+const formResult = useState<{ error: string; suggestion?: string } | undefined>(
+  'submitted-flow',
+  () => useRequestEvent()?.context.flowForm
+);
 provide('flow-form-result', formResult.value);
-const { data: email } = await useFetch('/api/account');
+const { data: account } = await useFetch('/api/account', {
+  transform: (email) => ({ email: email ?? null })
+});
 </script>
 <template>
-  <SiteHeader :email="email ?? null" />
+  <SiteHeader :email="account?.email ?? null" />
   <div
     class="flex min-h-0 min-w-0 flex-1 flex-col bg-surface-outer p-3 has-[[data-mobile-tool]]:p-0"
   >

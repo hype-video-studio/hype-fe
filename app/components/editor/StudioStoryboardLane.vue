@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useTimelineCutDrag } from '~/composables/useTimelineDrag';
+import { useTimelineCutDrag } from '~/composables/editor/useTimelineDrag';
 import { computed, onMounted, shallowRef, watch } from 'vue';
 import type { Script } from '#shared/studio';
 import {

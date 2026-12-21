@@ -1,3 +1,4 @@
+import { openProjectHome } from './openProjectHome';
 import { expect, test, type Page } from '@playwright/test';
 import type { StudioView } from '../../shared/studio';
 import type { PictureTimelineView } from '../../shared/studio-timeline';
@@ -76,7 +77,7 @@ async function openTimeline(page: Page, complete: boolean) {
       });
     return route.fulfill({ status: 404 });
   });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await openProjectHome(page);
   await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   await expect(page.getByRole('region', { name: '영상 편집기' })).toBeVisible();

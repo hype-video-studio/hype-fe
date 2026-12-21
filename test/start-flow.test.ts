@@ -1,6 +1,6 @@
 import { createApp } from 'vue';
 import { afterEach, expect, it, vi } from 'vitest';
-import { useStartFlow } from '~/composables/useStartFlow';
+import { useStartFlow } from '~/composables/flow/useStartFlow';
 import { destinationError } from '#shared/prompt';
 
 const push = vi.hoisted(() => vi.fn<(path: string) => Promise<unknown>>());
@@ -24,7 +24,7 @@ function composer(response: unknown) {
   );
   const app = createApp({});
   app.provide('flow-form-result', null);
-  const flow = app.runWithContext(() => useStartFlow('composer'));
+  const flow = app.runWithContext(() => useStartFlow());
   const submit = () => flow.submit(new Event('submit') as SubmitEvent);
   return { ...flow, submit, post };
 }

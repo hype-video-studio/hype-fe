@@ -1,3 +1,4 @@
+import { openProjectHome } from './openProjectHome';
 import { expect, test, type Page } from '@playwright/test';
 import type { StudioView } from '../../shared/studio';
 
@@ -33,11 +34,7 @@ async function mockWorkspace(
       return route.fulfill({ json: workspace });
     return route.continue();
   });
-  await page.route('**/api/recent**', (route) =>
-    route.fulfill({ json: { kind: 'ready', items: [], hasMore: false } })
-  );
-  await page.goto('/발표', { waitUntil: 'networkidle' });
-  await page.getByRole('link', { name: 'Hype 홈' }).click();
+  await openProjectHome(page);
   return writes;
 }
 

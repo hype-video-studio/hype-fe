@@ -3,10 +3,9 @@ import { onMounted, onBeforeUnmount, shallowRef } from 'vue';
 import { ChevronLeft, ChevronRight, PenLine } from '@lucide/vue';
 import ReelPlayer from './ReelPlayer.vue';
 
-const props = defineProps<{ working: boolean; sampleEditing: boolean }>();
-defineEmits<{ sample: []; inspire: [prompt: string] }>();
-function canEditSample(index: number) {
-  return index === 0 && props.sampleEditing;
+const emit = defineEmits<{ inspire: [prompt: string] }>();
+function inspire(title: string) {
+  emit('inspire', '「' + title + '」라는 제목으로 여행 홍보 영상을 만들어줘');
 }
 const examples = [
   { title: '경주, 바다에서 월정교까지', photo: 2603509 },
@@ -97,24 +96,13 @@ function slide(direction: number) {
           decoding="async"
           class="absolute inset-0 size-full object-cover"
         />
-        <ReelPlayer
-          v-if="i === 0"
-          :working="working"
-          :sample-editing="sampleEditing"
-          @sample="$emit('sample')"
-        />
+        <ReelPlayer v-if="i === 0" />
         <button
           v-else
           type="button"
           :aria-label="title + ' 주제 입력'"
-          :disabled="working"
           class="absolute inset-0 grid size-full place-items-center rounded-2xl focus-visible:outline-offset-[-4px]"
-          @click="
-            $emit(
-              'inspire',
-              '「' + title + '」라는 제목으로 여행 홍보 영상을 만들어줘'
-            )
-          "
+          @click="inspire(title)"
         >
           <span
             class="grid size-11 place-items-center rounded-full border border-white/25 bg-black/50 text-white backdrop-blur opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
@@ -130,21 +118,11 @@ function slide(direction: number) {
           </h3>
           <button
             type="button"
-            :disabled="working"
-            :aria-label="
-              canEditSample(i) ? '경주 샘플 편집' : title + ' 따라하기'
-            "
+            :aria-label="title + ' 따라하기'"
             class="pointer-events-auto ml-auto min-h-11 shrink-0 rounded-full border border-white/25 bg-black/50 px-4 py-2 text-sm text-white backdrop-blur hover:bg-white/20 focus-visible:outline-offset-2 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
-            @click="
-              canEditSample(i)
-                ? $emit('sample')
-                : $emit(
-                    'inspire',
-                    '「' + title + '」라는 제목으로 여행 홍보 영상을 만들어줘'
-                  )
-            "
+            @click="inspire(title)"
           >
-            {{ canEditSample(i) ? '샘플 편집' : '따라하기' }}
+            따라하기
           </button>
         </div>
       </article>

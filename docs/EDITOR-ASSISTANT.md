@@ -28,7 +28,7 @@
 | ------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1. 프로젝트와 기획 | `FlowPage`, `FlowWorkspace`, `PlanningBoard`, 홈과 내 작업                                 | 현재 작업으로 안전하게 연결한다. 로그인·계정 변경과 삭제는 기존 사용자 화면에 남긴다. 보관함 전체를 대화에 제공하지 않는다.                 |
 | 2. 화면·재생       | `StudioEditor`, `useEditorShortcuts`, `useTimelineDrag`, `usePicturePreview`               | 선택·탐색·확대·스냅·재생은 탭 안에서만 실행한다. 포인터 위치 대신 프레임과 안정적인 대상 식별자를 사용한다.                                 |
-| 3. 대본·장소·사진  | `StudioScript`, `StudioPlaces`, `StudioPhotoChoices`, `StudioController`                   | 대본 편집, 순서, 사진 선택, 업로드, 자동 준비와 수동 생성의 권한을 각각 나눈다. 생성 중에는 상태만 읽는다.                                  |
+| 3. 대본·장소·사진  | `StudioScript`, `StudioPlaces`, `StudioPhotoChoices`, `StudioScriptController`, `StudioPhotoController`                   | 대본 편집, 순서, 사진 선택, 업로드, 자동 준비와 수동 생성의 권한을 각각 나눈다. 생성 중에는 상태만 읽는다.                                  |
 | 4~5. 화면과 자막   | `usePictureTimeline`, `shared/studio-timeline.ts`, 자막·음성 인식 패널                     | 현재 버전의 초안과 검증 규칙을 공유한다. 자막 불러오기와 인식 결과 적용은 기존 작업을 대체할 범위를 제시한다.                               |
 | 6. 소리·음악       | `useAudioEditor`, `shared/studio-audio.ts`, `StudioAudioController`                        | 재생용 소리 끄기, 원본 소리 유지, 음악 배치와 생성은 독립된 동작이다. 생성만 끝난 곡은 영상에 자동으로 추가하지 않는다.                     |
 | 7~8. 생성·기기     | `DepthVideoController`, `WanVideoController`, `ExternalVideoController`, `useModelInstall` | 모델별 사용 가능 여부와 시간·비용·저장공간·메모리 안내를 그대로 적용한다. 외부 사진 전송, 설치, 유료 작업은 기존 확인 절차를 통과해야 한다. |

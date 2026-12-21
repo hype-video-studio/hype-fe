@@ -1,3 +1,4 @@
+import { isTextCard } from '#shared/studio';
 import type { CaptionCue } from '../../shared/studio-timeline';
 import type { VisualClip } from '../../shared/studio-visual';
 import type { Script, ScriptCut } from '../../shared/studio';
@@ -104,11 +105,7 @@ export function projectCredits(script: Script | null) {
   let sample = false;
   for (const cut of script?.cuts ?? []) {
     const photo = cut.photo;
-    if (
-      !photo?.sourceUrl ||
-      photo.origin === 'UPLOAD' ||
-      photo.url.startsWith('urn:hype:card:')
-    )
+    if (!photo?.sourceUrl || photo.origin === 'UPLOAD' || isTextCard(photo.url))
       continue;
     if (photo.sourceUrl === '/edit/gyeongju-credits.txt') {
       sample = true;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isTextCard } from '#shared/studio';
 import { scores } from '~/utils/device/presets';
 import StudioPlaces from './StudioPlaces.vue';
 import ScriptEditActions from './ScriptEditActions.vue';
@@ -45,7 +46,7 @@ type Props = {
     id: string,
     revision: string
   ) => Promise<boolean>;
-  onUploadPhoto?: (
+  onUploadPhoto: (
     index: number,
     file: File,
     revision: string
@@ -75,12 +76,9 @@ const photoCut = shallowRef<number | null>(null);
 const undoPhoto = shallowRef<{ index: number; revision: string | null } | null>(
   null
 );
-function legacyCard(cut: ScriptCut) {
-  return cut.photo?.url.startsWith('urn:hype:card:');
-}
 function rememberPhoto(index: number, previous: ScriptCut) {
   undoPhoto.value =
-    previous.photo && !legacyCard(previous)
+    previous.photo && !isTextCard(previous.photo.url)
       ? { index, revision: props.revision }
       : null;
 }
@@ -215,7 +213,6 @@ const scriptCuts = computed(() =>
         index,
         editingCut,
         cut,
-        placeChanged,
         replaceReference,
         source,
         fetchingPhoto,
@@ -357,7 +354,6 @@ function checkPhoto(image: unknown, index: number) {
         index,
         editingCut,
         cut,
-        placeChanged,
         replaceReference,
         source,
         fetchingPhoto,
@@ -380,7 +376,7 @@ function checkPhoto(image: unknown, index: number) {
             ><img
               v-if="source"
               :src="source"
-              :alt="`${saved.place} ${legacyCard(saved) ? '기존 글자 카드' : saved.photo?.origin === 'AI' ? 'AI 생성 이미지' : '참조 사진'}`"
+              :alt="`${saved.place} ${isTextCard(saved.photo?.url) ? '기존 글자 카드' : saved.photo?.origin === 'AI' ? 'AI 생성 이미지' : '참조 사진'}`"
               :title="local ? '장면 사진' : '영상 생성용 참조 사진'"
               :width="80"
               :height="45"
@@ -595,7 +591,7 @@ function checkPhoto(image: unknown, index: number) {
         }}<ArrowUpRight :size="12" aria-hidden="true"
       /></a>
       <p
-        v-if="legacyCard(saved) && !replaceReference"
+        v-if="isTextCard(saved.photo?.url) && !replaceReference"
         class="mt-2 text-xs text-sky-200"
       >
         기존 글자 카드<span v-if="editable">
@@ -640,7 +636,6 @@ function checkPhoto(image: unknown, index: number) {
                 ? '사진 후보 닫기'
                 : '사진 후보 보기'
             }}</button><label
-            v-if="onUploadPhoto"
             class="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-sm text-xs text-(--edit-accent) focus-within:outline-2"
             ><Upload :size="12" aria-hidden="true" /> 내 사진 올리기<input
               type="file"
@@ -654,7 +649,7 @@ function checkPhoto(image: unknown, index: number) {
                     .files?.[0];
                   (event.currentTarget as HTMLInputElement).value = '';
                   if (!file) return;
-                  if (!onUploadPhoto || !revision) return;
+                  if (!revision) return;
                   photoError = null;
                   const message = await onUploadPhoto(index, file, revision);
                   if (message) photoError = { index, message };

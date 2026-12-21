@@ -1,17 +1,12 @@
 <script setup lang="ts">
 import { ref, watch, useId } from 'vue';
 import { ArrowUp, LoaderCircle } from '@lucide/vue';
-import { useStartFlow } from '~/composables/useStartFlow';
-const props = defineProps<{
-  busy: boolean;
-  guest?: boolean;
-  seed?: string;
-  label?: string;
-}>();
-const { error, pending, submit, savedHref } = useStartFlow('composer');
+import { useStartFlow } from '~/composables/flow/useStartFlow';
+const props = defineProps<{ guest: boolean }>();
+const { error, pending, submit, savedHref } = useStartFlow();
 const field = useId(),
   box = ref<HTMLTextAreaElement>();
-const value = ref(props.seed ?? '');
+const value = ref('');
 watch(value, () => {
   savedHref.value = '';
   error.value = '';
@@ -24,7 +19,7 @@ function enter(e: KeyboardEvent) {
   }
 }
 async function send(event: SubmitEvent) {
-  if (!value.value.trim() || props.busy || pending.value) return;
+  if (!value.value.trim() || pending.value) return;
   if (savedHref.value) {
     window.location.assign(savedHref.value);
     return;
@@ -41,12 +36,12 @@ function setTopic(text: string) {
 }
 const previousTopic = ref<string>();
 function useExample(text: string) {
-  if (pending.value || props.busy) return;
+  if (pending.value) return;
   if (value.value && text !== value.value) previousTopic.value = value.value;
   setTopic(text);
   box.value?.scrollIntoView({ block: 'center' });
 }
-defineExpose({ setTopic, useExample });
+defineExpose({ useExample });
 </script>
 <template>
   <form method="post" @submit.prevent="send">
@@ -76,16 +71,14 @@ defineExpose({ setTopic, useExample });
             ? '저장 중'
             : savedHref
               ? '저장한 기획안 열기'
-              : (label ?? '아이디어 발굴하기')
+              : '아이디어 발굴하기'
         "
-        :title="
-          savedHref ? '저장한 기획안 열기' : (label ?? '아이디어 발굴하기')
-        "
-        :disabled="!value.trim() || busy || pending"
+        :title="savedHref ? '저장한 기획안 열기' : '아이디어 발굴하기'"
+        :disabled="!value.trim() || pending"
         class="col-start-2 flex size-9 shrink-0 items-center justify-center rounded-full bg-white text-black transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-white/50 focus-visible:ring-offset-2 focus-visible:ring-offset-[#1e2127] disabled:opacity-25"
       >
         <LoaderCircle
-          v-if="pending || busy"
+          v-if="pending"
           class="size-4.5 animate-spin motion-reduce:animate-none"
         />
         <ArrowUp v-else class="size-4.5" :strokeWidth="2.5" />

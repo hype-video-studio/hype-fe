@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { useLocalMusic } from '~/composables/useLocalMusic';
+import { useLocalMusic } from '~/composables/device/useLocalMusic';
 
 vi.mock('vue', async (importOriginal) => ({
   ...(await importOriginal<typeof import('vue')>()),

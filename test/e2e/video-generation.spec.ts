@@ -1,3 +1,4 @@
+import { openProjectHome } from './openProjectHome';
 import { expect, test } from '@playwright/test';
 import type { StudioView } from '../../shared/studio';
 import type { VideoJob } from '../../app/utils/external-video';
@@ -204,7 +205,7 @@ test('free video is default and only reviewed, explicitly selected shots can rea
     }
     return route.abort();
   });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await openProjectHome(page);
   await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   const button = (name: string | RegExp) =>
@@ -447,7 +448,7 @@ for (const { name, width, height, phase, terminal } of [
     });
     await page.setViewportSize({ width, height });
     await page.clock.install();
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await openProjectHome(page);
     await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
     await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
     const spinner = page.locator('svg[class*="animate-spin"]');
@@ -533,7 +534,7 @@ test('the original provider flow keeps the plan, cancellation, revision and one 
     return route.abort();
   });
   await page.clock.install();
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await openProjectHome(page);
   await page.getByRole('textbox', { name: '영상 주제' }).fill(original.prompt);
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   const open = page.getByRole('button', { name: '영상 생성', exact: true });
@@ -599,7 +600,7 @@ test('local music stays editable and the plan counts one score before any work',
       });
     return route.abort();
   });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await openProjectHome(page);
   await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   const generate = page.getByRole('button', { name: '영상 생성', exact: true });
@@ -671,7 +672,7 @@ test('previewing a new effect version keeps the published edit and updates only 
       });
     return route.fulfill({ status: 404 });
   });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await openProjectHome(page);
   await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   const versions = page.getByRole('combobox', { name: '영상 버전' });

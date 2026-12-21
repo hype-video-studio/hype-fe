@@ -1,3 +1,4 @@
+import { openProjectHome } from './openProjectHome';
 import { expect, test } from '@playwright/test';
 import type { Selection, StudioView } from '../../shared/studio';
 
@@ -63,7 +64,7 @@ test('one inline direction follows a plan from comparison to the script request'
     });
   });
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await openProjectHome(page);
   await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   const field = page.getByRole('textbox', { name: '추가 지시' });
@@ -224,7 +225,7 @@ test('five recommendations append to the original three, keep notes, and send th
     return route.abort();
   });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await openProjectHome(page);
   await page.getByRole('textbox', { name: '영상 주제' }).fill(prompt);
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   const list = page.getByRole('list', { name: '기획안 비교' });
@@ -318,7 +319,12 @@ test('five recommendations append to the original three, keep notes, and send th
     '대본이나 음악을 준비할 수 없어요'
   );
   expect(scripts).toMatchObject([
-    { ideaId: 'idea-7', title: card(7).title, hook: card(7).hook, direction: note }
+    {
+      ideaId: 'idea-7',
+      title: card(7).title,
+      hook: card(7).hook,
+      direction: note
+    }
   ]);
   await page.getByRole('button', { name: '기획안 다시 비교' }).click();
   await expect(choose).toHaveCount(8);
@@ -371,7 +377,7 @@ test('a failed first recommendation retries the saved topic without creating a s
       });
     return route.fulfill({ json: { ideas } });
   });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await openProjectHome(page);
   await page.getByRole('textbox', { name: '영상 주제' }).fill(prompt);
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   const failure = page.getByRole('alert');

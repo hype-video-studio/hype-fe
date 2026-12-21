@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isTextCard } from '#shared/studio';
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import type { ScriptCut } from '#shared/studio';
 
@@ -78,11 +79,7 @@ onBeforeUnmount(() => sound.value?.pause());
       />
     </div>
     <span
-      v-if="
-        cut.photo &&
-        !cut.photo.origin &&
-        !cut.photo.url.startsWith('urn:hype:card:')
-      "
+      v-if="cut.photo && !cut.photo.origin && !isTextCard(cut.photo.url)"
       class="absolute bottom-[4%] left-[4%] rounded-sm bg-black/55 px-1 text-[clamp(7px,1.3cqh,12px)] text-white"
       >{{ cut.photo.credit }} · {{ cut.photo.license }}</span
     >

@@ -14,7 +14,6 @@ import {
   Ellipsis,
   FilePenLine,
   Copy,
-  Undo2,
   History,
   Check,
   ListChecks,

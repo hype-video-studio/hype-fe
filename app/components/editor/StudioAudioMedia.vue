@@ -2,7 +2,7 @@
 import DeviceMusic from '~/components/device/DeviceMusic.vue';
 import { Music2, Plus, Upload } from '@lucide/vue';
 import { shallowRef, watch } from 'vue';
-import type { AudioEditor } from '~/composables/useAudioEditor';
+import type { AudioEditor } from '~/composables/editor/useAudioEditor';
 import {
   AUDIO_MEDIA_DRAG,
   EDITOR_FPS,

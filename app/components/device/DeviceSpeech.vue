@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, onBeforeUnmount } from 'vue';
 import { AudioLines, Trash2, Play } from '@lucide/vue';
-import { useDeviceTask } from '~/composables/useDeviceAI';
+import { useDeviceTask } from '~/composables/device/useDeviceAI';
 import {
   SPEECH_RATE,
   decodeSpeech,

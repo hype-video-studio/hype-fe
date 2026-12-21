@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Film } from '@lucide/vue';
-import type { PictureTimeline } from '~/composables/usePictureTimeline';
+import type { PictureTimeline } from '~/composables/editor/usePictureTimeline';
 import { EDITOR_FPS } from '#shared/studio-audio';
 import {
   PICTURE_MEDIA_DRAG,

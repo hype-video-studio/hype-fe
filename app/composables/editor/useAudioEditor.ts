@@ -382,6 +382,9 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
   }
 
   return proxyRefs({
+    audibleClipCount: computed(
+      () => draft.value.clips.filter((c) => !c.muted && c.volume > 0).length
+    ),
     draft,
     media,
     available,

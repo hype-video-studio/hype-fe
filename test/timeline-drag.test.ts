@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   timelineFrameAt,
   timelineScrollStep
-} from '~/composables/useTimelineDrag';
+} from '~/composables/editor/useTimelineDrag';
 import { TOTAL_FRAMES } from '#shared/studio-audio';
 
 describe('timeline pointer coordinates', () => {

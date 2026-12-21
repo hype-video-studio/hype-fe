@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { ArrowLeft, LoaderCircle, CheckCircle2 } from '@lucide/vue';
-import { useExternalVideo } from '~/composables/useExternalVideo';
+import { useExternalVideo } from '~/composables/editor/useExternalVideo';
 import { useGenerationTimer } from '~/composables/useGenerationTimer';
 import { exportEstimate, googleEstimate } from '~/utils/generation-time';
 import {

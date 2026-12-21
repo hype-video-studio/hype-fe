@@ -9,8 +9,6 @@ import {
   X,
   Clapperboard
 } from '@lucide/vue';
-defineProps<{ working: boolean; sampleEditing: boolean }>();
-defineEmits<{ sample: [] }>();
 const player = ref<HTMLVideoElement>();
 const dialog = ref<HTMLDialogElement>();
 function preview() {
@@ -207,18 +205,6 @@ async function fullscreen() {
           class="text-slate-400 underline underline-offset-4"
           >촬영·음악 출처</a
         >
-        <button
-          v-if="sampleEditing"
-          type="button"
-          :disabled="working"
-          class="min-h-9 text-sm font-semibold text-sky-200 hover:underline"
-          @click="
-            close();
-            $emit('sample');
-          "
-        >
-          이 샘플로 편집 연습
-        </button>
       </div>
       <p v-if="error" role="alert" class="text-red-300">{{ error }}</p>
     </dialog>

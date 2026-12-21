@@ -10,7 +10,7 @@ import {
 import { LoaderCircle, CheckCircle2, Play } from '@lucide/vue';
 import type { VideoResult } from '~/utils/video-result';
 import { depthInput, encodeDepth } from '~/utils/device/depth';
-import { useDeviceTask, type ModelRun } from '~/composables/useDeviceAI';
+import { useDeviceTask, type ModelRun } from '~/composables/device/useDeviceAI';
 import { describe, type ModelId } from '~/utils/device/models';
 import DeviceRun from './DeviceRun.vue';
 import GenerationTime from '~/components/editor/GenerationTime.vue';

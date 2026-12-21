@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Check, Cpu, LoaderCircle, Square } from '@lucide/vue';
-import type { useDeviceTask } from '~/composables/useDeviceAI';
+import type { useDeviceTask } from '~/composables/device/useDeviceAI';
 import { describe, sizeLabel } from '~/utils/device/models';
 
 const props = defineProps<{

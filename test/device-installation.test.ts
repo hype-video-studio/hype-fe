@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import DeviceInstall from '~/components/device/DeviceInstall.vue';
 import DeviceInstallList from '~/components/device/DeviceInstallList.vue';
 import DeviceStorage from '~/components/device/DeviceStorage.vue';
-import { useModelInstall } from '~/composables/useModelInstall';
+import { useModelInstall } from '~/composables/device/useModelInstall';
 import {
   canInstall,
   knownPackage,

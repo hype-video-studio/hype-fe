@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, proxyRefs, ref, shallowRef } from 'vue';
 import { Music2, Download } from '@lucide/vue';
-import { useDeviceTask } from '~/composables/useDeviceAI';
-import { useLocalMusic } from '~/composables/useLocalMusic';
+import { useDeviceTask } from '~/composables/device/useDeviceAI';
+import { useLocalMusic } from '~/composables/device/useLocalMusic';
 import { useGenerationTimer } from '~/composables/useGenerationTimer';
 import GenerationTime from '~/components/editor/GenerationTime.vue';
 import { musicEstimate } from '~/utils/generation-time';
-import type { AudioEditor } from '~/composables/useAudioEditor';
+import type { AudioEditor } from '~/composables/editor/useAudioEditor';
 import { scores, type ScoreConfig } from '~/utils/device/presets';
 import { matchedThemes } from '~/utils/device/writing';
 import { audioTrack, AUDIO_TRACKS } from '#shared/studio-audio';

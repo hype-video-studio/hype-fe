@@ -1,24 +1,20 @@
 import { inject, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
-export function useStartFlow(source: 'composer' | 'example') {
+export function useStartFlow() {
   const router = useRouter();
-  const result = inject<{ source: string; error: string; suggestion?: string }>(
+  const result = inject<{ error: string; suggestion?: string }>(
     'flow-form-result'
   );
-  const error = ref(result?.source === source ? result.error : '');
-  const suggestion = ref(
-    result?.source === source ? result.suggestion : undefined
-  );
+  const error = ref(result?.error ?? '');
+  const suggestion = ref(result?.suggestion);
   const pending = ref(false);
   const savedHref = ref('');
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (pending.value) return;
     const form = event.currentTarget as HTMLFormElement;
-    const prompt = new FormData(form, event.submitter).get(
-      source === 'example' ? 'example' : 'prompt'
-    );
+    const prompt = new FormData(form).get('prompt');
     pending.value = true;
     error.value = '';
     suggestion.value = undefined;

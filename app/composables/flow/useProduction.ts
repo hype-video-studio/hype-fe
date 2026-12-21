@@ -1,7 +1,7 @@
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import { studioUrl } from '#shared/studio';
 import type { Production } from '#shared/production';
-import { useVisiblePolling } from './useVisiblePolling';
+import { useVisiblePolling } from '~/composables/useVisiblePolling';
 
 export function useProduction(id: string, ideaId: string, resume: boolean) {
   const url =

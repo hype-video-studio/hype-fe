@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Aperture, AudioLines, Check, Clapperboard, Music2 } from '@lucide/vue';
-import { useDeviceAI } from '~/composables/useDeviceAI';
+import { useDeviceAI } from '~/composables/device/useDeviceAI';
 import { memoryCheck, memoryReference } from '~/utils/device/wanMemory';
 import {
   describe,

@@ -36,7 +36,7 @@ test('the sample can be played, paused and scrubbed from a keyboard without crea
   expect(writes).toEqual([]);
 });
 
-test('a mobile draft survives reload and unsupported lengths require an explicit change', async ({
+test('mobile guests keep their topic when dismissing sign-in without starting a project', async ({
   page
 }) => {
   const starts: string[] = [];
@@ -49,27 +49,26 @@ test('a mobile draft survives reload and unsupported lengths require an explicit
   await page.goto('/', { waitUntil: 'networkidle' });
   const topic = page.getByRole('textbox', { name: '영상 주제' });
   const composer = topic.locator('..');
-  const restingShadow = await composer.evaluate(
-    (el) => getComputedStyle(el).boxShadow
+  const restingBorder = await composer.evaluate(
+    (el) => getComputedStyle(el).borderColor
   );
   await topic.click();
   await expect(topic).toBeFocused();
   await expect(topic).toHaveCSS('outline-style', 'none');
-  await expect(composer).not.toHaveCSS('box-shadow', restingShadow);
+  await expect(composer).not.toHaveCSS('border-color', restingBorder);
   const prompt = '경주에서 보낸 하루 15초';
   await topic.fill(prompt);
   await topic.press('Enter');
-  await expect(
-    page.getByRole('button', { name: '아이디어 발굴하기' })
-  ).toBeDisabled();
-  await page.reload({ waitUntil: 'networkidle' });
+  const login = page.getByRole('dialog', { name: 'Hype에 로그인' });
+  await expect(login).toBeVisible();
+  await login.getByRole('button', { name: '닫기' }).click();
+  await expect(login).toBeHidden();
   await expect(topic).toHaveValue(prompt);
-  await page.getByRole('button', { name: '30초로 변경' }).press('Enter');
-  await expect(topic).toHaveValue(prompt.replace('15초', '30초'));
-  await expect(topic).toBeFocused();
   await expect(
     page.getByRole('button', { name: '아이디어 발굴하기' })
   ).toBeEnabled();
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(topic).toHaveValue('');
   const open = page.getByRole('button', { name: '내 사진·영상으로 시작' });
   const local = page
     .locator('header')

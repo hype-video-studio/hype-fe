@@ -1,3 +1,4 @@
+import { openProjectHome } from './openProjectHome';
 import { expect, test } from '@playwright/test';
 import type { StudioView } from '../../shared/studio';
 
@@ -88,7 +89,7 @@ test('local music shows timing before generation, during the run, and before mak
   });
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.clock.install();
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await openProjectHome(page);
   await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   await page.getByRole('button', { name: '음악', exact: true }).click();

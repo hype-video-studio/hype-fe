@@ -7,7 +7,7 @@ import {
   Square,
   TriangleAlert
 } from '@lucide/vue';
-import type { ModelInstall } from '~/composables/useModelInstall';
+import type { ModelInstall } from '~/composables/device/useModelInstall';
 import { storageSize } from '~/utils/device/models';
 import type { NativeMachine } from '~/utils/device/wan';
 import { installationReference } from '~/utils/device/wanMemory';

@@ -1,7 +1,9 @@
-import { createSSRApp, h } from 'vue';
+import { createSSRApp, h, shallowRef } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import { expect, it, vi } from 'vitest';
+import { useStudioPhotos } from '~/composables/editor/useStudioPhotos';
+import { useStudioVersions } from '~/composables/editor/useStudioVersions';
 import FlowWorkspace from '~/components/flow/FlowWorkspace.vue';
 import type { StudioView } from '#shared/studio';
 
@@ -166,4 +168,60 @@ it('does not restart a fake elapsed clock after reopening a pending render', asy
   expect(local).not.toContain('0초 경과');
   const queued = await renderWorkspace({ ...draft, errorCode: 'QUEUE_FULL' });
   expect(queued).not.toContain('남은 구간 예상 시간');
+});
+
+it('keeps the published media available while a pending version locks timeline edits', () => {
+  const view: StudioView = {
+    ...draft,
+    renders: {
+      published: 'published',
+      attempt: 'pending',
+      replacedSegments: [],
+      plan: null,
+      versions: [
+        {
+          id: 'published',
+          legacy: false,
+          segments: draft.videoPlan.segments,
+          replacedSegments: []
+        }
+      ]
+    }
+  };
+  const state = useStudioVersions({ url: '/studio', view });
+  expect(state.viewingAttempt.value).toBe(true);
+  expect(state.effectiveVersion.value).toBe('published');
+  expect(state.timelineEndpoint.value).toBeNull();
+  state.redo.value = { choice: 'full', requestId: 'retry' };
+  state.previewVersion('published');
+  expect(state.redo.value).toBeNull();
+  expect(state.timelineEndpoint.value).toBe(
+    '/studio/timeline?version=published'
+  );
+});
+
+it('counts missing photos, broken references and readable cards separately', () => {
+  const script: NonNullable<StudioView['script']> = structuredClone(
+    draft.script
+  );
+  const photo = {
+    url: 'urn:hype:card:1',
+    sourceUrl: null,
+    credit: 'Hype',
+    license: '장면 카드'
+  };
+  script.cuts[0]!.photo = photo;
+  script.cuts[1]!.photo = { ...photo, url: 'photo.jpg' };
+  const state = useStudioPhotos(
+    { url: '/studio', script, view: { ...draft, script } },
+    shallowRef(false)
+  );
+  state.markPhotoFailed(1);
+  expect(state.readyCards.value).toBe(1);
+  expect(state.unassignedPhotos.value).toBe(1);
+  expect(state.unreadablePhotos.value).toBe(1);
+  expect(state.missing.value).toBe(2);
+  state.resetPhotoFailures();
+  expect(state.missing.value).toBe(1);
+  expect(state.hasPhoto(1)).toBe(true);
 });

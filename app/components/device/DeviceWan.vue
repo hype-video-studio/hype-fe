@@ -13,7 +13,7 @@ import {
   RotateCw,
   TriangleAlert
 } from '@lucide/vue';
-import { useDeviceAI } from '~/composables/useDeviceAI';
+import { useDeviceAI } from '~/composables/device/useDeviceAI';
 import {
   capacityHint,
   suggestWan,

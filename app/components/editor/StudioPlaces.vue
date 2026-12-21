@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isTextCard } from '#shared/studio';
 import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue';
 import { Lock, LockOpen, Search, Shuffle, Undo2, X } from '@lucide/vue';
 import { exchangeStops, type PlanDraft } from '#shared/plan';
@@ -158,9 +159,7 @@ function artwork(name: string, i: number) {
   const cut = props.script.cuts[i];
   if (cut?.photo?.origin === 'UPLOAD') return '내 사진 유지';
   if (name === cut?.place && cut.photo)
-    return cut.photo.url.startsWith('urn:hype:card:')
-      ? '기존 글자 카드'
-      : '현재 사진';
+    return isTextCard(cut.photo.url) ? '기존 글자 카드' : '현재 사진';
   if (
     known.value.get(name)?.photoId &&
     !plan.value.route.slice(0, i).includes(name)

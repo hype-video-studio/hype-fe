@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { hasVisualDrag, visualDropFrame } from '#shared/studio-visual';
-import { useTimelineCutDrag } from '~/composables/useTimelineDrag';
+import { useTimelineCutDrag } from '~/composables/editor/useTimelineDrag';
 import { Bookmark, Scissors, SlidersHorizontal, X } from '@lucide/vue';
 import {
   computed,
@@ -10,7 +10,7 @@ import {
   useId,
   watch
 } from 'vue';
-import type { PictureTimeline } from '~/composables/usePictureTimeline';
+import type { PictureTimeline } from '~/composables/editor/usePictureTimeline';
 import { EDITOR_FPS, TOTAL_FRAMES } from '#shared/studio-audio';
 import {
   MAX_PICTURE_CLIPS,

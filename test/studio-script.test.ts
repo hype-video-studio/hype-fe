@@ -48,6 +48,7 @@ const props = {
   onSelect: () => undefined,
   onEdit: () => undefined,
   onSave: async () => undefined,
+  onUploadPhoto: async () => null,
   onChoosePhoto: async () => true
 };
 
@@ -231,7 +232,6 @@ describe('studio script photos', async () => {
     const html = await renderToString(
       h(StudioScript, {
         ...props,
-        onUploadPhoto: async () => null,
         script: {
           ...script,
           cuts: script.cuts.map((cut, index) => ({

@@ -2,7 +2,7 @@ import { h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { expect, it } from 'vitest';
 import DeviceRun from '~/components/device/DeviceRun.vue';
-import { useDeviceTask } from '~/composables/useDeviceAI';
+import { useDeviceTask } from '~/composables/device/useDeviceAI';
 
 function renderDepth(setup: (job: ReturnType<typeof useDeviceTask>) => void) {
   return renderToString(

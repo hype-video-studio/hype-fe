@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Music2, VolumeX } from '@lucide/vue';
 import { computed, onMounted, shallowRef, watch } from 'vue';
-import type { AudioEditor } from '~/composables/useAudioEditor';
+import type { AudioEditor } from '~/composables/editor/useAudioEditor';
 import {
   AUDIO_CLIP_DRAG,
   AUDIO_MEDIA_DRAG,

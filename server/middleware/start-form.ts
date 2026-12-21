@@ -17,11 +17,10 @@ export default defineEventHandler(async (event) => {
   )
     throw createError({ statusCode: 403 });
   const data = await readBody(event);
-  const result = await createFlow(event, data.example ?? data.prompt);
+  const result = await createFlow(event, data.prompt);
   if ('id' in result)
     return sendRedirect(event, '/flow/' + encodeURIComponent(result.id), 303);
   event.context.flowForm = {
-    source: 'example' in data ? 'example' : 'composer',
     error: result.error,
     suggestion: 'suggestion' in result ? result.suggestion : undefined
   };

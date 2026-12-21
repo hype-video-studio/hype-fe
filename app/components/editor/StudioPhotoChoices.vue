@@ -49,6 +49,7 @@ async function requestImage(url: string, revision: string, csrf: string) {
 </script>
 
 <script setup lang="ts">
+import { isTextCard } from '#shared/studio';
 import { shallowRef, onMounted, onBeforeUnmount, computed, useId } from 'vue';
 import { LoaderCircle, Sparkles } from '@lucide/vue';
 
@@ -150,8 +151,7 @@ const photoChoices = computed(() => {
   return [generated.value, ...cached.value, ...found.value]
     .filter((choice): choice is PhotoChoice => {
       const url = choice?.photo?.url;
-      if (!url || url.startsWith('urn:hype:card:') || seen.has(url))
-        return false;
+      if (!url || isTextCard(url) || seen.has(url)) return false;
       seen.add(url);
       return true;
     })

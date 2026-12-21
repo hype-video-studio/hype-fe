@@ -13,6 +13,10 @@ export type Photo = {
   selected?: boolean | null;
 };
 
+export function isTextCard(url?: string) {
+  return url?.startsWith('urn:hype:card:') ?? false;
+}
+
 export type ScriptCut = {
   sourceSound?: boolean | null;
   title: string;

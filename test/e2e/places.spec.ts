@@ -1,3 +1,4 @@
+import { openProjectHome } from './openProjectHome';
 import { expect, test } from '@playwright/test';
 import type { Selection, StudioView, Script, Photo } from '../../shared/studio';
 
@@ -164,7 +165,7 @@ test('one selection opens the editor and only a confirmed place change writes a 
     unexpected.push(method + ' ' + pathname);
     return route.abort();
   });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await openProjectHome(page);
   await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   await page
@@ -206,9 +207,9 @@ test('one selection opens the editor and only a confirmed place change writes a 
   await field.fill('우리 동네 한옥길');
   await expect(dialog.getByText(/검색 결과가 없어요/)).toBeVisible();
   await dialog.getByRole('button', { name: /직접 사용/ }).click();
-  await expect(dialog.getByRole('status')).toContainText(
-    '우리 동네 한옥길 · 저장 후 등록 여부 확인'
-  );
+  await expect(
+    dialog.getByRole('status').filter({ hasText: '우리 동네 한옥길' })
+  ).toContainText('우리 동네 한옥길 · 저장 후 등록 여부 확인');
   await dialog.getByRole('button', { name: '취소', exact: true }).click();
   expect(updates).toEqual([]);
   await open.click();
@@ -244,7 +245,7 @@ test('one selection opens the editor and only a confirmed place change writes a 
       sourceUrl: null
     };
   });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await openProjectHome(page);
   await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   const retryOldCards = page.getByRole('button', {
@@ -423,7 +424,7 @@ test('an explicit image request previews a single AI candidate without replacing
     return route.abort();
   });
 
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await openProjectHome(page);
   await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   const cut = page

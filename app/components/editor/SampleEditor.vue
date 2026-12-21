@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, shallowRef, onMounted } from 'vue';
+import { useEditorLayout } from '~/composables/editor/useEditorLayout';
+import { shallowRef } from 'vue';
 import Cell from '~/components/grid/Cell.vue';
 import Grid from '~/components/grid/Grid.vue';
 import Gridline from '~/components/grid/Gridline.vue';
@@ -7,21 +8,15 @@ import {
   Film,
   FolderOpen,
   ListVideo,
-  Maximize,
   Monitor,
   Music2,
-  Pause,
-  Play,
-  SkipBack,
-  SkipForward,
-  Sparkle,
-  Volume1,
-  Volume2,
-  VolumeX
+  Sparkle
 } from '@lucide/vue';
+import { TOTAL_SECONDS as duration } from '#shared/studio';
+import { EDITOR_FPS as fps } from '#shared/studio-audio';
+import PlaybackControls from './PlaybackControls.vue';
+
 const name = 'osaka_30s_wind';
-const duration = 30;
-const fps = 24;
 const mediaFiles = [
   { file: name + '.mp4', duration: '00:30', poster: '/edit/poster.jpg' },
   { file: 'osaka_excerpt.mp4', duration: '00:06', poster: '/edit/excerpt.jpg' },
@@ -29,58 +24,30 @@ const mediaFiles = [
 ];
 const heading =
   'flex h-11 shrink-0 items-center gap-2 px-4 text-xs font-semibold';
-const tool =
-  'inline-grid size-8 cursor-pointer place-items-center rounded-md text-(--edit-secondary) hover:text-[CanvasText] aria-pressed:text-(--edit-accent) focus-visible:outline-(--edit-accent)';
-const desktopColumns = [
-  { defaultSize: '19%', minSize: 110 },
-  { defaultSize: '34%', minSize: 90 },
-  { defaultSize: '47%', minSize: 280 }
-];
-const mobileColumns = [
-  { defaultSize: '40%', minSize: 100 },
-  { defaultSize: '60%', minSize: 90 }
-];
-const desktopRows = [
-  { defaultSize: '70%', minSize: 260 },
-  { defaultSize: '30%', minSize: 170 }
-];
+const {
+  desktop,
+  desktopColumns,
+  mobileColumns,
+  desktopRows,
+  columnHandle,
+  rowHandle
+} = useEditorLayout('(min-width: 768px)');
 const mobileRows = [
   { defaultSize: 160, minSize: 100 },
   { minSize: 260 },
   { defaultSize: '30%', minSize: 170 }
 ];
-const handle =
-  'relative grid place-items-center hover:before:bg-(--edit-accent) focus-visible:before:bg-(--edit-accent) active:before:bg-(--edit-accent)';
-const columnHandle = handle + ' w-2 before:h-full before:w-px';
-const rowHandle = handle + ' h-2 before:h-px before:w-full';
-function timecode(seconds: number) {
-  const frames = Math.floor(seconds * fps);
-  return (
-    '00:00:' +
-    String(Math.floor(frames / fps)).padStart(2, '0') +
-    ':' +
-    String(frames % fps).padStart(2, '0')
-  );
-}
+
 const video = shallowRef<HTMLVideoElement | null>(null);
 const time = shallowRef(0);
 const playing = shallowRef(false);
 const volume = shallowRef(100);
-const lastAudibleVolume = shallowRef(100);
-const desktop = shallowRef(true);
-onMounted(() => {
-  const query = window.matchMedia('(min-width: 768px)');
-  const update = () => (desktop.value = query.matches);
-  update();
-  query.addEventListener('change', update);
-  onBeforeUnmount(() => query.removeEventListener('change', update));
-});
+
 function changeVolume(percent: number) {
   if (!video.value) return;
   volume.value = percent;
   video.value.volume = percent / 100;
   video.value.muted = percent === 0;
-  if (percent > 0) lastAudibleVolume.value = percent;
 }
 function seek(seconds: number) {
   if (video.value)
@@ -189,75 +156,17 @@ function togglePlayback() {
             class="absolute inset-0 size-full object-contain"
           />
         </div>
-        <div class="flex h-11 items-center justify-center gap-1 px-2">
-          <span class="mr-auto text-xs tabular-nums">{{
-            timecode(time)
-          }}</span><button
-            :class="tool"
-            aria-label="이전 프레임"
-            @click="() => seek((video?.currentTime ?? time) - 1 / fps)"
-          >
-            <SkipBack :size="14" /></button
-          ><button
-            :class="tool"
-            :aria-label="playing ? '일시 정지' : '재생'"
-            @click="togglePlayback"
-          >
-            <Pause v-if="playing" :size="16" /><Play
-              v-else
-              :size="16"
-            /></button
-          ><button
-            :class="tool"
-            aria-label="다음 프레임"
-            @click="() => seek((video?.currentTime ?? time) + 1 / fps)"
-          >
-            <SkipForward :size="14" />
-          </button>
-          <div class="group relative ml-auto flex items-center">
-            <button
-              :class="tool"
-              aria-label="음소거"
-              :aria-pressed="volume === 0"
-              @click="() => changeVolume(volume ? 0 : lastAudibleVolume)"
-            >
-              <VolumeX v-if="volume === 0" :size="16" /><template v-else
-                ><Volume1 v-if="volume < 50" :size="16" /><Volume2
-                  v-else
-                  :size="16"
-              /></template>
-            </button>
-            <div
-              class="invisible absolute right-0 bottom-full z-20 pb-1 group-hover:visible group-focus-within:visible lg:inset-y-0 lg:right-full lg:pb-0"
-            >
-              <div
-                class="flex h-8 items-center rounded-full bg-surface-outer/95 px-3 shadow-sm"
-              >
-                <input
-                  aria-label="음량"
-                  :aria-valuetext="volume + '%'"
-                  type="range"
-                  :min="0"
-                  :max="100"
-                  :value="volume"
-                  @input="
-                    (event) =>
-                      changeVolume(
-                        (event.currentTarget as HTMLInputElement).valueAsNumber
-                      )
-                  "
-                  class="h-7 w-20 cursor-pointer accent-current focus-visible:outline-(--edit-accent)"
-                />
-              </div>
-            </div>
-          </div>
-          <button
-            :class="tool"
-            aria-label="전체 화면"
-            @click="() => void video?.requestFullscreen?.().catch(() => {})"
-          >
-            <Maximize :size="14" />
-          </button></div></Cell
+        <PlaybackControls
+          :time="time"
+          :playing="playing"
+          :volume="volume"
+          can-preview
+          @step="(step) => seek((video?.currentTime ?? time) + step / fps)"
+          @toggle="togglePlayback"
+          @volume="changeVolume"
+          @fullscreen="
+            () => void video?.requestFullscreen?.().catch(() => {})
+          " /></Cell
       ><Gridline
         type="row"
         :row="desktop ? 1 : 2"

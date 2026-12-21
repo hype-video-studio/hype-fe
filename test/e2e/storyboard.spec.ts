@@ -1,3 +1,4 @@
+import { openProjectHome } from './openProjectHome';
 import { test, expect } from '@playwright/test';
 import type { StudioView } from '../../shared/studio';
 
@@ -73,7 +74,7 @@ test('storyboard edits stay in this tab until explicitly saved', async ({
   const scene = page.getByRole('textbox', { name: '장면 설명', exact: true });
   const time = page.getByLabel('타임라인 재생 위치');
   const visit = async () => {
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await openProjectHome(page);
     await page.getByRole('textbox', { name: '영상 주제' }).fill(view.prompt);
     await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
     await expect(

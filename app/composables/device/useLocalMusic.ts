@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { scores } from '~/utils/device/presets';
-import { useVisiblePolling } from './useVisiblePolling';
+import { useVisiblePolling } from '~/composables/useVisiblePolling';
 
 type Status = {
   id: string;

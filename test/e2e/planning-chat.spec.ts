@@ -1,3 +1,4 @@
+import { openProjectHome } from './openProjectHome';
 import { test, expect } from '@playwright/test';
 import type { PlanningTurn } from '../../shared/planningThread';
 
@@ -38,10 +39,6 @@ test('search evidence, follow-up and music stay in the same flow', async ({
   await page.route('**/api/**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
-    if (url.pathname === '/api/recent')
-      return route.fulfill({
-        json: { kind: 'ready', items: [], hasMore: false }
-      });
     if (url.pathname === '/api/start') return route.fulfill({ json: { id } });
     if (url.pathname === '/api/workspace')
       return route.fulfill({
@@ -150,8 +147,7 @@ test('search evidence, follow-up and music stay in the same flow', async ({
       return route.fulfill({ status: 204 });
     return route.continue();
   });
-  await page.goto('/발표', { waitUntil: 'networkidle' });
-  await page.getByRole('link', { name: 'Hype 홈' }).click();
+  await openProjectHome(page);
   await page.getByRole('textbox', { name: '영상 주제' }).fill(prompt);
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   await expect(
@@ -289,8 +285,6 @@ test('a casual conversation can become a non-travel storyboard and open the edit
     const request = route.request();
     const { pathname } = new URL(request.url());
     const json = (data: unknown) => route.fulfill({ json: data });
-    if (pathname === '/api/recent')
-      return json({ kind: 'ready', items: [], hasMore: false });
     if (pathname === '/api/start') {
       expect(request.postDataJSON()).toEqual({ prompt });
       return json({ id });
@@ -380,8 +374,7 @@ test('a casual conversation can become a non-travel storyboard and open the edit
     if (pathname.startsWith('/api/flows/')) return json({});
     return route.continue();
   });
-  await page.goto('/발표', { waitUntil: 'networkidle' });
-  await page.getByRole('link', { name: 'Hype 홈' }).click();
+  await openProjectHome(page);
   const input = page.getByRole('textbox', { name: '영상 주제' });
   await expect(input).toHaveValue('');
   await expect(
@@ -421,8 +414,6 @@ test('resumes the approved project and retries only the interrupted second cut',
     const request = route.request();
     const path = new URL(request.url()).pathname;
     const json = (json: unknown) => route.fulfill({ json });
-    if (path === '/api/recent')
-      return json({ kind: 'ready', items: [], hasMore: false });
     if (path === '/api/start') return json({ id });
     if (path === '/api/workspace')
       return json({
@@ -458,8 +449,7 @@ test('resumes the approved project and retries only the interrupted second cut',
     if (path.includes('/production/')) return route.fulfill({ status: 204 });
     return route.continue();
   });
-  await page.goto('/발표', { waitUntil: 'networkidle' });
-  await page.getByRole('link', { name: 'Hype 홈' }).click();
+  await openProjectHome(page);
   await page.getByRole('textbox', { name: '영상 주제' }).fill('강릉');
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   await expect(page.getByRole('alert')).toContainText('중복 과금');
@@ -494,8 +484,6 @@ test('a saved reply can recover a single pitch and then show two alternatives', 
   await page.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname;
     const json = (json: unknown) => route.fulfill({ json });
-    if (path === '/api/recent')
-      return json({ kind: 'ready', items: [], hasMore: false });
     if (path === '/api/start') return json({ id });
     if (path === '/api/workspace')
       return json({
@@ -540,8 +528,7 @@ test('a saved reply can recover a single pitch and then show two alternatives', 
     }
     return route.continue();
   });
-  await page.goto('/발표', { waitUntil: 'networkidle' });
-  await page.getByRole('link', { name: 'Hype 홈' }).click();
+  await openProjectHome(page);
   const input = page.getByRole('textbox', { name: '영상 주제' });
   await input.fill(prompt);
   await input.press('Enter');
