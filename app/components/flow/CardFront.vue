@@ -44,10 +44,11 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
     @pointermove="tilt"
     @pointerleave="(event) => resetTilt(event.currentTarget as HTMLElement)"
     :style="{ '--kind': stroke } as CSSProperties"
-    class="group/card relative flex min-h-0 min-w-0 cursor-pointer flex-col rounded-[22px] text-center perspective-distant backface-hidden [grid-area:1/1] self-stretch"
+    class="group/card relative min-h-0 min-w-0 cursor-pointer rounded-[22px] text-center perspective-distant backface-hidden col-start-1 row-start-1 self-stretch"
+    :class="number ? 'flex flex-col' : 'row-span-full grid grid-rows-subgrid'"
   >
     <span
-      :class="`pointer-events-none relative flex flex-1 flex-col overflow-clip rounded-[22px] bg-[#1c1c1e] p-2.5 ring-1 transition-[box-shadow,transform,translate,scale] duration-300 ease-out motion-safe:group-active/card:scale-[0.98] motion-safe:[transform:rotateX(var(--tilt-x,0deg))_rotateY(var(--tilt-y,0deg))] ${
+      :class="`pointer-events-none relative ${number ? 'flex flex-1 flex-col' : 'row-span-full grid grid-rows-subgrid'} overflow-clip rounded-[22px] bg-[#1c1c1e] p-2.5 ring-1 transition-[box-shadow,transform,translate,scale] duration-300 ease-out motion-safe:group-active/card:scale-[0.98] motion-safe:[transform:rotateX(var(--tilt-x,0deg))_rotateY(var(--tilt-y,0deg))] ${
         picked
           ? 'shadow-[0_28px_80px_-28px_var(--kind)] ring-(--kind)/80'
           : 'ring-white/[0.08] group-hover/card:shadow-[0_24px_64px_-32px_var(--kind)] group-hover/card:ring-(--kind)/45 motion-safe:group-hover/card:-translate-y-1.5'
@@ -57,11 +58,15 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
         aria-hidden="true"
         class="pointer-events-none absolute inset-0 z-10 bg-[radial-gradient(circle_at_var(--glare-x,50%)_var(--glare-y,0%),rgb(255_255_255/0.09),transparent_60%)] opacity-0 transition-opacity duration-300 motion-safe:group-hover/card:opacity-100"
       /><span
-        class="flex min-h-0 flex-1 flex-col px-2 pb-1.5"
-        :class="number ? '@container pt-3' : 'pt-4 2xl:px-4 2xl:pt-6 2xl:pb-3'"
+        class="min-h-0 px-2"
+        :class="
+          number
+            ? '@container flex flex-1 flex-col pt-3 pb-1.5'
+            : 'row-span-full grid grid-rows-subgrid grid-cols-1 pt-4 pb-2.5 2xl:pt-5'
+        "
         ><span
           :id="kindId"
-          :class="`inline-flex w-fit max-w-full shrink-0 self-center items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${number ? '' : 'xl:text-sm'} ${chipClass}`"
+          :class="`inline-flex w-fit max-w-full shrink-0 self-center justify-self-center items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${number ? '' : 'xl:text-sm'} ${chipClass}`"
           ><component
             :is="Icon"
             aria-hidden="true"
@@ -69,11 +74,11 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
           /><span class="truncate">{{ idea.topic ?? idea.title }}</span></span
         ><span
           :id="titleId"
-          class="font-semibold text-pretty break-keep wrap-anywhere text-white"
+          class="font-semibold text-balance break-keep wrap-anywhere text-white"
           :class="
             number
-              ? 'mt-2 line-clamp-2 shrink-0 text-[clamp(17px,8cqi,21px)] leading-snug'
-              : 'mt-3 text-lg leading-snug xl:text-xl 2xl:text-2xl'
+              ? 'mt-2 line-clamp-2 min-h-[2lh] shrink-0 text-[clamp(17px,8cqi,21px)] leading-snug'
+              : 'mt-3 max-w-[11em] place-self-center text-lg leading-snug xl:text-xl'
           "
           >{{ idea.title }}</span
         ><span
@@ -81,8 +86,8 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
           class="text-pretty break-keep wrap-anywhere text-white/70"
           :class="
             number
-              ? 'mt-1.5 line-clamp-2 shrink-0 text-[clamp(13px,6.2cqi,15px)] leading-normal'
-              : 'mt-2 text-sm leading-relaxed 2xl:text-base'
+              ? 'mt-1.5 line-clamp-2 min-h-[2lh] shrink-0 text-[clamp(13px,6.2cqi,15px)] leading-normal'
+              : 'mt-2 text-sm leading-relaxed 2xl:text-[15px]'
           "
           >{{
             number && idea.itinerary?.length
@@ -108,14 +113,16 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
         ><span
           v-else
           :id="lyricsId"
-          class="mt-4 flex flex-col gap-2 border-t border-white/10 pt-3 text-left"
-          :class="{ 'min-h-0 overflow-hidden': number }"
-          ><span class="text-xs font-semibold text-white/60"
+          class="mt-4 flex flex-col gap-2 border-t border-white/10 text-left"
+          :class="{ 'min-h-0 overflow-hidden pt-3': number, 'pt-4': !number }"
+          ><span
+            class="text-xs leading-relaxed font-semibold break-keep wrap-anywhere text-white/65"
             >30초 가사 · <span>{{ lyrics.title }}</span></span
           ><span
             v-for="(line, index) in lyrics.lines"
             :key="index"
-            class="text-[13px] leading-relaxed whitespace-pre-line break-keep wrap-anywhere text-white/85"
+            :class="number ? 'text-[13px]' : 'text-sm'"
+            class="leading-relaxed whitespace-pre-line break-keep wrap-anywhere text-white/85"
             >{{ line }}</span
           ></span
         ><span

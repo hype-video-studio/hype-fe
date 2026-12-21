@@ -4,7 +4,7 @@ defineProps<{ index: number }>();
 <template>
   <span
     aria-hidden="true"
-    class="relative min-h-full aspect-[5/8] w-full overflow-hidden rounded-[22px] bg-[#1c1c1e] ring-1 ring-white/[0.08] backface-hidden rotate-y-180 [grid-area:1/1]"
+    class="relative min-h-full aspect-[5/8] w-full overflow-hidden rounded-[22px] bg-[#1c1c1e] ring-1 ring-white/[0.08] backface-hidden rotate-y-180 [grid-area:1/1/-1/2]"
     ><span
       class="absolute inset-2.5 rounded-[14px] bg-[radial-gradient(rgb(255_255_255/0.07)_1px,transparent_1px)] bg-size-[14px_14px] ring-1 ring-white/[0.05] ring-inset" /><span
       class="absolute inset-0 flex items-center justify-center"

@@ -53,7 +53,7 @@ async function submitGuest() {
     aria-haspopup="dialog"
     commandfor="login-dialog"
     command="show-modal"
-    class="inline-flex min-h-8 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-[#3182f6] px-3 py-1.5 text-sm leading-4 font-semibold text-white hover:bg-[#1b64da] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3182f6]"
+    class="inline-flex min-h-8 cursor-pointer items-center justify-center whitespace-nowrap rounded-lg bg-[#3182f6] px-3 py-1.5 text-sm leading-4 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3182f6]"
   >
     로그인
   </button>
@@ -159,7 +159,7 @@ async function submitGuest() {
         <button
           type="submit"
           :disabled="submitting"
-          class="mt-1 min-h-11 w-full cursor-pointer rounded-xl bg-[#3182f6] px-4 text-sm font-semibold text-white hover:bg-[#1b64da] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3182f6]"
+          class="mt-1 min-h-11 w-full cursor-pointer rounded-xl bg-[#3182f6] px-4 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3182f6]"
         >
           로그인
         </button>

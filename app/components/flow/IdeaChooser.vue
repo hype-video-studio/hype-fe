@@ -164,7 +164,7 @@ watch(
               '-mx-4 mt-5 flex w-[calc(100%+2rem)] snap-x snap-mandatory flex-nowrap scroll-px-4 items-start justify-center-safe gap-4 overflow-x-auto px-4 py-3 short:mt-2 [scrollbar-width:none] [--tile:min(72vw,264px)] *:aspect-[5/8] *:w-(--tile) *:shrink-0 *:snap-center',
               'lg:[--tile:min(clamp(246px,24dvh_+_48px,300px),calc((100cqi_-_3rem)/4))] lg:*:snap-start'
             ]
-          : '-mx-4 mt-6 flex w-[calc(100%+2rem)] snap-x snap-mandatory scroll-px-4 justify-center-safe gap-4 overflow-x-auto px-4 py-4 [scrollbar-width:none] sm:-mx-5 sm:mt-8 sm:w-[calc(100%+2.5rem)] sm:scroll-px-5 sm:px-5 md:overflow-visible'
+          : '-mx-4 mt-6 grid auto-cols-[min(72vw,264px)] grid-flow-col grid-rows-[auto_auto_auto_1fr_auto] w-[calc(100%+2rem)] snap-x snap-mandatory scroll-px-4 justify-center-safe gap-x-4 overflow-x-auto px-4 py-4 [scrollbar-width:none] sm:-mx-5 sm:mt-8 sm:w-[calc(100%+2.5rem)] sm:scroll-px-5 sm:px-5 md:auto-cols-[minmax(0,264px)] md:overflow-visible'
       "
     >
       <IdeaCard
