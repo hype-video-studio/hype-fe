@@ -41,16 +41,46 @@ const sections = [
     body: 'AI 활용 예시로 홍보 문구를 작성하는 과정을 소개합니다. 제품명과 판매 기간을 입력해 짧은 문구 세 가지를 제안받고, 실제 판매 조건과 일치하는지 검토합니다. 마지막으로 화면에 표시되는 시간에 맞춰 문장을 다듬습니다.'
   }
 ];
+
+const presentation = useTemplateRef('presentation');
+const currentTitle = ref('목차');
+let cleanup: (() => void) | undefined;
+
+onMounted(() => {
+  const page = presentation.value;
+  const main = page?.closest('main');
+  if (!page || !main) return;
+
+  const slides = Array.from(page.querySelectorAll('section'));
+  const updateTitle = () => {
+    const midpoint = main.getBoundingClientRect().top + main.clientHeight / 2;
+    const index = slides.findIndex(
+      (slide) => slide.getBoundingClientRect().bottom > midpoint
+    );
+    currentTitle.value = sections[index - 1]?.title ?? '목차';
+  };
+
+  const resizeObserver = new ResizeObserver(updateTitle);
+  resizeObserver.observe(main);
+  main.addEventListener('scroll', updateTitle);
+  updateTitle();
+  cleanup = () => {
+    resizeObserver.disconnect();
+    main.removeEventListener('scroll', updateTitle);
+  };
+});
+
+onBeforeUnmount(() => cleanup?.());
 </script>
 
 <template>
-  <div data-presentation class="min-w-0 text-[#f2f4f6]">
-    <section class="flex min-h-[100cqh] flex-col">
-      <h1
-        class="sticky top-0 z-10 flex h-16 shrink-0 items-center justify-center bg-[#17171c] text-xl font-semibold tracking-tight"
-      >
-        목차
-      </h1>
+  <div ref="presentation" data-presentation class="min-w-0 text-[#f2f4f6]">
+    <h1
+      class="sticky top-0 z-10 flex h-16 -mb-16 px-2 text-center text-balance items-center justify-center bg-[#17171c] text-xl font-semibold tracking-tight"
+    >
+      {{ currentTitle }}
+    </h1>
+    <section class="flex min-h-[100cqh] flex-col pt-16">
       <div class="flex flex-1 flex-col px-4 py-6 sm:px-5 sm:py-10">
         <ol
           aria-label="발표 목차"
@@ -75,7 +105,7 @@ const sections = [
       v-for="({ title, body }, index) in sections"
       :key="title"
       :id="`section-${index + 1}`"
-      class="flex min-h-[100cqh] flex-col justify-center border-t border-white/10 px-4 pt-6 pb-[max(24px,env(safe-area-inset-bottom))] break-keep sm:px-5 sm:pt-10 sm:pb-[max(40px,env(safe-area-inset-bottom))]"
+      class="flex min-h-[100cqh] flex-col justify-center border-t border-white/10 px-4 pt-22 pb-[max(24px,env(safe-area-inset-bottom))] break-keep sm:px-5 sm:pt-26 sm:pb-[max(40px,env(safe-area-inset-bottom))]"
     >
       <div class="mx-auto w-full max-w-3xl">
         <h2
