@@ -56,3 +56,28 @@ export function usePictureStills(
   });
   return (index: number) => stills.value[index];
 }
+
+export function useFilmstrip(endpoint: () => string | null) {
+  const strip = shallowRef<string>();
+  onMounted(() => {
+    watch(
+      endpoint,
+      async (url, _, onCleanup) => {
+        strip.value = undefined;
+        if (!url) return;
+        const request = new AbortController();
+        const path = new URL(url, window.location.origin);
+        path.pathname += '/filmstrip';
+        onCleanup(() => {
+          request.abort();
+          if (strip.value) URL.revokeObjectURL(strip.value);
+        });
+        const blob = await readStill(path, request.signal);
+        if (!blob || request.signal.aborted) return;
+        strip.value = URL.createObjectURL(blob);
+      },
+      { immediate: true }
+    );
+  });
+  return strip;
+}

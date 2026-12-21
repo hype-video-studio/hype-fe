@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { hasVisualDrag, visualDropFrame } from '#shared/studio-visual';
+import { useFilmstrip } from '~/composables/editor/usePictureStills';
 import { useTimelineCutDrag } from '~/composables/editor/useTimelineDrag';
 import { Bookmark, Scissors, SlidersHorizontal, X } from '@lucide/vue';
 import {
@@ -45,6 +46,24 @@ const emit = defineEmits<{
   reviewJoin: [frame: number];
 }>();
 const selected = defineModel<string | null>('selected', { required: true });
+const strip = useFilmstrip(() => (props.production ? props.scope : null));
+
+function backdrop(clip: PictureClip) {
+  if (!strip.value) {
+    const still = props.thumbnail(clip.cutIndex);
+    return still ? { backgroundImage: `url(${still})` } : undefined;
+  }
+  // CSS positions are relative to the unused width of the sheet. Cropping by
+  // source frames keeps thumbnails aligned after cuts, trims and reordering.
+  const length = clip.sourceOutFrame - clip.sourceInFrame;
+  const unused = TOTAL_FRAMES - length;
+  return {
+    backgroundImage: `url(${strip.value})`,
+    backgroundSize: `${(TOTAL_FRAMES / length) * 100}% 100%`,
+    backgroundPosition: `${unused > 0 ? (clip.sourceInFrame / unused) * 100 : 0}% 50%`,
+    backgroundRepeat: 'no-repeat'
+  };
+}
 const movementAnnouncement = shallowRef('');
 const markerText = shallowRef<string | null>(null);
 const markerFrame = shallowRef(0);
@@ -435,11 +454,7 @@ function removeMarker() {
             :title="`${timeline.view?.sourceCuts[clip.cutIndex]?.title ?? '컷'} · 끌어서 순서 변경 (Alt + ←/→)`"
             aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
             class="relative flex h-full w-full cursor-grab touch-pan-y select-none items-end overflow-hidden rounded-sm border border-(--edit-separator) bg-[#34343a] bg-cover bg-center text-left aria-current:border-(--edit-accent)/70 aria-pressed:border-(--edit-accent) aria-pressed:ring-1 aria-pressed:ring-(--edit-accent) focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
-            :style="
-              thumbnail(clip.cutIndex)
-                ? { backgroundImage: `url(${thumbnail(clip.cutIndex)})` }
-                : undefined
-            "
+            :style="backdrop(clip)"
             @click="
               selected = clip.id;
               emit('seek', startFrame);

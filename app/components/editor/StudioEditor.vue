@@ -994,7 +994,15 @@ async function dropMediaFiles(event: DragEvent) {
               (!view.localMode || !complete || !!script?.musicStyle)
             "
             :lyrics="lyrics"
-            :photoSource="(index) => (hasPhoto(index) ? photoSrc(index) : null)"
+            :production="detail"
+            :photoSource="
+              (index) =>
+                detail
+                  ? (timelineThumbnail(index) ?? null)
+                  : hasPhoto(index)
+                    ? photoSrc(index)
+                    : null
+            "
             :onPhotoError="markPhotoFailed"
             :optionsUrl="view.videoRevision ? url : undefined"
             :onChoosePhoto="
