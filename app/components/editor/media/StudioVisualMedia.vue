@@ -49,7 +49,7 @@ const details = ref<{ start: number; source: number; length: number } | null>(
   null
 );
 const button =
-  'min-h-8 cursor-pointer rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-(--edit-accent) disabled:opacity-40';
+  'min-h-8 cursor-pointer rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-system-blue disabled:opacity-40';
 const asset = computed(() =>
   props.assets.find((item) => item.id === props.selected?.assetId)
 );
@@ -141,7 +141,7 @@ function patch(item = props.selected) {
           type="button"
           :aria-pressed="active === item.id"
           :draggable="!busy"
-          class="flex w-full cursor-grab items-center gap-2 rounded border border-transparent p-1 text-left aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
+          class="flex w-full cursor-grab items-center gap-2 rounded border border-transparent p-1 text-left aria-pressed:border-system-blue focus-visible:outline-system-blue"
           @click="active = item.id"
           @dragstart="start($event, item.id)"
           @dragend="emit('dragging', false)"

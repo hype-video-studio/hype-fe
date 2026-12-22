@@ -74,7 +74,7 @@ function start(event: DragEvent, id: string) {
         :title="titles[clip.assetId]"
         :aria-pressed="selected === clip.id"
         :draggable="!busy"
-        class="size-full cursor-grab truncate rounded border border-white/20 bg-[#3a3650] px-1 text-left text-[10px] text-white aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
+        class="size-full cursor-grab truncate rounded border border-white/20 bg-[#3a3650] px-1 text-left text-[10px] text-white aria-pressed:border-system-blue focus-visible:outline-system-blue"
         @click.stop="emit('select', clip)"
         @keydown.delete.exact.prevent="
           !busy &&

@@ -25,7 +25,7 @@ const description = useId();
     class="@container flex min-w-0 flex-1 basis-[136px] cursor-pointer flex-col items-start gap-1 rounded-lg border px-2.5 py-2 text-left break-keep hover:brightness-110 disabled:cursor-default disabled:opacity-50"
     :class="
       mode === 'photos'
-        ? 'border-transparent bg-(--edit-accent) text-white'
+        ? 'border-transparent bg-system-blue text-zinc-950'
         : 'border-(--edit-separator) bg-white/5 text-white'
     "
   >
@@ -42,7 +42,7 @@ const description = useId();
       <WandSparkles
         v-else
         :size="16"
-        class="hidden shrink-0 text-[#9dd1ff] @min-[134px]:block"
+        class="hidden shrink-0 text-system-blue-contrast @min-[134px]:block"
         aria-hidden="true"
       />
       {{
@@ -71,7 +71,7 @@ const description = useId();
       </template>
       <template v-else>
         <span>고른 컷에 입체감이나 동작을 더해요.</span>
-        <span class="mt-auto font-medium text-[#9dd1ff]"
+        <span class="mt-auto font-medium text-system-blue-contrast"
           >내 PC 무료 · Google Gemini 유료</span
         >
       </template>

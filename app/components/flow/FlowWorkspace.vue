@@ -54,7 +54,7 @@ const StudioEditor = defineAsyncComponent({
     )
 });
 const primary =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#0091ff] px-5 text-sm font-semibold text-zinc-950 hover:bg-[#269fff] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0091ff] disabled:cursor-default disabled:opacity-45';
+  'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-system-blue px-5 text-sm font-semibold text-zinc-950 hover:bg-system-blue-contrast focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-system-blue disabled:cursor-default disabled:opacity-45';
 const audioOptions = [
   { mode: 'SILENT', label: '무음', Icon: VolumeX },
   { mode: 'INSTRUMENTAL', label: '배경음악', Icon: Music2 },
@@ -673,7 +673,7 @@ function showVersion(version: string) {
             <label
               v-for="{ mode, label, Icon } in audioOptions"
               :key="mode"
-              class="relative flex min-h-16 flex-col cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/10 bg-[#1c1c1e] px-1 text-center text-[13px] break-keep font-medium text-white/75 sm:min-h-20 sm:flex-row sm:gap-2 sm:text-sm has-disabled:cursor-default has-disabled:opacity-50 has-checked:border-[#0091ff] has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-[#0091ff] sm:px-4"
+              class="relative flex min-h-16 flex-col cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/10 bg-[#1c1c1e] px-1 text-center text-[13px] break-keep font-medium text-white/75 sm:min-h-20 sm:flex-row sm:gap-2 sm:text-sm has-disabled:cursor-default has-disabled:opacity-50 has-checked:border-system-blue has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-system-blue sm:px-4"
               ><input
                 class="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-default"
                 name="audio"

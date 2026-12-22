@@ -57,7 +57,7 @@ function scope({ action: { start, end } }: EditStep) {
         <input
           type="checkbox"
           :aria-label="step.title + ' 적용'"
-          class="size-4 shrink-0 cursor-pointer accent-sky-400"
+          class="size-4 shrink-0 cursor-pointer accent-system-blue"
           :disabled="disabled"
           :checked="selected.includes(i)"
           @change="$emit('toggle', i)"
@@ -73,7 +73,7 @@ function scope({ action: { start, end } }: EditStep) {
               :is="icon(step)"
               :size="14"
               aria-hidden="true"
-              class="text-[#91c9ff]"
+              class="text-system-blue-contrast"
             />
             {{ step.title }}
             <span class="text-zinc-400 tabular-nums">{{ scope(step) }}</span>

@@ -656,7 +656,7 @@ async function dropMediaFiles(event: DragEvent) {
     @drop.capture="draggingTimelineMedia = false"
     @dragover="keepFileDropInWorkspace"
     @drop="keepFileDropInWorkspace"
-    class="relative flex min-h-[680px] flex-1 flex-col overflow-hidden text-[CanvasText] [--edit-panel:#2c2c2e] [--edit-accent:#0a84ff] [--edit-secondary:color-mix(in_srgb,CanvasText_68%,transparent)] [--edit-separator:color-mix(in_srgb,CanvasText_18%,transparent)] supports-[color:AccentColor]:[--edit-accent:AccentColor] contrast-more:[--edit-panel:#3a3a3c] contrast-more:[--edit-secondary:CanvasText] contrast-more:[--edit-separator:GrayText] md:min-h-[560px]"
+    class="relative flex min-h-[680px] flex-1 flex-col overflow-hidden text-[CanvasText] [--edit-panel:#2c2c2e] [--edit-secondary:color-mix(in_srgb,CanvasText_68%,transparent)] [--edit-separator:color-mix(in_srgb,CanvasText_18%,transparent)] contrast-more:[--edit-panel:#3a3a3c] contrast-more:[--edit-secondary:CanvasText] contrast-more:[--edit-separator:GrayText] md:min-h-[560px]"
   >
     <Teleport v-if="detail && heading" :to="heading">
       <div
@@ -685,7 +685,7 @@ async function dropMediaFiles(event: DragEvent) {
           :aria-pressed="showChat"
           aria-label="편집 대화"
           @click="toggleConversation"
-          class="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 px-2 text-xs font-semibold text-zinc-200 hover:bg-white/10 aria-pressed:border-blue-400/50 aria-pressed:bg-blue-400/15 aria-pressed:text-[#a4d3ff] sm:px-3"
+          class="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 px-2 text-xs font-semibold text-zinc-200 hover:bg-white/10 aria-pressed:border-system-blue/50 aria-pressed:bg-system-blue/15 aria-pressed:text-system-blue-contrast sm:px-3"
         >
           <MessageCircleMore :size="16" aria-hidden="true" /><span
             class="hidden sm:inline"
@@ -730,7 +730,7 @@ async function dropMediaFiles(event: DragEvent) {
         aria-label="편집 위치"
         :aria-valuetext="frameTimecode(time)"
         @input="seek(($event.currentTarget as HTMLInputElement).valueAsNumber)"
-        class="h-8 min-w-10 flex-1 accent-blue-400"
+        class="h-8 min-w-10 flex-1 accent-system-blue"
       />
       <span
         class="text-zinc-300 tabular-nums"
@@ -745,7 +745,7 @@ async function dropMediaFiles(event: DragEvent) {
           mobileTool !== 'timeline'
         "
         type="button"
-        class="min-h-10 shrink-0 rounded-md px-1.5 text-sm font-semibold text-[#8bc7ff] disabled:text-zinc-400"
+        class="min-h-10 shrink-0 rounded-md px-1.5 text-sm font-semibold text-system-blue-contrast disabled:text-zinc-400"
         :disabled="timelineBusy || (!canSavePicture && !canSaveAudio)"
         @click="saveTimeline"
       >
@@ -832,7 +832,7 @@ async function dropMediaFiles(event: DragEvent) {
               v-if="showChat"
               :size="18"
               aria-hidden="true"
-              class="text-[#90cbff]"
+              class="text-system-blue-contrast"
             />
             <ScrollText v-else :size="17" aria-hidden="true" />
             {{ showChat ? '편집 대화' : '영상 대본' }}
@@ -939,7 +939,7 @@ async function dropMediaFiles(event: DragEvent) {
             >
               <b>{{ diff.field }}</b>
               <p>다른 창 · {{ diff.latest }}</p>
-              <p class="text-[#8bc7ff]">이 창 · {{ diff.mine }}</p>
+              <p class="text-system-blue-contrast">이 창 · {{ diff.mine }}</p>
             </div>
             <button :class="action" @click="editDraft(draft)">
               이 창의 변경 검토하기
@@ -951,13 +951,13 @@ async function dropMediaFiles(event: DragEvent) {
           <p
             v-else-if="recovered"
             role="status"
-            class="mb-2 text-sm text-[#8bc7ff]"
+            class="mb-2 text-sm text-system-blue-contrast"
           >
             최신 대본에 이 창의 수정 내용을 복구했어요. 확인 후 저장해 주세요.
           </p>
           <p
             v-if="storyboardDirty"
-            class="mb-2 text-sm text-[#8bc7ff]"
+            class="mb-2 text-sm text-system-blue-contrast"
             role="status"
           >
             변경한 순서로 미리 보는 중이에요.

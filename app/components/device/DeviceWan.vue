@@ -202,7 +202,7 @@ const instruction = computed(() =>
   motionText(motion.value, framing.value, prompt.value)
 );
 const blue =
-  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#1972cf] px-2 font-semibold text-white hover:bg-[#155faa] disabled:cursor-default disabled:bg-white/10 disabled:text-zinc-400';
+  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-system-blue px-2 font-semibold text-zinc-950 hover:bg-system-blue-contrast disabled:cursor-default disabled:bg-white/10 disabled:text-zinc-400';
 const field =
   'min-h-10 min-w-0 rounded-lg border border-white/15 bg-[#282830] px-2 text-sm text-white';
 const note = 'text-[13px] leading-relaxed break-keep text-zinc-300';
@@ -345,7 +345,11 @@ onBeforeUnmount(() => {
     </p>
     <template v-else-if="error">
       <p class="text-[13px] text-amber-200" role="alert">{{ error }}</p>
-      <button type="button" class="min-h-10 text-[#9acfff]" @click="load(true)">
+      <button
+        type="button"
+        class="min-h-10 text-system-blue-contrast"
+        @click="load(true)"
+      >
         실행 상태 새로 확인
       </button>
     </template>
@@ -382,7 +386,7 @@ onBeforeUnmount(() => {
         </p>
         <button
           type="button"
-          class="min-h-10 text-[#9acfff]"
+          class="min-h-10 text-system-blue-contrast"
           @click="load(true)"
         >
           다른 동작 만들기
@@ -418,7 +422,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           aria-label="GPU 다시 확인"
-          class="grid size-9 shrink-0 place-items-center text-[#9acfff]"
+          class="grid size-9 shrink-0 place-items-center text-system-blue-contrast"
           @click="load(true)"
         >
           <RotateCw :size="16" aria-hidden="true" />
@@ -427,7 +431,7 @@ onBeforeUnmount(() => {
       <nav
         v-if="screening"
         aria-label="로컬 영상 예시"
-        class="-my-1 flex flex-wrap items-center gap-x-5 text-xs font-medium text-[#9dd1ff]"
+        class="-my-1 flex flex-wrap items-center gap-x-5 text-xs font-medium text-system-blue-contrast"
       >
         <a
           class="inline-flex min-h-8 items-center gap-1 hover:underline"
@@ -448,7 +452,9 @@ onBeforeUnmount(() => {
       </nav>
       <div v-if="machine.problem" :class="note">
         <p v-if="installed.length" class="mb-2 text-zinc-100">
-          <span class="mr-1 text-xs text-[#9dd1ff]">설치된 모델</span>
+          <span class="mr-1 text-xs text-system-blue-contrast"
+            >설치된 모델</span
+          >
           <strong
             v-for="(name, index) in installed"
             :key="name"
@@ -506,7 +512,7 @@ onBeforeUnmount(() => {
               machine.profiles.includes('CINEMA')
             "
             role="status"
-            class="text-[13px] text-[#b0daff]"
+            class="text-[13px] text-system-blue-contrast"
           >
             이제 Wan 2.2 전체 모델을 한 번에 실행할 수 있어요. 목록에서 단계별
             표시가 없는 Wan 2.2를 선택해 주세요.
@@ -595,7 +601,7 @@ onBeforeUnmount(() => {
           <input
             v-model="enhance"
             type="checkbox"
-            class="mt-0.5 size-4 shrink-0 accent-[#1e75c7]"
+            class="mt-0.5 size-4 shrink-0 accent-system-blue"
           />
           <span class="grid min-w-0 gap-1 text-[13px] leading-5 break-keep">
             <strong>{{
@@ -643,7 +649,7 @@ onBeforeUnmount(() => {
                 class="h-20 w-full rounded-lg border-2 object-cover sm:h-24"
                 :class="
                   picked.includes(cut.index)
-                    ? 'border-[#76bcff]'
+                    ? 'border-system-blue'
                     : 'border-transparent opacity-55'
                 "
               />
@@ -652,7 +658,7 @@ onBeforeUnmount(() => {
                 type="checkbox"
                 :value="cut.index"
                 :disabled="!cut.available"
-                class="absolute top-1.5 left-1.5 size-4 accent-[#1e75c7]"
+                class="absolute top-1.5 left-1.5 size-4 accent-system-blue"
                 :aria-label="cut.index + 1 + '번 컷 ' + cut.title"
               />
               <span class="truncate text-center text-xs text-zinc-300">{{
@@ -676,7 +682,7 @@ onBeforeUnmount(() => {
             v-model="fullWidth"
             type="checkbox"
             aria-label="가로 1080픽셀로 직접 생성"
-            class="mt-0.5 size-4 shrink-0 accent-[#1e75c7]"
+            class="mt-0.5 size-4 shrink-0 accent-system-blue"
           />
           <span class="grid gap-1 break-keep">
             <strong class="text-system-blue">가로 1080픽셀로 직접 생성</strong>
@@ -708,7 +714,7 @@ onBeforeUnmount(() => {
           <input
             type="checkbox"
             v-model="separate"
-            class="size-4 shrink-0 accent-[#1e75c7]"
+            class="size-4 shrink-0 accent-system-blue"
           />
           컷마다 동작 따로 입력
         </label>

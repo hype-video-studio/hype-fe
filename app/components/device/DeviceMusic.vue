@@ -236,7 +236,7 @@ async function add() {
   <button
     v-if="localUrl || enabled"
     type="button"
-    class="mb-2 inline-flex min-h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs text-[#8bc7ff] hover:bg-white/10 disabled:opacity-40"
+    class="mb-2 inline-flex min-h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs text-system-blue-contrast hover:bg-white/10 disabled:opacity-40"
     :disabled="disabled || !editor.ready"
     @click="open"
   >
@@ -295,7 +295,7 @@ async function add() {
         <input
           v-model="percussion"
           type="checkbox"
-          class="size-4 accent-[#3182f6]"
+          class="size-4 accent-system-blue"
           :disabled="active || rendering || saving"
           @change="clearPreview()"
         />드럼 넣기
@@ -304,7 +304,7 @@ async function add() {
     <DeviceRun v-if="style === -1" :job="job" />
     <template v-if="localUrl">
       <div v-if="local.running" class="grid gap-2">
-        <p role="status" class="text-blue-200">
+        <p role="status" class="text-system-blue-contrast">
           {{ local.running.style }} · 생성 중
         </p>
         <p class="text-[13px] text-zinc-300">
@@ -372,7 +372,7 @@ async function add() {
           <a
             :href="preview.url"
             :download="preview.file.name"
-            class="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs text-[#8bc7ff] hover:bg-white/5"
+            class="inline-flex min-h-10 items-center gap-1 rounded-lg px-2 text-xs text-system-blue-contrast hover:bg-white/5"
             ><Download :size="14" aria-hidden="true" />{{
               localUrl ? 'MP3 저장' : 'WAV 저장'
             }}</a
@@ -386,7 +386,7 @@ async function add() {
           class="h-10 w-full min-w-0"
         />
       </div>
-      <p v-if="placed" class="text-blue-200">
+      <p v-if="placed" class="text-system-blue-contrast">
         이 곡은 이미 음악 트랙에 있어요.
       </p>
       <p v-else-if="stored && !room" class="text-zinc-300">
@@ -406,7 +406,7 @@ async function add() {
           <input
             v-model="keep"
             type="checkbox"
-            class="size-4 accent-[#3182f6]"
+            class="size-4 accent-system-blue"
             :disabled="saving"
           />{{ originalLabel }} 함께 재생
         </label>

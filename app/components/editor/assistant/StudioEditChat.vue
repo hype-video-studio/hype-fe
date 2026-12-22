@@ -464,7 +464,7 @@ async function openAi() {
       <button
         v-if="readingHistory"
         type="button"
-        class="flex min-h-8 shrink-0 items-center justify-center gap-1.5 border-b border-white/10 text-xs text-sky-200 hover:bg-white/5"
+        class="flex min-h-8 shrink-0 items-center justify-center gap-1.5 border-b border-white/10 text-xs text-system-blue-contrast hover:bg-white/5"
         @click="bottom"
       >
         <ArrowUp :size="13" class="rotate-180" /> 최신 대화로
@@ -486,7 +486,7 @@ async function openAi() {
         <div class="flex items-center gap-3 text-xs text-zinc-400">
           <button
             type="button"
-            class="inline-flex items-center gap-1 rounded py-1 text-sky-200 hover:underline"
+            class="inline-flex items-center gap-1 rounded py-1 text-system-blue-contrast hover:underline"
             @click="showHistory"
           >
             <ArrowUp :size="13" aria-hidden="true" /> 처음부터 보기
@@ -495,7 +495,7 @@ async function openAi() {
         </div>
         <div v-if="!messages.length" data-intro class="space-y-2">
           <p
-            class="flex items-center gap-1.5 text-[13px] font-semibold text-[#99ceff]"
+            class="flex items-center gap-1.5 text-[13px] font-semibold text-system-blue-contrast"
           >
             <Sparkles :size="15" aria-hidden="true" /> Hype
           </p>
@@ -519,13 +519,13 @@ async function openAi() {
             class="wrap-anywhere whitespace-pre-line"
             :class="
               message.user
-                ? 'ms-auto w-fit max-w-[92%] rounded-2xl rounded-br-sm bg-[#213f63] px-3.5 py-2.5 text-slate-50'
+                ? 'ms-auto w-fit max-w-[92%] rounded-2xl rounded-br-sm bg-system-blue/25 px-3.5 py-2.5 text-slate-50'
                 : 'space-y-1 text-zinc-100'
             "
           >
             <p
               v-if="!message.user"
-              class="flex items-center gap-1.5 text-[13px] font-semibold text-[#99ceff]"
+              class="flex items-center gap-1.5 text-[13px] font-semibold text-system-blue-contrast"
             >
               <Sparkles :size="15" aria-hidden="true" /> Hype
             </p>
@@ -591,14 +591,14 @@ async function openAi() {
             :key="example.text"
             type="button"
             :disabled="!!blocked || asking"
-            class="group flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2.5 text-left text-[13px] leading-5 text-slate-100 hover:border-[#80bbff]/50 hover:bg-[#23364d] disabled:cursor-default disabled:opacity-60"
+            class="group flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.025] px-3 py-2.5 text-left text-[13px] leading-5 text-slate-100 hover:border-system-blue/50 hover:bg-system-blue/15 disabled:cursor-default disabled:opacity-60"
             @click="send(example.text)"
           >
             <component
               :is="example.icon"
               :size="16"
               aria-hidden="true"
-              class="shrink-0 text-[#95caff]"
+              class="shrink-0 text-system-blue-contrast"
             />
             <span class="flex-1 wrap-anywhere">{{ example.text }}</span>
             <ArrowUpRight
@@ -610,7 +610,7 @@ async function openAi() {
         </div>
         <div v-if="retry" class="flex flex-wrap items-center gap-2">
           <button
-            class="rounded-lg border border-white/15 p-2 text-xs text-sky-200"
+            class="rounded-lg border border-white/15 p-2 text-xs text-system-blue-contrast"
             type="button"
             @click="
               input = retry;
@@ -622,14 +622,14 @@ async function openAi() {
           <button
             v-if="requiredTool"
             type="button"
-            class="rounded-lg border border-white/15 p-2 text-xs text-sky-200"
+            class="rounded-lg border border-white/15 p-2 text-xs text-system-blue-contrast"
             @click="emit('tool', requiredTool)"
           >
             {{ requiredTool === 'audio' ? '음악 열기' : '내 미디어 열기' }}
           </button>
           <button
             v-else-if="!confirmAi && !checking"
-            class="rounded-lg border border-white/15 p-2 text-xs text-sky-200"
+            class="rounded-lg border border-white/15 p-2 text-xs text-system-blue-contrast"
             type="button"
             @click="openAi"
           >
@@ -682,7 +682,7 @@ async function openAi() {
             !picture.conflict
           "
           type="button"
-          class="ml-1 min-h-8 font-semibold text-sky-200"
+          class="ml-1 min-h-8 font-semibold text-system-blue-contrast"
           @click="picture.reload()"
         >
           다시 불러오기
@@ -698,7 +698,7 @@ async function openAi() {
         >
         <button
           type="button"
-          class="min-h-8 shrink-0 font-semibold text-sky-200"
+          class="min-h-8 shrink-0 font-semibold text-system-blue-contrast"
           @click="audio.reload()"
         >
           음악 다시 불러오기
@@ -710,7 +710,7 @@ async function openAi() {
       >
         <button
           type="button"
-          class="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-1.5 font-medium text-[#a2d0ff] hover:bg-white/5 disabled:opacity-45"
+          class="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-1.5 font-medium text-system-blue-contrast hover:bg-white/5 disabled:opacity-45"
           :disabled="!proposal || !!blocked || asking"
           @click="run('preview')"
         >
@@ -726,7 +726,7 @@ async function openAi() {
         </button>
         <button
           type="button"
-          class="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg bg-[#0876e5] px-3 font-semibold text-white hover:bg-[#0067cc] disabled:cursor-default disabled:opacity-45"
+          class="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg bg-system-blue px-3 font-semibold text-zinc-950 hover:bg-system-blue-contrast disabled:cursor-default disabled:opacity-45"
           :disabled="
             guideIndex >= 0 || !!blocked || !proposal?.steps.length || asking
           "
@@ -738,7 +738,7 @@ async function openAi() {
       </div>
       <div
         v-else-if="followup"
-        class="flex items-center justify-between text-xs text-sky-200"
+        class="flex items-center justify-between text-xs text-system-blue-contrast"
       >
         <span
           >{{ timecode(Math.floor(followup.question.range.start / fps)) }} –
@@ -748,7 +748,7 @@ async function openAi() {
       </div>
       <div
         v-else-if="canUndo && messages.length && !confirmAi"
-        class="flex items-center justify-end gap-3 text-xs text-[#9bcfff]"
+        class="flex items-center justify-end gap-3 text-xs text-system-blue-contrast"
       >
         <button
           type="button"
@@ -771,7 +771,7 @@ async function openAi() {
       <div
         data-ai-confirm
         v-if="confirmAi && options"
-        class="rounded-xl bg-[#263243] p-3 text-xs leading-5 text-slate-200"
+        class="rounded-xl bg-system-blue/15 p-3 text-xs leading-5 text-slate-200"
       >
         <div class="flex items-center justify-between gap-2">
           <strong>AI 제안 · 오늘 {{ options.remaining }}회 남음</strong>
@@ -797,7 +797,7 @@ async function openAi() {
         </button>
       </div>
       <div
-        class="rounded-2xl border border-[#474b55] bg-[#25262d] p-2.5 focus-within:border-[#79baff]"
+        class="rounded-2xl border border-[#474b55] bg-[#25262d] p-2.5 focus-within:border-system-blue"
       >
         <textarea
           ref="field"
@@ -823,7 +823,7 @@ async function openAi() {
         <div class="mt-1.5 flex items-center gap-1.5">
           <button
             type="button"
-            class="inline-flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg bg-sky-400/10 px-2 text-xs text-[#a3d5ff] disabled:opacity-60"
+            class="inline-flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-lg bg-system-blue/10 px-2 text-xs text-system-blue-contrast disabled:opacity-60"
             :disabled="!cutTitle"
             :title="cutTitle"
             @click="emit('tool', 'cut')"

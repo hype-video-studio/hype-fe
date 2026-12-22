@@ -138,7 +138,7 @@ export function liftProduction(
       height: edge
     };
     const outline =
-      '0 0 0 1px #8dcaff, 0 16px 48px #05142e55, 0 0 25px #509eff21';
+      '0 0 0 1px var(--color-system-blue-contrast), 0 16px 48px #05142e55, 0 0 25px color-mix(in srgb, var(--color-system-blue) 13%, transparent)';
     if (mobile) layer.dataset.narrow = '';
     content.style.width = (mobile ? start.width : end.width) + 'px';
     const messages = animate(

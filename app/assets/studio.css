@@ -1,15 +1,9 @@
-/* Match the graphite editor. Reserve a brighter blue for small text on dark gray. */
 [data-edit-workspace][aria-label] {
   --edit-panel: #2c2c2e;
-  --edit-accent: #65b4ff;
   --edit-secondary: #bfbfc1;
   --edit-separator: #515153;
   color: white;
   background: #101013;
-}
-[data-edit-workspace] :is(button, label, a)[class~='bg-(--edit-accent)'] {
-  background-color: #006de2;
-  color: white;
 }
 [data-edit-workspace] [data-cell] {
   scrollbar-color: #616167 transparent;
@@ -22,7 +16,7 @@
   color: #fff;
 }
 [data-edit-workspace] :focus-visible {
-  outline: 2px solid #acd4ff;
+  outline: 2px solid var(--color-system-blue-contrast);
   outline-offset: 1px;
 }
 [data-edit-workspace] [data-grid] {
@@ -171,9 +165,9 @@
   .mobile-studio-top
   [aria-label='영상 내보내기']
   > :first-child {
-  background: #006de2;
+  background: var(--color-system-blue);
   border-radius: 8px;
-  color: white;
+  color: var(--color-zinc-950);
   min-width: 34px;
 }
 @media (max-height: 500px) {
@@ -305,7 +299,7 @@
   max-width: 92%;
   padding: 10px 14px;
   border-radius: 16px 16px 4px;
-  background: #213f63;
+  background: color-mix(in srgb, var(--color-system-blue) 25%, transparent);
   overflow-wrap: anywhere;
 }
 [data-edit-history] [aria-label='대화 내역'] > div {
@@ -372,7 +366,7 @@
   from {
     opacity: 0;
     scale: 1 0.1;
-    color: #76ceff;
+    color: var(--color-system-blue-contrast);
   }
   to {
     opacity: 1;
@@ -416,8 +410,8 @@
     background: linear-gradient(
       to right,
       transparent,
-      #79caff30 94%,
-      #a2dfffcc
+      color-mix(in srgb, var(--color-system-blue) 19%, transparent) 94%,
+      color-mix(in srgb, var(--color-system-blue) 80%, transparent)
     );
     mask-image: linear-gradient(transparent, black 16%, black 53%, transparent);
     animation: studio-scan 540ms 494ms cubic-bezier(0.5, 0.05, 0.16, 1) both;
@@ -432,7 +426,6 @@
   --edit-panel: #1c1d23;
   --edit-secondary: #b7bac6;
   --edit-separator: #393b44;
-  --edit-accent: #80c3ff;
 }
 [data-production-studio] [data-pane='viewer'] > div:first-child {
   min-height: 48px;
@@ -503,12 +496,12 @@
   border-color: #336666;
 }
 [data-production-studio] [data-audio-clip][aria-pressed='true'] {
-  border-color: #80c3ff;
+  border-color: var(--color-system-blue);
   background-color: #175052;
 }
 [data-production-studio] [data-edit-step][aria-current='step'] {
-  background: #253343;
-  box-shadow: 0 0 0 1px #72b8ff;
+  background: color-mix(in srgb, var(--color-system-blue) 15%, transparent);
+  box-shadow: 0 0 0 1px var(--color-system-blue);
   border-radius: 6px;
 }
 [data-production-studio] [data-edit-step] {
@@ -638,7 +631,7 @@
 [data-edit-workspace]:has([data-edit-guide])
   [data-edit-step][aria-current='step'] {
   background: #ffffff0b;
-  box-shadow: inset 2px 0 #abcfff;
+  box-shadow: inset 2px 0 var(--color-system-blue-contrast);
 }
 [data-edit-workspace]:has([data-guide-mode='scene'])
   [data-preview-screen]
@@ -700,7 +693,7 @@
   flex: none;
 }
 .guide-confirm {
-  color: #1668ca;
+  color: color-mix(in srgb, var(--color-system-blue) 70%, black);
   animation: guide-label 0.23s ease-out;
 }
 .guide-flip {
@@ -751,7 +744,7 @@
   display: block;
   height: 100%;
   border-radius: 8px;
-  background: #176dde;
+  background: var(--color-system-blue);
 }
 .guide-fader i {
   position: absolute;

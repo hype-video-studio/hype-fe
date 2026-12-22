@@ -253,7 +253,7 @@ function timelineFrame(frame: number) {
       </button>
       <button
         type="button"
-        class="rounded border border-(--edit-separator) px-1.5 py-0.5 text-[11px] aria-pressed:text-(--edit-accent)"
+        class="rounded border border-(--edit-separator) px-1.5 py-0.5 text-[11px] aria-pressed:text-system-blue-contrast"
         :aria-pressed="snap"
         @click="snap = !snap"
       >
@@ -310,7 +310,7 @@ function timelineFrame(frame: number) {
         </button>
         <button
           type="button"
-          class="min-h-8 rounded px-1.5 text-xs font-medium sm:px-2 text-(--edit-accent) hover:bg-white/10 focus-visible:outline-(--edit-accent) disabled:text-(--edit-secondary) disabled:opacity-60"
+          class="min-h-8 rounded px-1.5 text-xs font-medium sm:px-2 text-system-blue-contrast hover:bg-white/10 focus-visible:outline-system-blue disabled:text-(--edit-secondary) disabled:opacity-60"
           title="타임라인 편집 저장"
           aria-live="polite"
           :disabled="
@@ -429,7 +429,7 @@ function timelineFrame(frame: number) {
           <div class="flex items-center gap-2 px-1 text-[10px]">
             <button
               type="button"
-              class="cursor-pointer py-1 hover:underline focus-visible:outline-(--edit-accent)"
+              class="cursor-pointer py-1 hover:underline focus-visible:outline-system-blue"
               aria-label="자막 편집 열기"
               @click="emit('openCaptions')"
             >
@@ -452,7 +452,7 @@ function timelineFrame(frame: number) {
             </span>
             <button
               type="button"
-              class="cursor-pointer rounded border border-(--edit-separator) px-1.5 py-0.5 hover:bg-white/10 focus-visible:outline-(--edit-accent) disabled:opacity-40"
+              class="cursor-pointer rounded border border-(--edit-separator) px-1.5 py-0.5 hover:bg-white/10 focus-visible:outline-system-blue disabled:opacity-40"
               :disabled="!!preview || timelineBusy || pictureTimeline.conflict"
               @click="toggleCaptions"
             >
@@ -489,12 +489,14 @@ function timelineFrame(frame: number) {
             >
               <button
                 type="button"
-                class="size-full cursor-pointer truncate rounded-sm border border-(--edit-separator) bg-white/10 px-1 text-left text-[10px] focus-visible:outline-(--edit-accent)"
+                class="size-full cursor-pointer truncate rounded-sm border border-(--edit-separator) bg-white/10 px-1 text-left text-[10px] focus-visible:outline-system-blue"
                 :draggable="
                   !preview && !timelineBusy && !pictureTimeline.conflict
                 "
                 :title="cue.text"
-                :class="{ '!bg-sky-400/20 !border-sky-400/40': !!preview }"
+                :class="{
+                  '!bg-system-blue/20 !border-system-blue/40': !!preview
+                }"
                 @click="seek(cue.startFrame / fps)"
                 @dragstart="startCaptionDrag($event, cue)"
               >
@@ -508,10 +510,10 @@ function timelineFrame(frame: number) {
           data-timeline-playhead
           aria-hidden="true"
           title="끌어서 재생 위치 이동"
-          class="absolute top-0 z-20 flex w-4 max-h-full -translate-x-1/2 cursor-ew-resize touch-none justify-center text-white select-none hover:text-(--edit-accent) pointer-coarse:w-5"
+          class="absolute top-0 z-20 flex w-4 max-h-full -translate-x-1/2 cursor-ew-resize touch-none justify-center text-white select-none hover:text-system-blue-contrast pointer-coarse:w-5"
           :class="{
             'pointer-events-none': draggingTimelineMedia,
-            'text-(--edit-accent)': pointerScrub
+            'text-system-blue-contrast': pointerScrub
           }"
           :style="{
             left: (Math.min(time, trackSeconds) / trackSeconds) * 100 + '%',

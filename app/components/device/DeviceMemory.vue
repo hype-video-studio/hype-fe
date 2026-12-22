@@ -80,14 +80,18 @@ const comparisons = computed(() => {
       <h3
         class="flex items-center gap-1.5 text-[13px] font-semibold text-zinc-100"
       >
-        <MemoryStick :size="16" aria-hidden="true" class="text-[#9dd1ff]" />
+        <MemoryStick
+          :size="16"
+          aria-hidden="true"
+          class="text-system-blue-contrast"
+        />
         영상 생성 메모리
       </h3>
       <button
         type="button"
         :disabled="pending"
         aria-label="메모리 다시 확인"
-        class="-mr-1 inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 font-medium text-[#9dd1ff] hover:bg-white/10 disabled:cursor-wait"
+        class="-mr-1 inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 font-medium text-system-blue-contrast hover:bg-white/10 disabled:cursor-wait"
         @click="$emit('refresh')"
       >
         <RotateCw
@@ -126,7 +130,7 @@ const comparisons = computed(() => {
             <span v-else-if="row.short" class="font-medium text-amber-200"
               >{{ row.short }} 부족</span
             >
-            <span v-else class="text-[#9dd1ff]">최소 충족</span>
+            <span v-else class="text-system-blue-contrast">최소 충족</span>
           </dt>
           <dd>
             <div class="flex flex-wrap items-baseline justify-between gap-x-1">
@@ -143,7 +147,7 @@ const comparisons = computed(() => {
               <div
                 class="h-full rounded-full"
                 :class="
-                  row.short || row.hardware ? 'bg-amber-300' : 'bg-[#68b6ff]'
+                  row.short || row.hardware ? 'bg-amber-300' : 'bg-system-blue'
                 "
                 :style="{ width: row.percent + '%' }"
               />
@@ -164,7 +168,7 @@ const comparisons = computed(() => {
             >여유 RAM 7~8 GB 권장</span
           >
         </p>
-        <p v-if="check.stagedTip" class="text-[#b0daff]">
+        <p v-if="check.stagedTip" class="text-system-blue-contrast">
           {{
             machine.available >= 7 * 1024
               ? '여유 RAM 권장량을 충족했어요.'
@@ -187,7 +191,7 @@ const comparisons = computed(() => {
     </div>
     <details class="border-t border-white/10 pt-1">
       <summary
-        class="w-fit cursor-pointer rounded py-1 font-medium text-[#9dd1ff]"
+        class="w-fit cursor-pointer rounded py-1 font-medium text-system-blue-contrast"
       >
         {{
           !installing && comparisons.length > 1

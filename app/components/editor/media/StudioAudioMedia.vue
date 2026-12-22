@@ -27,7 +27,7 @@ const emit = defineEmits<{
 const listen = shallowRef<string | null>(null);
 const player = shallowRef<HTMLAudioElement | null>(null);
 const smallButton =
-  'inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-(--edit-accent) disabled:cursor-default disabled:opacity-40';
+  'inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-system-blue disabled:cursor-default disabled:opacity-40';
 
 watch(
   () => props.playing,
@@ -65,7 +65,7 @@ function place(id: string) {
     <label
       :class="
         smallButton +
-        ' mb-2 w-full justify-center has-focus-visible:outline-2 has-focus-visible:outline-(--edit-accent)'
+        ' mb-2 w-full justify-center has-focus-visible:outline-2 has-focus-visible:outline-system-blue'
       "
     >
       <Upload :size="13" aria-hidden="true" />
@@ -121,7 +121,7 @@ function place(id: string) {
           :draggable="!editor.operation"
           title="미리 듣기"
           :aria-pressed="listen === asset.id"
-          class="flex w-full cursor-grab items-center gap-1.5 text-xs focus-visible:outline-(--edit-accent)"
+          class="flex w-full cursor-grab items-center gap-1.5 text-xs focus-visible:outline-system-blue"
           @click="listen = listen === asset.id ? null : asset.id"
           @dragstart="startDrag($event, asset.id)"
           @dragend="emit('dragging', false)"

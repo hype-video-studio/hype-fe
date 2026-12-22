@@ -71,7 +71,7 @@ const url = props.endpoint + '/motion';
 const field =
   'min-h-10 min-w-0 rounded-lg border border-white/15 bg-[#282830] px-2 text-sm text-white';
 const blue =
-  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#1972cf] px-2 font-semibold text-white hover:bg-[#155faa] disabled:cursor-default disabled:bg-white/10 disabled:text-zinc-400';
+  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-system-blue px-2 font-semibold text-zinc-950 hover:bg-system-blue-contrast disabled:cursor-default disabled:bg-white/10 disabled:text-zinc-400';
 
 function release() {
   if (sample.value) URL.revokeObjectURL(sample.value);
@@ -208,7 +208,7 @@ async function render(preview: boolean) {
         있어요.
       </p>
       <p class="flex flex-wrap items-center gap-x-2 text-[13px]">
-        <span class="text-xs text-[#9dd1ff]">사용한 모델</span>
+        <span class="text-xs text-system-blue-contrast">사용한 모델</span>
         <strong v-for="used in usedModels" :key="used">{{
           describe(used)
         }}</strong>
@@ -216,7 +216,7 @@ async function render(preview: boolean) {
       <slot name="result" :value="output" :index="clips[0]?.index ?? 0" />
       <button
         type="button"
-        class="min-h-9 text-[13px] text-[#9acfff]"
+        class="min-h-9 text-[13px] text-system-blue-contrast"
         @click="output = undefined"
       >
         다른 움직임으로 만들기
@@ -272,7 +272,7 @@ async function render(preview: boolean) {
           <div class="mb-1 flex items-center justify-between gap-2 text-[13px]">
             <strong>{{ clips.length }} / {{ plan.cuts.length }}컷 선택</strong>
             <button
-              class="min-h-8 cursor-pointer px-1 text-[#9acfff]"
+              class="min-h-8 cursor-pointer px-1 text-system-blue-contrast"
               type="button"
               @click="
                 picked =
@@ -298,7 +298,7 @@ async function render(preview: boolean) {
                 class="h-24 w-full rounded-lg border-2 object-cover sm:h-28"
                 :class="
                   picked.includes(cut.index)
-                    ? 'border-[#76bcff]'
+                    ? 'border-system-blue'
                     : 'border-transparent opacity-55'
                 "
               />
@@ -306,7 +306,7 @@ async function render(preview: boolean) {
                 v-model="picked"
                 :value="cut.index"
                 type="checkbox"
-                class="absolute top-1.5 left-1.5 size-4 accent-[#1e75c7]"
+                class="absolute top-1.5 left-1.5 size-4 accent-system-blue"
                 :aria-label="cut.index + 1 + '번 컷 ' + cut.title"
               />
               <span
@@ -358,7 +358,7 @@ async function render(preview: boolean) {
             <Play :size="13" aria-hidden="true" />4초 미리보기
           </button>
         </div>
-        <p v-if="clips.length" class="text-xs text-[#acd4ff]">
+        <p v-if="clips.length" class="text-xs text-system-blue-contrast">
           미리보기 준비 예상 {{ rangeLabel(depthPreviewEstimate) }}
         </p>
         <p class="text-xs leading-relaxed break-keep text-zinc-300">

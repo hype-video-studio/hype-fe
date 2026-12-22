@@ -103,7 +103,7 @@ defineExpose({ open });
           :key="index"
           type="button"
           :aria-label="`컷 ${index + 1} 대본과 참조 사진 확인`"
-          class="min-h-6 cursor-pointer rounded-sm px-1 text-white underline decoration-white/35 underline-offset-2 hover:decoration-white focus-visible:outline-(--edit-accent)"
+          class="min-h-6 cursor-pointer rounded-sm px-1 text-white underline decoration-white/35 underline-offset-2 hover:decoration-white focus-visible:outline-system-blue"
           @click="inspectCut(index)"
         >
           컷 {{ index + 1 }}
@@ -142,7 +142,7 @@ defineExpose({ open });
       <button
         type="button"
         autofocus
-        class="min-h-9 rounded-md px-3 text-white/75 hover:bg-white/10 focus-visible:outline-(--edit-accent)"
+        class="min-h-9 rounded-md px-3 text-white/75 hover:bg-white/10 focus-visible:outline-system-blue"
         @click="dialog?.close()"
       >
         취소
@@ -150,7 +150,7 @@ defineExpose({ open });
       <button
         type="button"
         :disabled="!canConfirm"
-        class="min-h-9 rounded-md bg-(--edit-accent) px-3 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-45"
+        class="min-h-9 rounded-md bg-system-blue px-3 text-xs font-semibold text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-45"
         @click="approve"
       >
         생성 시작

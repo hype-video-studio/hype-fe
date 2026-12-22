@@ -58,7 +58,7 @@ const staged = computed(
 );
 const disabled = computed(() => saving.value || props.busy || stale.value);
 const action =
-  'inline-flex min-h-9 items-center justify-center gap-1 rounded-lg px-1 text-[13px] text-[#8bc7ff] sm:gap-1.5 sm:px-2 sm:text-sm hover:bg-white/10 disabled:opacity-40';
+  'inline-flex min-h-9 items-center justify-center gap-1 rounded-lg px-1 text-[13px] text-system-blue-contrast sm:gap-1.5 sm:px-2 sm:text-sm hover:bg-white/10 disabled:opacity-40';
 let pending: AbortController | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 function stopLookup() {
@@ -217,13 +217,15 @@ async function save() {
             type="button"
             :aria-pressed="active === i"
             :disabled="saving"
-            class="w-full rounded-lg border border-white/15 bg-black/20 px-2.5 py-2 text-left hover:border-white/40 aria-pressed:border-[#70b6ff] aria-pressed:bg-system-blue/10"
+            class="w-full rounded-lg border border-white/15 bg-black/20 px-2.5 py-2 text-left hover:border-white/40 aria-pressed:border-system-blue aria-pressed:bg-system-blue/10"
             @click="select(i)"
           >
             <span class="flex items-center gap-1 text-xs text-slate-300"
               >{{ i + 1 }}컷
               <Lock v-if="plan.locked[i]" :size="12" aria-label="고정" />
-              <span v-if="name !== script.cuts[i]?.place" class="text-[#8bc7ff]"
+              <span
+                v-if="name !== script.cuts[i]?.place"
+                class="text-system-blue-contrast"
                 >변경</span
               >
             </span>
@@ -276,7 +278,7 @@ async function save() {
       </p>
       <template v-else>
         <div
-          class="flex items-center gap-2 rounded-xl border border-white/25 bg-black/25 px-3 focus-within:border-[#70b6ff]"
+          class="flex items-center gap-2 rounded-xl border border-white/25 bg-black/25 px-3 focus-within:border-system-blue"
         >
           <Search :size="17" class="shrink-0 text-slate-300" />
           <input
@@ -342,7 +344,7 @@ async function save() {
               :key="item.name"
               type="button"
               :disabled="disabled"
-              class="flex min-h-14 flex-col overflow-hidden rounded-lg border border-white/15 bg-black/15 text-left hover:border-blue-300 focus-visible:outline-system-blue"
+              class="flex min-h-14 flex-col overflow-hidden rounded-lg border border-white/15 bg-black/15 text-left hover:border-system-blue focus-visible:outline-system-blue"
               @click="change(item.name)"
             >
               <img

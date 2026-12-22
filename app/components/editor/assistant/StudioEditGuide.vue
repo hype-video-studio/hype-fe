@@ -322,7 +322,7 @@ defineExpose({ stop });
   <span
     v-if="running && plan"
     role="status"
-    class="truncate font-medium text-[#b5d8f8] tabular-nums"
+    class="truncate font-medium text-system-blue-contrast tabular-nums"
     :class="{ 'pl-1 !text-zinc-200': !desktop }"
   >
     {{ index + 1 }}/{{ plan.steps.length }} ·
@@ -333,7 +333,7 @@ defineExpose({ stop });
     type="button"
     aria-label="편집 과정 다시 보기"
     title="편집 과정 다시 보기"
-    class="ml-auto grid size-8 cursor-pointer place-items-center rounded-lg text-sky-200 hover:bg-white/10"
+    class="ml-auto grid size-8 cursor-pointer place-items-center rounded-lg text-system-blue-contrast hover:bg-white/10"
     @click="replay"
   >
     <RotateCcw :size="14" aria-hidden="true" />
@@ -342,7 +342,7 @@ defineExpose({ stop });
     ref="host"
     type="button"
     class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-1.5 text-xs text-zinc-300 hover:bg-white/10 disabled:cursor-default disabled:opacity-60"
-    :class="{ '!text-[#a0d1ff]': enabled && !reduced }"
+    :class="{ '!text-system-blue-contrast': enabled && !reduced }"
     :disabled="reduced"
     :aria-pressed="running ? undefined : enabled && !reduced"
     :title="

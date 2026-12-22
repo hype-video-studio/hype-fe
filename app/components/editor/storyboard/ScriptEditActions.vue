@@ -14,14 +14,14 @@ const emit = defineEmits<{ cancel: []; save: [] }>();
     <div class="flex flex-wrap items-center justify-end gap-2">
       <button
         type="button"
-        class="min-h-9 cursor-pointer rounded-md px-3 text-xs text-(--edit-secondary) focus-visible:outline-(--edit-accent) disabled:opacity-45"
+        class="min-h-9 cursor-pointer rounded-md px-3 text-xs text-(--edit-secondary) focus-visible:outline-system-blue disabled:opacity-45"
         @click="emit('cancel')"
         :disabled="saving"
       >
         취소</button
       ><button
         type="button"
-        class="min-h-9 cursor-pointer rounded-md bg-(--edit-accent) px-3 text-xs font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-45"
+        class="min-h-9 cursor-pointer rounded-md bg-system-blue px-3 text-xs font-semibold text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-default disabled:opacity-45"
         @click="emit('save')"
         :disabled="saving || !canSave"
       >

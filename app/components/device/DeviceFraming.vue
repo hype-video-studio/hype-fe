@@ -46,7 +46,7 @@ const valid = computed(
   () => !!challenge.value && !!selected.value.length && !saving.value
 );
 const primary =
-  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-[#1972cf] px-2 font-semibold text-white hover:bg-[#155faa] disabled:cursor-default disabled:bg-white/10 disabled:text-zinc-400';
+  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-system-blue px-2 font-semibold text-zinc-950 hover:bg-system-blue-contrast disabled:cursor-default disabled:bg-white/10 disabled:text-zinc-400';
 const note = 'text-[13px] leading-5 break-keep text-zinc-300';
 let animation = 0;
 
@@ -173,7 +173,7 @@ async function save() {
       <slot name="result" :value="result" :index="selected[0]?.index ?? 0" />
       <button
         type="button"
-        class="min-h-9 text-[13px] text-[#9acfff]"
+        class="min-h-9 text-[13px] text-system-blue-contrast"
         @click="result = undefined"
       >
         구도 다시 잡기
@@ -228,13 +228,15 @@ async function save() {
             :src="photoSource(item.index)"
             alt=""
             class="h-14 w-full rounded-lg border-2 object-cover sm:h-16"
-            :class="selection === i ? 'border-[#91cdff]' : 'border-transparent'"
+            :class="
+              selection === i ? 'border-system-blue' : 'border-transparent'
+            "
             @load="loaded(item, $event)"
             @error="item.failed = true"
           />
           <span
             v-if="item.included"
-            class="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-[#186bbd] text-white"
+            class="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-system-blue text-zinc-950"
             ><Check :size="15" aria-hidden="true"
           /></span>
           <span class="truncate">{{
@@ -264,13 +266,13 @@ async function save() {
             <input
               v-model="current.included"
               type="checkbox"
-              class="size-4 shrink-0 accent-[#277ed5]"
+              class="size-4 shrink-0 accent-system-blue"
             />{{ current.index + 1 }}번 컷에 적용
           </label>
           <label v-if="current.axis !== 'none'" class="grid gap-1 text-xs">
             <span class="flex flex-wrap justify-between gap-1 text-zinc-300"
               >{{ current.axis === 'x' ? '좌우 위치' : '상하 위치'
-              }}<span class="text-[#a8d6ff] tabular-nums"
+              }}<span class="text-system-blue-contrast tabular-nums"
                 >{{ current.position }}%</span
               ></span
             >
@@ -280,7 +282,7 @@ async function save() {
               type="range"
               min="0"
               max="100"
-              class="h-6 w-full min-w-0 accent-[#8ac8ff]"
+              class="h-6 w-full min-w-0 accent-system-blue"
               @input="include(current)"
             />
           </label>

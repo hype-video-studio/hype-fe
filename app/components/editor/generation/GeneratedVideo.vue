@@ -88,7 +88,7 @@ const tab =
       }}</span>
       <button
         type="button"
-        class="inline-flex min-h-9 cursor-pointer items-center gap-1 px-1 text-xs text-[#9dd1ff]"
+        class="inline-flex min-h-9 cursor-pointer items-center gap-1 px-1 text-xs text-system-blue-contrast"
         @click="rewind"
       >
         <RotateCcw :size="12" aria-hidden="true" />{{ timecode(first) }}부터
@@ -121,7 +121,7 @@ const tab =
       :href="links.editor"
       target="_blank"
       rel="noopener noreferrer"
-      class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md bg-[#1972cf] px-2 font-semibold text-white hover:bg-[#155faa]"
+      class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md bg-system-blue px-2 font-semibold text-zinc-950 hover:bg-system-blue-contrast"
     >
       {{ links.version ? '영상 버전 열기' : '새 영상 열기' }}
       <ExternalLink :size="16" aria-hidden="true" />

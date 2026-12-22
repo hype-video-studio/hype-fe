@@ -157,7 +157,7 @@ const box =
   <button
     v-if="enabled"
     type="button"
-    class="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs text-[#8bc7ff] hover:bg-white/10 disabled:opacity-40"
+    class="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs text-system-blue-contrast hover:bg-white/10 disabled:opacity-40"
     :disabled="disabled"
     :title="
       disabled ? '편집 중인 자막을 먼저 완료해 주세요.' : '음성에서 자막 만들기'
@@ -248,7 +248,7 @@ const box =
           <div class="flex flex-wrap items-end gap-2">
             <button
               type="button"
-              class="grid size-10 cursor-pointer place-items-center rounded-lg text-[#8bc7ff] hover:bg-white/10"
+              class="grid size-10 cursor-pointer place-items-center rounded-lg text-system-blue-contrast hover:bg-white/10"
               :aria-label="i + 1 + '번부터 듣기'"
               @click="audition(row.start)"
             >
@@ -300,7 +300,7 @@ const box =
             v-for="fix in placeCorrections(row.text, places)"
             :key="fix.heard"
             type="button"
-            class="min-h-8 w-fit cursor-pointer rounded-lg bg-[#3182f6]/10 px-2 text-xs font-medium text-[#8bc7ff]"
+            class="min-h-8 w-fit cursor-pointer rounded-lg bg-system-blue/10 px-2 text-xs font-medium text-system-blue-contrast"
             @click="row.text = row.text.replaceAll(fix.heard, fix.place)"
           >
             장소명 교정 · {{ fix.heard }} → {{ fix.place }}

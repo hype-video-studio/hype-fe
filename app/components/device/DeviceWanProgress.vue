@@ -67,7 +67,7 @@ watch(
       }}
     </h3>
     <p class="flex flex-wrap items-center gap-x-2 text-[13px]">
-      <span class="text-xs text-[#9dd1ff]">{{
+      <span class="text-xs text-system-blue-contrast">{{
         job.active ? '실행 모델' : complete ? '사용한 모델' : '요청한 모델'
       }}</span>
       <strong>{{ profiles[job.profile].name }} · GPU</strong>
@@ -121,13 +121,13 @@ watch(
         :estimate="ongoingEstimate"
         :elapsed="seconds"
       />
-      <p v-else class="text-xs text-blue-200 tabular-nums">
+      <p v-else class="text-xs text-system-blue-contrast tabular-nums">
         {{ duration(seconds) }} 경과
       </p>
     </template>
     <p
       v-else-if="job.elapsedMillis != null"
-      class="text-[13px] text-blue-200 tabular-nums"
+      class="text-[13px] text-system-blue-contrast tabular-nums"
     >
       총 소요 시간 {{ elapsedTime(job.elapsedMillis, true) }}
     </p>

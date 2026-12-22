@@ -365,11 +365,11 @@ function dragVisualMedia(event: DragEvent, index: number) {
       :aria-pressed="mediaTab === tab.id"
       :class="
         detail
-          ? 'flex-1 !min-h-12 text-[13px] font-semibold text-zinc-300 hover:text-white aria-pressed:text-[#97cfff]'
+          ? 'flex-1 !min-h-12 text-[13px] font-semibold text-zinc-300 hover:text-white aria-pressed:text-system-blue-contrast'
           : ''
       "
       @click="selectTab(tab.id)"
-      class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
+      class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-system-blue focus-visible:outline-system-blue"
     >
       {{ tab.label
       }}<span

@@ -115,7 +115,7 @@ const resumeEstimate = computed(() =>
 const activeEstimate = ref<ReturnType<typeof googleEstimate>>();
 const elapsed = useGenerationTimer(() => running.value);
 const primary =
-  'inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#1972cf] px-3 py-2 font-semibold text-white hover:bg-[#155faa] disabled:cursor-default disabled:bg-white/10 disabled:text-zinc-400';
+  'inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-system-blue px-3 py-2 font-semibold text-zinc-950 hover:bg-system-blue-contrast disabled:cursor-default disabled:bg-white/10 disabled:text-zinc-400';
 const secondary =
   'inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-white/15 px-3 py-2 text-[13px] font-medium hover:bg-white/5 disabled:cursor-default disabled:opacity-50';
 const note = 'text-[13px] leading-relaxed break-keep text-zinc-300';
@@ -234,7 +234,7 @@ onMounted(load);
       <template v-if="pending">
         <progress
           aria-label="받은 컷"
-          class="h-2 w-full accent-blue-400"
+          class="h-2 w-full accent-system-blue"
           :value="pending.finished"
           :max="pending.cuts.length"
         />
@@ -349,7 +349,9 @@ onMounted(load);
         </template>
         <template v-else-if="!legacy">
           <details>
-            <summary class="cursor-pointer py-1 text-[13px] text-[#9acfff]">
+            <summary
+              class="cursor-pointer py-1 text-[13px] text-system-blue-contrast"
+            >
               승인한 컷과 전송 내용
             </summary>
             <VideoCutList
@@ -416,7 +418,7 @@ onMounted(load);
               class="grid min-w-0 cursor-pointer gap-1 rounded-xl border p-3"
               :class="
                 tier === model.id
-                  ? 'border-[#6ab5ff] bg-[#2a3c53]'
+                  ? 'border-system-blue bg-system-blue/15'
                   : 'border-white/15'
               "
             >
@@ -427,7 +429,7 @@ onMounted(load);
                   name="external-tier"
                   :value="model.id"
                   :aria-label="model.name"
-                  class="accent-[#2682d9]"
+                  class="accent-system-blue"
                 />{{ model.id === 'OMNI_1080P' ? '1080p' : '720p' }}</span
               >
               <span class="text-[13px] text-zinc-300"
@@ -473,7 +475,7 @@ onMounted(load);
         <template v-else>
           <button
             type="button"
-            class="inline-flex min-h-8 cursor-pointer items-center gap-1 justify-self-start text-[13px] text-[#9acfff]"
+            class="inline-flex min-h-8 cursor-pointer items-center gap-1 justify-self-start text-[13px] text-system-blue-contrast"
             @click="back"
           >
             <ArrowLeft :size="15" aria-hidden="true" />모델·컷 변경
@@ -494,7 +496,9 @@ onMounted(load);
               :estimate="selectionEstimate"
             />
             <details>
-              <summary class="cursor-pointer py-1 text-[13px] text-[#9acfff]">
+              <summary
+                class="cursor-pointer py-1 text-[13px] text-system-blue-contrast"
+              >
                 보낼 사진과 지시문 확인
               </summary>
               <VideoCutList
@@ -526,7 +530,7 @@ onMounted(load);
             :href="(currentModel ?? rate)?.pricingPage"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-[#9acfff] underline underline-offset-2"
+            class="text-system-blue-contrast underline underline-offset-2"
             >요금표 보기</a
           >
           <span class="mx-1" aria-hidden="true">·</span
@@ -534,7 +538,7 @@ onMounted(load);
             href="https://aistudio.google.com/docs/files"
             target="_blank"
             rel="noopener noreferrer"
-            class="text-[#9acfff] underline underline-offset-2"
+            class="text-system-blue-contrast underline underline-offset-2"
             >자료 보관 정책</a
           >
         </p>
@@ -549,7 +553,7 @@ onMounted(load);
               autocomplete="off"
               :spellcheck="false"
               placeholder="이번 작업에 사용할 키"
-              class="min-h-11 min-w-0 rounded-xl border border-white/20 bg-black/20 px-3 text-base font-normal placeholder:text-zinc-400 focus:border-[#8ac8ff]"
+              class="min-h-11 min-w-0 rounded-xl border border-white/20 bg-black/20 px-3 text-base font-normal placeholder:text-zinc-400 focus:border-system-blue"
             />
           </label>
           <p class="text-xs leading-relaxed text-zinc-300">
@@ -565,7 +569,7 @@ onMounted(load);
           <input
             v-model="agreed"
             type="checkbox"
-            class="mt-0.5 size-4 shrink-0 accent-[#2682d9]"
+            class="mt-0.5 size-4 shrink-0 accent-system-blue"
           />
           <span v-if="amount"
             >선택한 자료를 Google에 전송하고 내 Google 계정에
@@ -605,7 +609,7 @@ onMounted(load);
             <input
               v-model="abandon"
               type="checkbox"
-              class="mt-1 size-4 shrink-0 accent-[#2682d9]"
+              class="mt-1 size-4 shrink-0 accent-system-blue"
             />
             접수된 컷은 취소되지 않으며 과금될 수 있어요. 중단 후에는 이 요청을
             이어갈 수 없다는 점을 확인했어요.

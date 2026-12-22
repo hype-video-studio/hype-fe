@@ -133,7 +133,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
     <template v-if="reviewing">
       <span
         v-if="desktop"
-        class="mr-auto min-w-0 truncate text-xs font-medium text-[#9dceff]"
+        class="mr-auto min-w-0 truncate text-xs font-medium text-system-blue-contrast"
         >적용 전 미리보기</span
       >
       <div
@@ -158,7 +158,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
       <button
         v-if="!desktop"
         type="button"
-        class="ml-auto shrink-0 rounded-md bg-[#006de2] px-3 text-xs font-semibold"
+        class="ml-auto shrink-0 rounded-md bg-system-blue px-3 text-xs font-semibold text-zinc-950"
         @click="emit('returnToChat')"
       >
         대화로 돌아가기
@@ -185,7 +185,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
     <button
       v-if="captionTools && desktop && !reviewing"
       type="button"
-      class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-system-blue/10 px-2 text-[13px] font-medium text-[#9dd1ff] hover:bg-system-blue/20"
+      class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-system-blue/10 px-2 text-[13px] font-medium text-system-blue-contrast hover:bg-system-blue/20"
       @click="emit('openCaptions')"
     >
       <Captions :size="15" aria-hidden="true" />자막 설정
@@ -203,7 +203,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
     <button
       v-if="complete && needsPictureRender && !reviewing"
       type="button"
-      class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-[#8bc7ff] hover:bg-white/10"
+      class="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs text-system-blue-contrast hover:bg-white/10"
       @click="inspectPicture"
       title="원본 효과와 전환을 반영해 영상을 렌더링합니다"
     >
@@ -211,7 +211,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
     </button>
     <span
       v-else-if="renderedPicture && !reviewing"
-      class="text-xs text-[#8bc7ff]"
+      class="text-xs text-system-blue-contrast"
       role="status"
       >정밀 미리보기 준비됨</span
     >
@@ -348,7 +348,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
     <button
       v-if="serverPreview && !pictureError && !seekingPicture"
       type="button"
-      class="absolute top-3 left-1/2 -translate-x-1/2 rounded-lg border border-sky-300/30 bg-slate-950/90 px-3 py-2 text-xs whitespace-nowrap text-sky-100 hover:bg-slate-900"
+      class="absolute top-3 left-1/2 -translate-x-1/2 rounded-lg border border-system-blue/30 bg-slate-950/90 px-3 py-2 text-xs whitespace-nowrap text-system-blue-contrast hover:bg-slate-900"
       @click="preparingPicture ? inspectPicture() : togglePlayback()"
     >
       {{ preparingPicture ? '기다리기 취소' : '효과 반영해 미리 재생' }}

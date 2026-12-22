@@ -17,10 +17,10 @@ import { storyboardPositions, scriptChanged } from '#shared/storyboard';
 import type { ScriptSegment } from '#shared/studio-timeline';
 import { EDITOR_FPS } from '#shared/studio-audio';
 const field =
-  'mt-1 block w-full rounded-md border border-(--edit-separator) bg-black/20 px-2 py-1.5 text-sm text-[CanvasText] outline-offset-2 focus-visible:outline-(--edit-accent)';
+  'mt-1 block w-full rounded-md border border-(--edit-separator) bg-black/20 px-2 py-1.5 text-sm text-[CanvasText] outline-offset-2 focus-visible:outline-system-blue';
 const label = 'block text-xs text-(--edit-secondary)';
 const editButton =
-  'min-h-8 shrink-0 cursor-pointer rounded-sm px-2 text-xs text-(--edit-accent) focus-visible:outline-(--edit-accent) disabled:cursor-default disabled:opacity-45';
+  'min-h-8 shrink-0 cursor-pointer rounded-sm px-2 text-xs text-system-blue-contrast focus-visible:outline-system-blue disabled:cursor-default disabled:opacity-45';
 type Props = {
   script: Script;
   direction?: string | null;
@@ -371,11 +371,11 @@ function checkPhoto(image: unknown, index: number) {
           :id="`${id}-cut-${row}`"
           type="button"
           :aria-current="row === active ? 'true' : undefined"
-          class="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left focus-visible:outline-(--edit-accent) aria-current:text-(--edit-accent)"
+          class="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left focus-visible:outline-system-blue aria-current:text-system-blue-contrast"
           @click="onSelect(targetSeconds)"
         >
           <span
-            class="grid aspect-video w-16 shrink-0 place-items-center overflow-hidden rounded-md border border-(--edit-separator) bg-black/20 group-aria-current:border-(--edit-accent) sm:w-20"
+            class="grid aspect-video w-16 shrink-0 place-items-center overflow-hidden rounded-md border border-(--edit-separator) bg-black/20 group-aria-current:border-system-blue sm:w-20"
             ><img
               v-if="source"
               :src="source"
@@ -513,7 +513,7 @@ function checkPhoto(image: unknown, index: number) {
           ><input
             type="checkbox"
             :checked="Boolean(cut.continuePrevious)"
-            class="accent-(--edit-accent)"
+            class="accent-system-blue"
             @keydown="closeOnEscape"
             @input="
               (event) =>
@@ -576,7 +576,7 @@ function checkPhoto(image: unknown, index: number) {
         </p>
         <details class="mt-2 text-xs text-(--edit-secondary)">
           <summary
-            class="w-fit cursor-pointer rounded-sm focus-visible:outline-(--edit-accent)"
+            class="w-fit cursor-pointer rounded-sm focus-visible:outline-system-blue"
           >
             {{ local ? '연출 메모' : '영상 생성 지시' }}
           </summary>
@@ -632,7 +632,7 @@ function checkPhoto(image: unknown, index: number) {
             type="button"
             :aria-expanded="photoCut === saved.startSecond"
             :aria-label="`컷 ${index + 1} ${photoCut === saved.startSecond ? '사진 후보 닫기' : '사진 후보 보기'}`"
-            class="min-h-8 cursor-pointer rounded-sm text-xs text-(--edit-accent) focus-visible:outline-(--edit-accent)"
+            class="min-h-8 cursor-pointer rounded-sm text-xs text-system-blue-contrast focus-visible:outline-system-blue"
             :disabled="saving"
             @click="
               () =>
@@ -645,7 +645,7 @@ function checkPhoto(image: unknown, index: number) {
                 ? '사진 후보 닫기'
                 : '사진 후보 보기'
             }}</button><label
-            class="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-sm text-xs text-(--edit-accent) focus-within:outline-2"
+            class="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-sm text-xs text-system-blue-contrast focus-within:outline-2"
             ><Upload :size="12" aria-hidden="true" /> 내 사진 올리기<input
               type="file"
               class="sr-only"

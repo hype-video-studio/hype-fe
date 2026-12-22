@@ -47,7 +47,7 @@ const error = ref('');
 const showReset = ref(false);
 const showImport = ref(false);
 const button =
-  'min-h-8 cursor-pointer rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-(--edit-accent) disabled:opacity-40';
+  'min-h-8 cursor-pointer rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-system-blue disabled:opacity-40';
 const seconds = (frame: number) => Number((frame / EDITOR_FPS).toFixed(3));
 const insertion = computed(() =>
   insertionAt(props.cues, props.frame, trackFrames.value)
@@ -156,7 +156,7 @@ async function importFile(event: Event) {
         {{ enabled ? '켜짐' : '꺼짐' }}
         <span
           aria-hidden="true"
-          class="flex w-8 rounded-full bg-zinc-500 p-0.5 group-aria-checked:justify-end group-aria-checked:bg-(--edit-accent)"
+          class="flex w-8 rounded-full bg-zinc-500 p-0.5 group-aria-checked:justify-end group-aria-checked:bg-system-blue"
         >
           <span class="size-3.5 rounded-full bg-white" />
         </span>
@@ -360,7 +360,7 @@ async function importFile(event: Event) {
           type="button"
           :disabled="busy"
           :draggable="!busy && !draft"
-          class="block w-full cursor-grab py-2 text-left hover:bg-white/5 focus-visible:outline-(--edit-accent)"
+          class="block w-full cursor-grab py-2 text-left hover:bg-white/5 focus-visible:outline-system-blue"
           @click="edit(cue)"
           @dragstart="startDrag($event, cue)"
         >

@@ -21,7 +21,9 @@ const emit = defineEmits<{ change: [file: File | null]; mute: [] }>();
     class="mt-2 flex min-h-8 flex-wrap items-center gap-2 text-xs text-(--edit-secondary)"
   >
     <Music2 :size="14" aria-hidden="true" /><span>{{ label }}</span
-    ><span v-if="audioEditor.draft.clips.length" class="text-[#8bc7ff]"
+    ><span
+      v-if="audioEditor.draft.clips.length"
+      class="text-system-blue-contrast"
       >추가 음악 {{ audioEditor.audibleClipCount }}개 재생</span
     ><audio
       v-if="view.uploadedAudio"
@@ -33,7 +35,7 @@ const emit = defineEmits<{ change: [file: File | null]; mute: [] }>();
       class="h-7 min-w-28 max-w-56 flex-1"
     /><template v-if="audioRecoverable"
       ><label
-        class="ml-auto inline-flex min-h-8 cursor-pointer items-center gap-1.5 px-2 has-focus-visible:outline-2 has-focus-visible:outline-(--edit-accent)"
+        class="ml-auto inline-flex min-h-8 cursor-pointer items-center gap-1.5 px-2 has-focus-visible:outline-2 has-focus-visible:outline-system-blue"
         ><Upload :size="14" aria-hidden="true" />{{
           uploading
             ? '음원 처리 중'
@@ -66,7 +68,7 @@ const emit = defineEmits<{ change: [file: File | null]; mute: [] }>();
         type="button"
         @click="emit('mute')"
         :disabled="disabled"
-        class="min-h-8 cursor-pointer px-2 text-(--edit-accent) disabled:opacity-45"
+        class="min-h-8 cursor-pointer px-2 text-system-blue-contrast disabled:opacity-45"
       >
         무음으로 전환
       </button></template

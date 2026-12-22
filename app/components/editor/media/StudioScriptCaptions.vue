@@ -40,7 +40,11 @@ const rows = computed(() =>
       컷 제목이 기본 자막이에요. 아래 문구를 누르면 대본에서 함께 수정할 수
       있어요.
     </p>
-    <p v-if="draft || reordered" role="status" class="mt-2 text-[#9dd1ff]">
+    <p
+      v-if="draft || reordered"
+      role="status"
+      class="mt-2 text-system-blue-contrast"
+    >
       {{
         reordered
           ? '컷 순서를 저장하거나 취소한 뒤 수정해 주세요.'
@@ -61,7 +65,7 @@ const rows = computed(() =>
         >
           <span class="min-w-0 flex-1">
             <span
-              class="block text-xs tabular-nums text-(--edit-secondary) group-aria-current:text-(--edit-accent)"
+              class="block text-xs tabular-nums text-(--edit-secondary) group-aria-current:text-system-blue-contrast"
             >
               {{ slot + 1 }}컷 · {{ timecode(row.start) }}–{{
                 timecode(row.end)
@@ -74,7 +78,7 @@ const rows = computed(() =>
           <Pencil
             :size="14"
             aria-hidden="true"
-            class="shrink-0 text-(--edit-accent) group-disabled:opacity-40"
+            class="shrink-0 text-system-blue-contrast group-disabled:opacity-40"
           />
           <span class="sr-only">수정</span>
         </button>

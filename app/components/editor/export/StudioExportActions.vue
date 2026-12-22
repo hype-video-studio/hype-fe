@@ -22,13 +22,7 @@ const { captionTrack, captionChanged } = props.timeline.captions;
   <Teleport :to="mobileExports ?? 'body'" :disabled="desktop || !mobileExports">
     <button
       v-if="complete && (timelineEndpoint || audioEditor.modifiedSound)"
-      :class="
-        desktop
-          ? production
-            ? action + ' !bg-[#1475db] hover:!bg-[#0865c2]'
-            : action
-          : tool
-      "
+      :class="desktop ? action : tool"
       type="button"
       :aria-label="exporting ? '편집 영상 만드는 중' : '영상 다운로드'"
       title="영상 다운로드"
@@ -90,7 +84,7 @@ const { captionTrack, captionChanged } = props.timeline.captions;
       :href="audioEditor.lastExport.caption"
       :class="
         desktop
-          ? 'inline-flex min-h-9 items-center gap-1.5 rounded-md border border-(--edit-separator) px-2 text-xs focus-visible:outline-(--edit-accent)'
+          ? 'inline-flex min-h-9 items-center gap-1.5 rounded-md border border-(--edit-separator) px-2 text-xs focus-visible:outline-system-blue'
           : tool
       "
       aria-label="방금 내보낸 영상의 자막"

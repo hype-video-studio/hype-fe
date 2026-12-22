@@ -39,7 +39,7 @@ const emit = defineEmits<{
   dragging: [active: boolean];
 }>();
 const smallButton =
-  'inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-(--edit-accent) disabled:cursor-default disabled:opacity-40';
+  'inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-system-blue disabled:cursor-default disabled:opacity-40';
 const gripOffset = 'application/x-hype-audio-offset';
 const disabled = computed(
   () =>
@@ -415,7 +415,7 @@ function remove(clip: AudioClip) {
     >
       <input
         type="checkbox"
-        class="accent-(--edit-accent)"
+        class="accent-system-blue"
         :disabled="disabled"
         data-original-sound
         :checked="(preview ?? editor.draft).keepOriginal"
@@ -437,7 +437,7 @@ function remove(clip: AudioClip) {
       class="relative mb-1 h-9 rounded border border-dashed border-(--edit-separator) bg-black/10"
       :class="
         !laneClips.length && dragging
-          ? 'border-(--edit-accent)/70 bg-(--edit-accent)/10'
+          ? 'border-system-blue/70 bg-system-blue/10'
           : undefined
       "
       @dragover="allowDrop"
@@ -474,7 +474,7 @@ function remove(clip: AudioClip) {
         "
         @keydown.left.prevent="nudge($event, clip, -1)"
         @keydown.right.prevent="nudge($event, clip, 1)"
-        class="absolute inset-y-0.5 flex min-w-px cursor-grab items-center gap-1 overflow-hidden rounded border border-(--edit-accent)/50 bg-(--edit-accent)/20 px-1 text-left text-[10px] aria-pressed:border-(--edit-accent) aria-pressed:bg-(--edit-accent)/35 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
+        class="absolute inset-y-0.5 flex min-w-px cursor-grab items-center gap-1 overflow-hidden rounded border border-system-blue/50 bg-system-blue/20 px-1 text-left text-[10px] aria-pressed:border-system-blue aria-pressed:bg-system-blue/35 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-system-blue"
         :style="{
           left: (clip.startFrame / trackFrames) * 100 + '%',
           width: (clip.durationFrames / trackFrames) * 100 + '%'
@@ -550,7 +550,7 @@ function remove(clip: AudioClip) {
           :step="frameMode || key === 'volume' ? '1' : 'any'"
           :value="displayValue(active[key] ?? 0, key)"
           :disabled="disabled"
-          class="w-14 rounded border border-(--edit-separator) bg-black/15 px-1 py-0.5 tabular-nums focus-visible:outline-(--edit-accent)"
+          class="w-14 rounded border border-(--edit-separator) bg-black/15 px-1 py-0.5 tabular-nums focus-visible:outline-system-blue"
           @keydown.enter.prevent="
             ($event.currentTarget as HTMLInputElement).blur()
           "

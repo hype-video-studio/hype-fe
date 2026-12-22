@@ -143,7 +143,7 @@ function saveCredits() {
           v-if="studio"
           :disabled="busy"
           type="button"
-          class="min-h-10 text-sm font-medium text-[#8bc7ff] underline-offset-4 hover:underline disabled:opacity-50"
+          class="min-h-10 text-sm font-medium text-system-blue-contrast underline-offset-4 hover:underline disabled:opacity-50"
           @click="history = !history"
         >
           {{ history ? '새로 저장' : '내보낸 기록' }}
@@ -171,7 +171,7 @@ function saveCredits() {
               {{ script?.title || '편집 영상' }}
             </h3>
             <p
-              class="flex flex-wrap items-center gap-x-2 text-[15px] font-medium text-[#8bc7ff] tabular-nums"
+              class="flex flex-wrap items-center gap-x-2 text-[15px] font-medium text-system-blue-contrast tabular-nums"
             >
               <span
                 >MP4 · {{ Number(trackSeconds.toFixed(2)) }}초 · 24 fps</span
@@ -243,7 +243,10 @@ function saveCredits() {
               }}
               · 추가 음악 {{ mix.active }}개 재생
             </p>
-            <p v-if="mix.location.length" class="mt-1 text-[#8bc7ff]">
+            <p
+              v-if="mix.location.length"
+              class="mt-1 text-system-blue-contrast"
+            >
               현장음 구간 {{ mix.location.join(', ') }}
             </p>
             <ul
@@ -270,7 +273,10 @@ function saveCredits() {
             <p v-else-if="mix.gaps.length" class="mt-1.5 text-amber-200">
               무음 구간 {{ mix.gaps.join(', ') }}
             </p>
-            <p v-if="mix.overlaps.length" class="mt-1.5 text-[#8bc7ff]">
+            <p
+              v-if="mix.overlaps.length"
+              class="mt-1.5 text-system-blue-contrast"
+            >
               소리가 겹치는 구간 {{ mix.overlaps.join(', ') }}
             </p>
           </div>
@@ -301,7 +307,9 @@ function saveCredits() {
                   :value="false"
                   class="size-4 accent-system-blue"
                 />MP4와 자막 따로 저장
-                <span class="text-xs text-[#8bc7ff]">빠른 저장</span></label
+                <span class="text-xs text-system-blue-contrast"
+                  >빠른 저장</span
+                ></label
               >
               <p v-if="previewHidden && burn" class="mb-1 text-amber-200">
                 미리보기에서 숨긴 자막도 영상에 들어가요.
@@ -342,7 +350,7 @@ function saveCredits() {
           </section>
           <div
             v-if="credits.items.length || credits.sample"
-            class="flex flex-wrap items-center gap-x-4 border-t border-white/10 pt-2 text-[#8bc7ff]"
+            class="flex flex-wrap items-center gap-x-4 border-t border-white/10 pt-2 text-system-blue-contrast"
           >
             <a
               v-if="credits.sample"
@@ -371,7 +379,7 @@ function saveCredits() {
           <p
             v-if="busy"
             role="status"
-            class="mb-3 flex items-center gap-2 text-sm text-[#8bc7ff]"
+            class="mb-3 flex items-center gap-2 text-sm text-system-blue-contrast"
           >
             <LoaderCircle class="motion-safe:animate-spin" :size="15" />{{
               mixing ? 'MP4 만드는 중' : '변경 사항 저장 중'

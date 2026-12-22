@@ -95,7 +95,7 @@ function changeVolume(percent: number) {
                   (event.currentTarget as HTMLInputElement).valueAsNumber
                 )
             "
-            class="h-7 w-20 cursor-pointer accent-current focus-visible:outline-(--edit-accent)"
+            class="h-7 w-20 cursor-pointer accent-current focus-visible:outline-system-blue"
           />
         </div>
       </div>

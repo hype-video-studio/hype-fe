@@ -32,7 +32,7 @@ const visible = ref(false);
 const external = ref(false);
 const local = ref<'depth' | 'wan' | 'framing'>('depth');
 const localTab =
-  'grid min-h-12 content-center gap-0.5 border-b-2 border-transparent py-1.5 text-[13px] font-medium text-zinc-300 aria-pressed:border-[#8bc7ff] aria-pressed:text-[#9dd1ff] disabled:cursor-default';
+  'grid min-h-12 content-center gap-0.5 border-b-2 border-transparent py-1.5 text-[13px] font-medium text-zinc-300 aria-pressed:border-system-blue aria-pressed:text-system-blue-contrast disabled:cursor-default';
 const tab =
   'inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold text-zinc-300 aria-pressed:bg-[#3a3b41] aria-pressed:text-white aria-pressed:shadow-sm disabled:cursor-default';
 const busy = ref(false);
@@ -138,7 +138,7 @@ function closed() {
   <Teleport v-if="mobileJobs && (task?.active || toast)" :to="mobileJobs">
     <button
       type="button"
-      class="inline-flex min-h-9 w-full items-center justify-center gap-2 bg-[#193550] px-2 text-center text-[13px] font-medium text-[#c9e6ff]"
+      class="inline-flex min-h-9 w-full items-center justify-center gap-2 bg-system-blue/15 px-2 text-center text-[13px] font-medium text-system-blue-contrast"
       @click="open"
     >
       <LoaderCircle
@@ -166,7 +166,7 @@ function closed() {
         <template v-if="original">
           저장한 타임라인과 원본 소리도 유지해요.
         </template>
-        <span v-else-if="score" class="block text-[#9dd1ff]"
+        <span v-else-if="score" class="block text-system-blue-contrast"
           >선택한 AI 연주곡 생성에 약
           {{ rangeLabel(musicEstimate(true, false)) }}이 추가돼요.</span
         >

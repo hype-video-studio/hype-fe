@@ -62,7 +62,6 @@
 :root {
   --focus: #92caff;
   --work: #2c2c2e;
-  --blue: #0091ff;
 }
 html {
   overflow-wrap: anywhere;
@@ -98,7 +97,7 @@ dialog::backdrop {
   transition: background-color 0.14s;
 }
 .hype-primary {
-  background: var(--blue);
+  background: var(--color-system-blue);
   color: #09090b;
 }
 .hype-primary:enabled:hover,

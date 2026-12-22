@@ -20,7 +20,7 @@ const range = computed(
 <template>
   <div
     v-if="estimate"
-    class="min-w-0 text-[13px] leading-5 break-keep text-[#acd4ff] tabular-nums"
+    class="min-w-0 text-[13px] leading-5 break-keep text-system-blue-contrast tabular-nums"
     aria-live="off"
   >
     <p class="flex flex-wrap items-center gap-x-1.5 font-medium">

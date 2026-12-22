@@ -87,9 +87,9 @@ const scanError = shallowRef('');
 let scanRequest: AbortController | null = null;
 
 const action =
-  'inline-flex min-h-7 items-center justify-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-(--edit-accent) disabled:opacity-40';
+  'inline-flex min-h-7 items-center justify-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-system-blue disabled:opacity-40';
 const toolbarButton =
-  'inline-flex size-7 shrink-0 items-center justify-center gap-1.5 rounded text-(--edit-secondary) hover:bg-white/10 hover:text-[CanvasText] focus-visible:outline-2 focus-visible:outline-(--edit-accent) disabled:opacity-40 sm:h-8 sm:w-auto sm:px-2';
+  'inline-flex size-7 shrink-0 items-center justify-center gap-1.5 rounded text-(--edit-secondary) hover:bg-white/10 hover:text-[CanvasText] focus-visible:outline-2 focus-visible:outline-system-blue disabled:opacity-40 sm:h-8 sm:w-auto sm:px-2';
 const disabled = computed(
   () =>
     props.busy ||
@@ -431,7 +431,7 @@ function removeMarker() {
         type="button"
         :aria-label="`${displayFrame(marker.frame)} 마커 · ${marker.label}`"
         :title="marker.label"
-        class="absolute top-0 grid h-5 -translate-x-1/2 place-items-center px-1 text-(--edit-accent) focus-visible:outline-(--edit-accent)"
+        class="absolute top-0 grid h-5 -translate-x-1/2 place-items-center px-1 text-system-blue-contrast focus-visible:outline-system-blue"
         :style="{ left: `${(marker.frame / trackFrames) * 100}%` }"
         @click="emit('seek', marker.frame)"
       >
@@ -463,7 +463,7 @@ function removeMarker() {
             :aria-label="`${index + 1}번째 컷 · ${timeline.view?.sourceCuts[clip.cutIndex]?.title ?? ''} · ${displayFrame(startFrame)}`"
             :title="`${timeline.view?.sourceCuts[clip.cutIndex]?.title ?? '컷'} · 끌어서 순서 변경 (Alt + ←/→)`"
             aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
-            class="relative flex h-full w-full cursor-grab touch-pan-y select-none items-end overflow-hidden rounded-sm border border-(--edit-separator) bg-[#34343a] bg-cover bg-center text-left aria-current:border-(--edit-accent)/70 aria-pressed:border-(--edit-accent) aria-pressed:ring-1 aria-pressed:ring-(--edit-accent) focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
+            class="relative flex h-full w-full cursor-grab touch-pan-y select-none items-end overflow-hidden rounded-sm border border-(--edit-separator) bg-[#34343a] bg-cover bg-center text-left aria-current:border-system-blue/70 aria-pressed:border-system-blue aria-pressed:ring-1 aria-pressed:ring-system-blue focus-visible:outline-2 focus-visible:outline-system-blue"
             :style="backdrop(clip)"
             @click="
               selected = clip.id;
@@ -485,7 +485,7 @@ function removeMarker() {
         <li
           v-if="slot !== null"
           aria-hidden="true"
-          class="pointer-events-none absolute -inset-y-0.5 z-10 w-0.5 -translate-x-1/2 bg-(--edit-accent)"
+          class="pointer-events-none absolute -inset-y-0.5 z-10 w-0.5 -translate-x-1/2 bg-system-blue"
           :style="{
             left: `${((timeline.positions[slot]?.startFrame ?? trackFrames) / trackFrames) * 100}%`
           }"
@@ -524,7 +524,7 @@ function removeMarker() {
         </button>
         <button
           type="button"
-          :class="toolbarButton + ' aria-expanded:text-(--edit-accent)'"
+          :class="toolbarButton + ' aria-expanded:text-system-blue-contrast'"
           aria-label="컷 도구"
           title="컷 도구"
           :aria-expanded="showClipTools"
@@ -545,7 +545,7 @@ function removeMarker() {
         <select
           :value="selected ?? ''"
           aria-label="편집할 영상 컷"
-          class="min-h-7 max-w-40 rounded border border-(--edit-separator) bg-(--edit-panel) px-1.5 text-xs focus-visible:outline-(--edit-accent)"
+          class="min-h-7 max-w-40 rounded border border-(--edit-separator) bg-(--edit-panel) px-1.5 text-xs focus-visible:outline-system-blue"
           @change="
             (event) => {
               selected =
@@ -756,7 +756,7 @@ function removeMarker() {
         v-model="markerText"
         maxlength="50"
         required
-        class="min-h-7 rounded border border-(--edit-separator) bg-black/15 px-2 focus-visible:outline-(--edit-accent)"
+        class="min-h-7 rounded border border-(--edit-separator) bg-black/15 px-2 focus-visible:outline-system-blue"
       />
       <button type="submit" :class="action" :disabled="disabled">저장</button>
       <button

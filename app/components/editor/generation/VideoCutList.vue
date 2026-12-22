@@ -32,7 +32,7 @@ const all = computed(() => picked.value.length === props.cuts.length);
       <strong>{{ picked.length }} / {{ cuts.length }}컷 선택</strong>
       <button
         type="button"
-        class="min-h-8 cursor-pointer px-1 font-medium text-[#9acfff]"
+        class="min-h-8 cursor-pointer px-1 font-medium text-system-blue-contrast"
         @click="picked = all ? [] : cuts.map((c) => c.index)"
       >
         {{ all ? '전체 해제' : '전체 선택' }}
@@ -55,7 +55,7 @@ const all = computed(() => picked.value.length === props.cuts.length);
           type="checkbox"
           :value="cut.index"
           :aria-label="cut.index + 1 + '번 컷 선택'"
-          class="size-4 shrink-0 accent-[#2682d9]"
+          class="size-4 shrink-0 accent-system-blue"
         />
         <img
           class="h-12 w-7 shrink-0 rounded bg-black object-cover"
@@ -89,7 +89,7 @@ const all = computed(() => picked.value.length === props.cuts.length);
         >
       </component>
       <details class="min-w-0 text-xs" v-if="cut.prompt">
-        <summary class="cursor-pointer py-1 text-[#a9d4ff]">
+        <summary class="cursor-pointer py-1 text-system-blue-contrast">
           {{ prompts ? '사진 확인 · 지시문 편집' : '전송할 사진과 지시문' }}
         </summary>
         <div class="grid justify-items-center gap-2 py-2">
@@ -122,7 +122,7 @@ const all = computed(() => picked.value.length === props.cuts.length);
               >
               <button
                 type="button"
-                class="min-h-8 cursor-pointer text-[#9acfff] disabled:cursor-default disabled:text-zinc-400"
+                class="min-h-8 cursor-pointer text-system-blue-contrast disabled:cursor-default disabled:text-zinc-400"
                 :disabled="prompts[cut.index] === cut.prompt"
                 @click="revise(cut.index, cut.prompt)"
               >

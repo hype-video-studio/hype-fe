@@ -65,10 +65,10 @@ const emit = defineEmits<{
         :draggable="canDrag"
         @dragstart="emit('dragMedia', $event, index)"
         @click="emit('select', index, card.start)"
-        class="block w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-(--edit-accent) [&[draggable=true]]:cursor-grab"
+        class="block w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-system-blue [&[draggable=true]]:cursor-grab"
       >
         <div
-          :class="`relative grid aspect-video place-items-center overflow-hidden rounded-md border ${selectedMedia === index ? 'border-(--edit-accent)' : 'border-(--edit-separator)'}`"
+          :class="`relative grid aspect-video place-items-center overflow-hidden rounded-md border ${selectedMedia === index ? 'border-system-blue' : 'border-(--edit-separator)'}`"
         >
           <img
             v-if="thumbnail && !failedThumbnails.has(thumbnail)"

@@ -95,14 +95,16 @@ const state = computed(() => {
         :value="percent"
         max="100"
         aria-label="모델 읽기"
-        class="h-1.5 w-full accent-[#3182f6]"
+        class="h-1.5 w-full accent-system-blue"
       />
       <p
         v-if="selected"
         role="status"
         class="flex flex-wrap items-center gap-x-2 gap-y-0.5"
       >
-        <span class="inline-flex items-center gap-1.5 text-[#9dd1ff]">
+        <span
+          class="inline-flex items-center gap-1.5 text-system-blue-contrast"
+        >
           <component :is="result ? Check : Cpu" :size="14" aria-hidden="true" />
           {{
             active && progress

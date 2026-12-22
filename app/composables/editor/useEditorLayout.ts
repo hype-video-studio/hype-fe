@@ -26,7 +26,7 @@ const desktopRows = [
   { defaultSize: '30%', minSize: 170 }
 ];
 const handle =
-  'relative grid place-items-center hover:before:bg-(--edit-accent) focus-visible:before:bg-(--edit-accent) active:before:bg-(--edit-accent)';
+  'relative grid place-items-center hover:before:bg-system-blue focus-visible:before:bg-system-blue active:before:bg-system-blue';
 const columnHandle = handle + ' w-2 before:h-full before:w-px';
 const rowHandle = handle + ' h-2 before:h-px before:w-full';
 

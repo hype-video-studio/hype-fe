@@ -63,7 +63,7 @@ async function create() {
 <template>
   <button
     type="button"
-    class="ml-auto inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-semibold text-[#8bc7ff] hover:bg-white/10"
+    class="ml-auto inline-flex min-h-9 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-semibold text-system-blue-contrast hover:bg-white/10"
     @click="open"
     aria-haspopup="dialog"
     title="원본의 사진과 대본을 새 작업에서 편집"

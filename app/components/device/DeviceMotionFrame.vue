@@ -36,7 +36,7 @@ const options = computed(() => {
           class="peer sr-only"
         />
         <span
-          class="flex min-h-10 flex-1 items-center justify-center rounded-lg px-0.5 text-center text-xs leading-4 font-medium break-keep text-zinc-300 peer-checked:bg-[#254662] peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-[#91ceff] sm:text-[13px]"
+          class="flex min-h-10 flex-1 items-center justify-center rounded-lg px-0.5 text-center text-xs leading-4 font-medium break-keep text-zinc-300 peer-checked:bg-system-blue/15 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-system-blue sm:text-[13px]"
           >{{ choice.name }}</span
         >
       </label>
@@ -54,7 +54,7 @@ const options = computed(() => {
           class="size-full object-cover"
         />
         <span
-          class="pointer-events-none absolute inset-x-0 border-y-2 border-[#9cd5ff]"
+          class="pointer-events-none absolute inset-x-0 border-y-2 border-system-blue"
           :style="{
             top: (motionTop(position) / 1920) * 100 + '%',
             height: '31.875%',
@@ -65,7 +65,7 @@ const options = computed(() => {
       <div
         class="grid min-w-0 gap-2 text-xs leading-5 break-keep text-zinc-300"
       >
-        <strong class="text-[#a8d6ff]">밝은 부분만 움직여요</strong>
+        <strong class="text-system-blue-contrast">밝은 부분만 움직여요</strong>
         <p>
           인물이나 파도가 두 선 안에 머물도록 맞춰 주세요. 나머지 부분은 사진
           그대로 남아요.
@@ -73,7 +73,9 @@ const options = computed(() => {
         <label>
           <span class="flex flex-wrap justify-between gap-x-1">
             영역 위치
-            <span aria-hidden="true" class="text-[#a8d6ff] tabular-nums"
+            <span
+              aria-hidden="true"
+              class="text-system-blue-contrast tabular-nums"
               >{{ position }}%</span
             >
           </span>
@@ -84,7 +86,7 @@ const options = computed(() => {
             max="100"
             step="1"
             aria-label="움직일 영역 위치"
-            class="block h-7 w-full accent-[#8ac8ff]"
+            class="block h-7 w-full accent-system-blue"
           />
           <span aria-hidden="true" class="flex justify-between text-zinc-400">
             <span>위</span><span>아래</span>

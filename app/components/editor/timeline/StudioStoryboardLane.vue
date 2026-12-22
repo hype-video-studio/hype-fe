@@ -34,7 +34,7 @@ onMounted(() => {
 });
 const dirty = computed(() => order.value.some((cut, index) => cut !== index));
 const button =
-  'inline-flex min-h-7 items-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-(--edit-accent) disabled:opacity-40';
+  'inline-flex min-h-7 items-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-system-blue disabled:opacity-40';
 
 function clearSelection() {
   selected.value = null;
@@ -125,7 +125,7 @@ function drop(event: DragEvent, index: number) {
           aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
           :draggable="ready && !busy"
           :disabled="!ready"
-          class="relative flex h-12 w-full cursor-grab touch-pan-y select-none items-end overflow-hidden rounded-sm border border-(--edit-separator) bg-[#34343a] bg-cover bg-center text-left aria-current:border-(--edit-accent)/70 aria-pressed:border-(--edit-accent) focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
+          class="relative flex h-12 w-full cursor-grab touch-pan-y select-none items-end overflow-hidden rounded-sm border border-(--edit-separator) bg-[#34343a] bg-cover bg-center text-left aria-current:border-system-blue/70 aria-pressed:border-system-blue focus-visible:outline-2 focus-visible:outline-system-blue"
           :style="
             thumbnail(index)
               ? { backgroundImage: `url(${thumbnail(index)})` }
@@ -152,7 +152,7 @@ function drop(event: DragEvent, index: number) {
             (slot === order.length - 1 && dropSlot === order.length)
           "
           aria-hidden="true"
-          class="pointer-events-none absolute -inset-y-0.5 z-10 w-0.5 bg-(--edit-accent)"
+          class="pointer-events-none absolute -inset-y-0.5 z-10 w-0.5 bg-system-blue"
           :class="dropSlot === order.length ? 'right-0' : 'left-0'"
         />
       </li>

@@ -136,7 +136,9 @@ async function copy(id: string) {
               : '자막 없음'
           }}
         </p>
-        <div class="flex flex-wrap gap-x-4 font-medium text-[#8bc7ff]">
+        <div
+          class="flex flex-wrap gap-x-4 font-medium text-system-blue-contrast"
+        >
           <a
             :href="endpoint + '/' + entry.id + '/bundle'"
             download

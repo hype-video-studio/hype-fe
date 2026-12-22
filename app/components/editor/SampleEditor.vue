@@ -64,7 +64,7 @@ function togglePlayback() {
   <section
     data-edit-workspace
     aria-label="영상 편집기"
-    class="relative flex min-h-[680px] md:min-h-[560px] flex-1 flex-col overflow-hidden text-[CanvasText] [--edit-panel:#2c2c2e] contrast-more:[--edit-panel:#3a3a3c] [--edit-accent:#0a84ff] supports-[color:AccentColor]:[--edit-accent:AccentColor] [--edit-secondary:color-mix(in_srgb,CanvasText_68%,transparent)] [--edit-separator:color-mix(in_srgb,CanvasText_18%,transparent)] contrast-more:[--edit-secondary:CanvasText] contrast-more:[--edit-separator:GrayText]"
+    class="relative flex min-h-[680px] md:min-h-[560px] flex-1 flex-col overflow-hidden text-[CanvasText] [--edit-panel:#2c2c2e] contrast-more:[--edit-panel:#3a3a3c] [--edit-secondary:color-mix(in_srgb,CanvasText_68%,transparent)] [--edit-separator:color-mix(in_srgb,CanvasText_18%,transparent)] contrast-more:[--edit-secondary:CanvasText] contrast-more:[--edit-separator:GrayText]"
   >
     <Grid
       class="absolute inset-0"
@@ -84,7 +84,7 @@ function togglePlayback() {
             :key="file"
           >
             <div
-              :class="`relative grid aspect-video place-items-center overflow-hidden rounded-md border bg-contain bg-center bg-no-repeat ${index === 0 ? 'border-(--edit-accent)' : 'border-(--edit-separator)'}`"
+              :class="`relative grid aspect-video place-items-center overflow-hidden rounded-md border bg-contain bg-center bg-no-repeat ${index === 0 ? 'border-system-blue' : 'border-(--edit-separator)'}`"
               :style="
                 poster ? { backgroundImage: `url(${poster})` } : undefined
               "
@@ -191,7 +191,7 @@ function togglePlayback() {
             >
           </div>
           <div
-            class="mt-4 overflow-hidden rounded-md border border-(--edit-accent)"
+            class="mt-4 overflow-hidden rounded-md border border-system-blue"
           >
             <div
               class="flex h-12 items-end bg-[url('/edit/filmstrip.jpg')] bg-size-[100%_100%]"

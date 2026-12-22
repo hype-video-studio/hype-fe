@@ -140,7 +140,7 @@ function approveGeneration(revision: string) {
         :max="100"
         :value="preparationPercent"
         :aria-valuetext="`${preparationLabel}, ${preparationPercent}%`"
-        class="block h-1 w-full appearance-none overflow-hidden rounded-full bg-white/10 [&::-moz-progress-bar]:bg-(--edit-accent) [&::-webkit-progress-bar]:bg-white/10 [&::-webkit-progress-value]:bg-(--edit-accent) motion-safe:[&::-webkit-progress-value]:transition-[width]"
+        class="block h-1 w-full appearance-none overflow-hidden rounded-full bg-white/10 [&::-moz-progress-bar]:bg-system-blue [&::-webkit-progress-bar]:bg-white/10 [&::-webkit-progress-value]:bg-system-blue motion-safe:[&::-webkit-progress-value]:transition-[width]"
       />
     </div>
     <p
@@ -169,7 +169,7 @@ function approveGeneration(revision: string) {
           v-if="!draft && !storyboardDirty && script"
           type="button"
           :disabled="photoRecovery?.retry === false"
-          class="cursor-pointer text-(--edit-accent) underline underline-offset-4 disabled:cursor-default disabled:opacity-50"
+          class="cursor-pointer text-system-blue-contrast underline underline-offset-4 disabled:cursor-default disabled:opacity-50"
           @click="onRetryPhotos()"
         >
           이미지 다시 준비
@@ -201,7 +201,7 @@ function approveGeneration(revision: string) {
         </p>
         <button
           type="button"
-          class="cursor-pointer text-(--edit-accent) underline underline-offset-4"
+          class="cursor-pointer text-system-blue-contrast underline underline-offset-4"
           @click="onRetryPhotos(true)"
         >
           글자 카드 대신 사진 찾기
@@ -215,7 +215,7 @@ function approveGeneration(revision: string) {
           <output>사진을 불러오지 못한 컷 {{ unreadablePhotos }}개</output
           ><button
             type="button"
-            class="cursor-pointer text-(--edit-accent) underline underline-offset-4"
+            class="cursor-pointer text-system-blue-contrast underline underline-offset-4"
             @click="resetPhotoFailures"
           >
             사진 다시 불러오기
@@ -268,11 +268,15 @@ function approveGeneration(revision: string) {
       :label="photoVideoPending ? '전체 합성 예상 시간' : '남은 구간 예상 시간'"
       :elapsed="generationElapsed"
     />
-    <output v-if="photoVideoPending" class="block text-sm text-[#8bc7ff]">{{
-      generatedMusic
-        ? '이 PC에서 연주곡과 FHD 영상을 만들고 있어요…'
-        : '이 PC에서 사진을 FHD 영상으로 합치고 있어요…'
-    }}</output>
+    <output
+      v-if="photoVideoPending"
+      class="block text-sm text-system-blue-contrast"
+      >{{
+        generatedMusic
+          ? '이 PC에서 연주곡과 FHD 영상을 만들고 있어요…'
+          : '이 PC에서 사진을 FHD 영상으로 합치고 있어요…'
+      }}</output
+    >
     <output v-else-if="busy" class="block text-xs text-(--edit-secondary)"
       ><span v-if="renderingIndices.length > 0" class="mb-1 block tabular-nums"
         >{{ attempt ? '새 클립' : '영상' }} {{ renderedClips }} /{{ ' '
@@ -282,7 +286,7 @@ function approveGeneration(revision: string) {
         :value="generationPercent"
         max="100"
         aria-label="영상 클립 진행률"
-        class="mb-1 block h-1 w-full accent-(--edit-accent)"
+        class="mb-1 block h-1 w-full accent-system-blue"
       />{{
         view.errorCode === 'QUEUE_FULL'
           ? videoPlan && videoPlan.readySegments === videoPlan.segments.length
@@ -340,7 +344,7 @@ function approveGeneration(revision: string) {
       </p>
       <button
         type="button"
-        class="mt-2 min-h-8 cursor-pointer text-(--edit-accent) underline underline-offset-4"
+        class="mt-2 min-h-8 cursor-pointer text-system-blue-contrast underline underline-offset-4"
         :disabled="recovering"
         @click="onRecover"
       >
@@ -353,7 +357,7 @@ function approveGeneration(revision: string) {
     >
       <span
         v-if="view.status === 'VIDEO_FAILED'"
-        class="mb-1 block text-[#8bc7ff]"
+        class="mb-1 block text-system-blue-contrast"
       >
         {{
           view.errorCode === 'LOCAL_COMPOSE_FAILED'

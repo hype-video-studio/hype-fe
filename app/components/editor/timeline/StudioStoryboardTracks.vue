@@ -77,7 +77,7 @@ defineExpose({ saveOrder: () => storyboardLane.value?.saveOrder() });
         :aria-pressed="active === index"
         :title="cut.title"
         @click="seek(cut.startSecond)"
-        class="relative flex h-12 w-full cursor-pointer items-end overflow-hidden rounded-sm border border-(--edit-separator) bg-[#34343a] bg-cover bg-center text-left aria-pressed:border-(--edit-accent) focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
+        class="relative flex h-12 w-full cursor-pointer items-end overflow-hidden rounded-sm border border-(--edit-separator) bg-[#34343a] bg-cover bg-center text-left aria-pressed:border-system-blue focus-visible:outline-2 focus-visible:outline-system-blue"
         :style="
           hasPhoto(index)
             ? { backgroundImage: `url(${photoSrc(index)})` }
@@ -112,7 +112,7 @@ defineExpose({ saveOrder: () => storyboardLane.value?.saveOrder() });
         type="button"
         @click="emit('selectCut', cuts[index].startSecond)"
         :aria-current="active === index"
-        class="block h-7 w-full truncate rounded-sm bg-(--edit-accent)/15 px-1.5 text-left text-xs hover:bg-(--edit-accent)/25"
+        class="block h-7 w-full truncate rounded-sm bg-system-blue/15 px-1.5 text-left text-xs hover:bg-system-blue/25"
       >
         {{ cuts[index].endSecond - cuts[index].startSecond }}초 · 컷
         {{ slot + 1 }}
@@ -137,7 +137,7 @@ defineExpose({ saveOrder: () => storyboardLane.value?.saveOrder() });
         :title="label"
         :aria-label="label"
         @click="seekSource(segment.startSecond)"
-        class="block h-7 w-full cursor-pointer truncate rounded-sm bg-(--edit-accent)/15 px-1.5 text-left text-[11px] text-[CanvasText] hover:bg-(--edit-accent)/25 focus-visible:outline-(--edit-accent)"
+        class="block h-7 w-full cursor-pointer truncate rounded-sm bg-system-blue/15 px-1.5 text-left text-[11px] text-[CanvasText] hover:bg-system-blue/25 focus-visible:outline-system-blue"
       >
         {{ segment.renderSeconds }}초{{ ' '
         }}<span class="text-(--edit-secondary)">· {{ cutRange }}</span>

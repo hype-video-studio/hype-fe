@@ -92,11 +92,11 @@ function dragClip(event: DragEvent, id: string) {
         :aria-pressed="script ? current === index : selected === clip.id"
         :class="
           script
-            ? '!gap-3 !rounded-lg !p-2 aria-pressed:bg-[#1c334a] aria-pressed:text-[#9ed2ff]'
+            ? '!gap-3 !rounded-lg !p-2 aria-pressed:bg-system-blue/15 aria-pressed:text-system-blue-contrast'
             : ''
         "
         :draggable="!busy"
-        class="flex min-h-12 w-full items-center gap-2 rounded-md border border-transparent p-1 text-left hover:bg-white/5 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
+        class="flex min-h-12 w-full items-center gap-2 rounded-md border border-transparent p-1 text-left hover:bg-white/5 aria-pressed:border-system-blue focus-visible:outline-system-blue"
         @click="emit('select', clip.id, startFrame)"
         @dragstart="dragClip($event, clip.id)"
       >
@@ -166,7 +166,9 @@ function dragClip(event: DragEvent, id: string) {
     v-if="scene?.scene"
     class="max-h-[35%] shrink-0 overflow-y-auto border-t border-white/10 px-4 text-[13px] leading-relaxed text-zinc-300"
   >
-    <summary class="cursor-pointer py-2.5 text-xs font-semibold text-[#9fcfff]">
+    <summary
+      class="cursor-pointer py-2.5 text-xs font-semibold text-system-blue-contrast"
+    >
       {{ current + 1 }}번 장면 연출
     </summary>
     <p class="pb-3 break-keep wrap-anywhere">{{ scene.scene }}</p>

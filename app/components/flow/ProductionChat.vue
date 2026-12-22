@@ -56,7 +56,7 @@ const videos = ref<HTMLElement>();
 const score = ref<HTMLElement>();
 const final = ref<HTMLElement>();
 const bubble =
-  'ml-auto w-fit max-w-[86%] rounded-3xl bg-[#193f76] px-5 py-3 whitespace-pre-wrap wrap-anywhere text-white';
+  'ml-auto w-fit max-w-[86%] rounded-3xl bg-system-blue/25 px-5 py-3 whitespace-pre-wrap wrap-anywhere text-white';
 const primary =
   'inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-zinc-950 hover:bg-zinc-200 disabled:cursor-default disabled:opacity-40';
 const input =
@@ -190,7 +190,7 @@ async function revise() {
               <a
                 v-if="compact && cut.credit"
                 :href="url + '/reference-' + i"
-                class="text-sky-300 underline"
+                class="text-system-blue-contrast underline"
                 target="_blank"
                 rel="noopener"
                 >{{ cut.credit }} 참고 이미지</a
@@ -270,7 +270,7 @@ async function revise() {
             v-for="(_, i) in state.cuts"
             :key="i"
             :href="url + '/cut-' + i"
-            class="text-[13px] text-sky-300 hover:underline"
+            class="text-[13px] text-system-blue-contrast hover:underline"
             target="_blank"
             rel="noopener"
             >원본 {{ i + 1 }} · 15초 ↗</a
@@ -375,7 +375,7 @@ async function revise() {
         </p>
         <a
           v-if="compact && state.scored"
-          class="block text-[13px] text-sky-300 hover:underline"
+          class="block text-[13px] text-system-blue-contrast hover:underline"
           target="_blank"
           rel="noopener"
           :href="url + '/score'"

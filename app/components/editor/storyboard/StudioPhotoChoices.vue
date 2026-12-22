@@ -230,7 +230,7 @@ async function choose(id: string) {
           :disabled="saving || generating || !photoMenu?.csrf"
           :aria-busy="generating"
           :aria-describedby="noticeId"
-          class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md bg-system-blue/10 px-2.5 text-sm font-medium text-(--edit-accent) hover:bg-system-blue/20 focus-visible:outline-(--edit-accent) disabled:cursor-default"
+          class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md bg-system-blue/10 px-2.5 text-sm font-medium text-system-blue-contrast hover:bg-system-blue/20 focus-visible:outline-system-blue disabled:cursor-default"
           @click="generate"
         >
           <LoaderCircle
@@ -262,7 +262,7 @@ async function choose(id: string) {
         <button
           type="button"
           :disabled="saving || current || generating"
-          class="block w-full cursor-pointer text-left focus-visible:outline-(--edit-accent) disabled:cursor-default disabled:opacity-65"
+          class="block w-full cursor-pointer text-left focus-visible:outline-system-blue disabled:cursor-default disabled:opacity-65"
           @click="choose(id)"
         >
           <img
@@ -271,7 +271,7 @@ async function choose(id: string) {
             loading="lazy"
             class="aspect-video w-full"
             :class="photo.origin === 'AI' ? 'object-contain' : 'object-cover'"
-          /><span class="block px-2 py-1 text-(--edit-accent)">{{
+          /><span class="block px-2 py-1 text-system-blue-contrast">{{
             current
               ? '사용 중'
               : photo.origin === 'AI'

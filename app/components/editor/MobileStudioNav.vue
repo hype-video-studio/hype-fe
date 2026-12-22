@@ -77,7 +77,7 @@ const items = computed(
         :aria-pressed="
           current === item.key || (item.key === 'chat' && current === 'script')
         "
-        class="relative grid min-h-14 min-w-0 flex-1 content-center justify-items-center gap-1 border-t-2 border-transparent text-xs font-semibold text-zinc-300 aria-pressed:border-blue-300 aria-pressed:bg-[#2c2c2e] aria-pressed:text-white"
+        class="relative grid min-h-14 min-w-0 flex-1 content-center justify-items-center gap-1 border-t-2 border-transparent text-xs font-semibold text-zinc-300 aria-pressed:border-system-blue aria-pressed:bg-[#2c2c2e] aria-pressed:text-white"
         @click="$emit('open', item.key)"
       >
         <component :is="item.icon" :size="18" aria-hidden="true" />
