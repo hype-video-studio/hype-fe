@@ -1,10 +1,7 @@
 <script setup lang="ts">
-import {
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
-  LockKeyhole
-} from '@lucide/vue';
+import { ChevronLeft, ChevronRight, LockKeyhole } from '@lucide/vue';
+
+const props = defineProps<{ visible: boolean }>();
 
 const steps = [
   {
@@ -35,6 +32,18 @@ const steps = [
 ];
 const active = ref(0);
 const tabs = useTemplateRef('tabs');
+
+watch(
+  [() => props.visible, active],
+  ([visible, index], _, onCleanup) => {
+    if (!visible) return;
+    const timer = setTimeout(() => {
+      active.value = (index + 1) % steps.length;
+    }, 4000);
+    onCleanup(() => clearTimeout(timer));
+  },
+  { immediate: true }
+);
 
 function navigate(event: KeyboardEvent) {
   const target = {
@@ -156,15 +165,5 @@ function navigate(event: KeyboardEvent) {
         />
       </div>
     </div>
-    <a
-      href="https://hype.trendswhat.com/"
-      target="_blank"
-      rel="noopener"
-      class="inline-flex min-h-11 items-center gap-2 rounded-full bg-[color-mix(in_srgb,var(--color-system-blue)_80%,black)] px-6 text-base font-semibold text-white transition-colors hover:bg-blue-600"
-    >
-      시연 시작 <ArrowUpRight class="size-5" /><span class="sr-only"
-        >새 탭에서 Hype 열기</span
-      >
-    </a>
   </div>
 </template>

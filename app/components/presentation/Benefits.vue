@@ -96,7 +96,7 @@ onBeforeUnmount(() => {
     </dl>
     <figure class="mx-auto max-w-3xl">
       <figcaption class="mb-3 text-base font-semibold text-zinc-200">
-        영상별 생성 시간 예시
+        영상별 생성 시간
       </figcaption>
       <div
         v-for="{ title, seconds } in projects"

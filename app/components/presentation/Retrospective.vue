@@ -9,7 +9,7 @@ const reviews = [
   {
     name: 'Codex',
     role: 'AI Partner',
-    image: 'tech/openai.svg',
+    image: 'tech/codex.png',
     text: '미르와 지혁이 “한 번만 더”라고 할 때마다 제가 쓴 코드는 늘었고, 사용자가 누를 버튼은 하나씩 줄었어요.'
   },
   {
@@ -57,12 +57,12 @@ onUnmounted(() => observer?.disconnect());
         loading="lazy"
         :src="'/images/presentation/' + review.image"
         alt=""
-        class="size-[calc(4rem/3)] rounded-full md:size-[calc(clamp(8rem,min(15vw,24cqh),14rem)/3)]"
-        :class="{
-          'bg-black p-[calc(1rem/3)] object-contain md:p-[calc(clamp(2rem,min(3.75vw,6cqh),3.5rem)/3)]':
-            review.name === 'Codex',
-          'object-cover object-[center_15%]': review.name !== 'Codex'
-        }"
+        class="size-[calc(clamp(4rem,min(12vw,16cqh),9rem)/3)]"
+        :class="
+          review.name === 'Codex'
+            ? 'object-contain'
+            : 'rounded-full object-cover object-[center_15%]'
+        "
       />
       <h2
         class="mt-2 text-xl font-semibold tracking-tight md:mt-7 md:text-[clamp(1.5rem,2.4vw,2.25rem)]"

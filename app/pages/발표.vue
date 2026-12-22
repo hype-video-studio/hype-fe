@@ -121,7 +121,10 @@ onBeforeUnmount(() => cleanup?.());
       <PresentationMarket v-else-if="index === 2" />
       <PresentationResults v-else-if="index === 3" />
       <PresentationArchitecture v-else-if="index === 4" />
-      <PresentationDemo v-else-if="index === 5" />
+      <PresentationDemo
+        v-else-if="index === 5"
+        :visible="currentTitle === title"
+      />
       <PresentationAlgorithm v-else-if="index === 6" />
       <PresentationBenefits v-else-if="index === 7" />
       <PresentationRetrospective v-else-if="index === 8" />
