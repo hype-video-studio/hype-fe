@@ -8,7 +8,6 @@ const props = defineProps<{
   versions: StudioVersions;
   desktop: boolean;
   reviewing?: boolean;
-  production?: boolean;
   mobileExports: HTMLDivElement | null;
   url: string;
 }>();
@@ -45,13 +44,7 @@ const { captionTrack, captionChanged } = props.timeline.captions;
       />
       <ArrowDownToLine v-else :size="14" aria-hidden="true" />
       <span v-if="desktop">
-        {{
-          exporting
-            ? '편집 영상 만드는 중…'
-            : production
-              ? '내보내기'
-              : '영상 다운로드'
-        }}
+        {{ exporting ? '편집 영상 만드는 중…' : '영상 다운로드' }}
       </span>
     </button>
     <a

@@ -10,7 +10,7 @@ import {
   shallowRef,
   watch
 } from 'vue';
-import { MousePointer2, RotateCcw, SkipForward } from '@lucide/vue';
+import { RotateCcw, SkipForward } from '@lucide/vue';
 
 import {
   buildPlan,
@@ -72,19 +72,6 @@ function replay() {
   previous = null;
   playback.value++;
 }
-function toggle() {
-  if (running.value) {
-    if (initial !== null) emit('inspect', initial);
-    stop();
-    return;
-  }
-  enabled.value = !enabled.value;
-  try {
-    localStorage.setItem(key, enabled.value ? 'on' : 'off');
-  } catch {
-    /* This tab can still choose. */
-  }
-}
 function interact(event: Event) {
   if (!running.value || !(event.target instanceof Element)) return;
   // A real timeline drag or click always takes precedence over the tour.
@@ -96,7 +83,9 @@ function skip(event: Event) {
     (event.key !== 'Escape' || event.isComposing)
   )
     return;
-  if (running.value) toggle();
+  if (!running.value) return;
+  if (initial !== null) emit('inspect', initial);
+  stop();
 }
 
 onMounted(() => {
@@ -247,7 +236,9 @@ watch(
     });
     const alive = () => !cancelled && cursor.value !== null && props.visible;
     const box = workspace.getBoundingClientRect();
-    const start = host.value!.getBoundingClientRect();
+    const start = host
+      .value!.closest('[data-edit-footer]')!
+      .getBoundingClientRect();
     showing.value = { picture: base.picture, audio: base.audio, steps: [] };
     index.value = 0;
     cursor.value = {
@@ -319,54 +310,41 @@ watch(
 defineExpose({ stop });
 </script>
 <template>
-  <span
-    v-if="running && plan"
-    role="status"
-    class="truncate font-medium text-system-blue-contrast tabular-nums"
-    :class="{ 'pl-1 !text-zinc-200': !desktop }"
+  <span ref="host" hidden />
+  <div
+    v-if="running || (plan && replayable && !reduced && enabled)"
+    data-guide-toolbar
+    class="flex items-center justify-between gap-1 text-xs text-zinc-400"
   >
-    {{ index + 1 }}/{{ plan.steps.length }} ·
-    {{ !desktop && cursor?.label ? cursor.label : plan.steps[index]?.title }}
-  </span>
-  <button
-    v-if="plan && replayable && !running && !reduced && enabled"
-    type="button"
-    aria-label="편집 과정 다시 보기"
-    title="편집 과정 다시 보기"
-    class="ml-auto grid size-8 cursor-pointer place-items-center rounded-lg text-system-blue-contrast hover:bg-white/10"
-    @click="replay"
-  >
-    <RotateCcw :size="14" aria-hidden="true" />
-  </button>
-  <button
-    ref="host"
-    type="button"
-    class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-1.5 text-xs text-zinc-300 hover:bg-white/10 disabled:cursor-default disabled:opacity-60"
-    :class="{ '!text-system-blue-contrast': enabled && !reduced }"
-    :disabled="reduced"
-    :aria-pressed="running ? undefined : enabled && !reduced"
-    :title="
-      reduced
-        ? '기기의 동작 줄이기 설정이 켜져 있어요'
-        : running
-          ? '편집 과정 건너뛰기 (Esc)'
-          : '편집 과정 보여주기'
-    "
-    @click="toggle"
-  >
-    <SkipForward v-if="running" :size="14" aria-hidden="true" /><MousePointer2
+    <span
+      v-if="running && plan"
+      role="status"
+      class="truncate font-medium text-system-blue-contrast tabular-nums"
+      :class="{ 'pl-1 !text-zinc-200': !desktop }"
+    >
+      {{ index + 1 }}/{{ plan.steps.length }} ·
+      {{ !desktop && cursor?.label ? cursor.label : plan.steps[index]?.title }}
+    </span>
+    <button
+      v-if="running"
+      type="button"
+      class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-1.5 text-xs text-system-blue-contrast hover:bg-white/10"
+      title="편집 과정 건너뛰기 (Esc)"
+      @click="skip"
+    >
+      <SkipForward :size="14" aria-hidden="true" /> 건너뛰기
+    </button>
+    <button
       v-else
-      :size="14"
-      aria-hidden="true"
-    />
-    {{
-      running
-        ? '건너뛰기'
-        : enabled && !reduced
-          ? '과정 보기 켬'
-          : '과정 보기 끔'
-    }}
-  </button>
+      type="button"
+      aria-label="편집 과정 다시 보기"
+      title="편집 과정 다시 보기"
+      class="ml-auto grid size-8 cursor-pointer place-items-center rounded-lg text-system-blue-contrast hover:bg-white/10"
+      @click="replay"
+    >
+      <RotateCcw :size="14" aria-hidden="true" />
+    </button>
+  </div>
   <Teleport v-if="cursor && host" :to="host.closest('[data-edit-workspace]')!">
     <StudioEditEffects
       v-if="plan?.steps[index]"

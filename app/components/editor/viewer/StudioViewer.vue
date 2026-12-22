@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shallowRef, computed } from 'vue';
+import { computed } from 'vue';
 import { Captions, FileText, Film, LoaderCircle, Monitor } from '@lucide/vue';
 import { type StudioView } from '#shared/studio';
 import StoryboardPreview from './StoryboardPreview.vue';
@@ -13,8 +13,8 @@ import type { StudioVersions } from '~/composables/editor/useStudioVersions';
 import type { StudioPlayback } from '~/composables/editor/useStudioPlayback';
 import type { StudioVisuals } from '~/composables/editor/useStudioVisuals';
 import type { StudioPhotos } from '~/composables/editor/useStudioPhotos';
+import { panelHeader } from '~/utils/editor/studioStyles';
 import PlaybackControls from './PlaybackControls.vue';
-import { tool } from '~/utils/editor/studioStyles';
 const props = defineProps<{
   playback: StudioPlayback;
   photos: StudioPhotos;
@@ -30,13 +30,13 @@ const props = defineProps<{
   storyboardTime: number;
   preparing: boolean;
   captionTools: boolean;
+  guides: boolean;
   reviewing?: boolean;
   caption?: string;
   captionStyle?: CaptionStyle;
   hasCaptions: boolean;
 }>();
 const emit = defineEmits<{
-  openCaptions: [];
   downloadCaptions: [];
   returnToChat: [];
 }>();
@@ -44,7 +44,6 @@ const before = defineModel<boolean>('before', { required: true });
 const captionVisible = defineModel<boolean>('captionVisible', {
   required: true
 });
-const guides = defineModel<boolean>('guides', { required: true });
 const { cuts, photoStage, hasPhoto, photoSrc, markPhotoFailed } = props.photos;
 const { layers, visualEndpoint } = props.visuals;
 const { complete, versionQuery } = props.versions;
@@ -74,6 +73,8 @@ const {
   pictureSeekReady,
   metadataLoaded,
   refreshTime,
+  durationSeconds,
+  seek,
   stepFrames,
   togglePlayback
 } = props.playback;
@@ -126,10 +127,15 @@ const quickLook = computed(() => {
   );
 });
 const current = computed(() => cuts.value[props.active]);
-const viewer = shallowRef<HTMLDivElement | null>(null);
 </script>
 <template>
-  <div class="flex h-11 shrink-0 items-center gap-2 px-4">
+  <div
+    :class="
+      view.production
+        ? panelHeader
+        : 'flex h-11 shrink-0 items-center gap-2 px-4'
+    "
+  >
     <template v-if="reviewing">
       <span
         v-if="desktop"
@@ -166,40 +172,19 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
     </template>
     <h2
       v-else
-      class="flex min-w-0 flex-1 items-center gap-2 text-xs font-semibold"
+      class="flex min-w-0 flex-1 items-center gap-2 font-semibold"
+      :class="view.production ? 'text-sm' : 'text-xs'"
     >
-      <Monitor :size="15" class="shrink-0" />
+      <Monitor :size="view.production ? 18 : 15" class="shrink-0" />
       <span class="shrink-0 whitespace-nowrap">{{
         view.production ? '미리보기' : '뷰어'
-      }}</span><span
-        v-if="view.production && desktop"
-        class="font-normal text-(--edit-secondary)"
-        >9:16</span
-      >
+      }}</span>
       <span
         v-if="!desktop && cuts[complete ? active : previewPhoto]?.place"
         class="ml-auto min-w-0 truncate font-normal text-(--edit-secondary)"
         >{{ cuts[complete ? active : previewPhoto].place }}</span
       >
     </h2>
-    <button
-      v-if="captionTools && desktop && !reviewing"
-      type="button"
-      class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md bg-system-blue/10 px-2 text-[13px] font-medium text-system-blue-contrast hover:bg-system-blue/20"
-      @click="emit('openCaptions')"
-    >
-      <Captions :size="15" aria-hidden="true" />자막 설정
-    </button>
-    <button
-      v-if="pictureTimeline.view && !reviewing"
-      type="button"
-      title="제목·장소명·자막의 예상 위치를 표시해요. 영상 파일에는 들어가지 않아요."
-      :aria-pressed="guides"
-      @click="guides = !guides"
-      class="inline-flex min-h-9 shrink-0 items-center rounded-md px-2 text-xs text-slate-200 hover:bg-white/10 aria-pressed:bg-system-blue/15 aria-pressed:text-system-blue-contrast"
-    >
-      글자 영역
-    </button>
     <button
       v-if="complete && needsPictureRender && !reviewing"
       type="button"
@@ -217,7 +202,6 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
     >
   </div>
   <div
-    ref="viewer"
     data-preview-screen
     class="relative grid min-h-40 flex-1 place-items-center overflow-hidden bg-black [container-type:size]"
   >
@@ -277,7 +261,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
           @error="markPhotoFailed(previewPhoto)"
         /><span
           v-if="previewPhoto !== active"
-          class="absolute bottom-2 left-2 rounded-sm bg-black/80 px-2 py-1 text-xs text-white"
+          class="absolute top-2 left-2 rounded-sm bg-black/80 px-2 py-1 text-xs text-white"
           >컷 {{ previewPhoto + 1 }} · {{ cuts[previewPhoto].place }}</span
         ></template
       ><template v-else
@@ -332,7 +316,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
     <div
       v-if="preparingPicture || (complete && seekingPicture && !playing)"
       role="status"
-      class="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center justify-center gap-2 rounded-lg bg-black/80 px-3 py-2 text-xs whitespace-nowrap"
+      class="pointer-events-none absolute bottom-16 left-1/2 z-10 flex -translate-x-1/2 items-center justify-center gap-2 rounded-lg bg-black/80 px-3 py-2 text-xs whitespace-nowrap"
     >
       <LoaderCircle
         :size="16"
@@ -348,7 +332,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
     <button
       v-if="serverPreview && !pictureError && !seekingPicture"
       type="button"
-      class="absolute top-3 left-1/2 -translate-x-1/2 rounded-lg border border-system-blue/30 bg-slate-950/90 px-3 py-2 text-xs whitespace-nowrap text-system-blue-contrast hover:bg-slate-900"
+      class="absolute top-3 left-1/2 z-10 -translate-x-1/2 rounded-lg border border-system-blue/30 bg-slate-950/90 px-3 py-2 text-xs whitespace-nowrap text-system-blue-contrast hover:bg-slate-900"
       @click="preparingPicture ? inspectPicture() : togglePlayback()"
     >
       {{ preparingPicture ? '기다리기 취소' : '효과 반영해 미리 재생' }}
@@ -356,7 +340,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
     <p
       v-if="pictureError"
       role="alert"
-      class="absolute inset-x-4 bottom-3 rounded bg-black/80 px-3 py-2 text-xs text-red-300"
+      class="absolute inset-x-4 bottom-16 z-10 rounded bg-black/80 px-3 py-2 text-xs text-red-300"
     >
       {{ pictureError }}
     </p>
@@ -390,42 +374,41 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
       :playing="playing"
       :gain="volume / 100"
     />
+    <PlaybackControls
+      :duration="durationSeconds"
+      @seek="seek"
+      :time="time"
+      :playing="playing"
+      :volume="volume"
+      :can-preview="canPreview"
+      :preparing-picture="preparingPicture"
+      @step="stepFrames"
+      @toggle="togglePlayback"
+      @volume="volume = $event"
+    >
+      <button
+        v-if="captionTools"
+        type="button"
+        aria-label="자막 미리보기"
+        :title="
+          captionVisible ? '미리보기에서 자막 숨기기' : '미리보기에서 자막 보기'
+        "
+        :disabled="!hasCaptions && !previewScript"
+        :aria-pressed="captionVisible"
+        @click="captionVisible = !captionVisible"
+      >
+        <Captions :size="15" aria-hidden="true" />
+      </button>
+      <button
+        v-if="pictureTimeline.view"
+        type="button"
+        aria-label="편집 자막 다운로드"
+        title="자막 파일 다운로드"
+        :disabled="!hasCaptions"
+        @click="emit('downloadCaptions')"
+      >
+        <FileText :size="14" aria-hidden="true" />
+      </button>
+    </PlaybackControls>
   </div>
-  <PlaybackControls
-    :time="time"
-    :playing="playing"
-    :volume="volume"
-    :can-preview="canPreview"
-    :preparing-picture="preparingPicture"
-    @step="stepFrames"
-    @toggle="togglePlayback"
-    @volume="volume = $event"
-    @fullscreen="() => void viewer?.requestFullscreen?.().catch(() => {})"
-  >
-    <button
-      v-if="captionTools"
-      type="button"
-      :class="tool"
-      aria-label="자막 미리보기"
-      :title="
-        captionVisible ? '미리보기에서 자막 숨기기' : '미리보기에서 자막 보기'
-      "
-      :disabled="!hasCaptions && !previewScript"
-      :aria-pressed="captionVisible"
-      @click="captionVisible = !captionVisible"
-    >
-      <Captions :size="15" aria-hidden="true" />
-    </button>
-    <button
-      v-if="pictureTimeline.view"
-      type="button"
-      :class="tool"
-      aria-label="편집 자막 다운로드"
-      title="자막 파일 다운로드"
-      :disabled="!hasCaptions"
-      @click="emit('downloadCaptions')"
-    >
-      <FileText :size="14" aria-hidden="true" />
-    </button>
-  </PlaybackControls>
 </template>

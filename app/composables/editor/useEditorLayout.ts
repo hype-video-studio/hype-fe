@@ -6,12 +6,14 @@ const desktopColumns = [
 ];
 export const conversationColumns = [
   { defaultSize: '22%', minSize: 215 },
-  { defaultSize: '49%', minSize: 300 },
-  { defaultSize: '29%', minSize: 320 }
+  { defaultSize: '39%', minSize: 320 },
+  { defaultSize: '39%', minSize: 320 }
 ];
-export const focusedColumns = [
-  { defaultSize: '26%', minSize: 215 },
-  { defaultSize: '74%', minSize: 300 }
+// The center track contains the conversation and its optional tools.
+export const expandedConversationColumns = [
+  { defaultSize: '22%', minSize: 215 },
+  { defaultSize: '52%', minSize: 436 },
+  { defaultSize: '26%', minSize: 268 }
 ];
 export const conversationRows = [
   { defaultSize: '68%', minSize: 300 },

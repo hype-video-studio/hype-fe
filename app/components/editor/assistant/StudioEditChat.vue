@@ -14,7 +14,6 @@ import {
   Check,
   Captions,
   Film,
-  Lightbulb,
   Music2,
   PlayCircle,
   Sparkles,
@@ -88,31 +87,17 @@ const input = ref('');
 const field = shallowRef<HTMLTextAreaElement>();
 const scroll = shallowRef<HTMLElement>();
 const historyHost = shallowRef<HTMLElement>();
-const readingHistory = shallowRef(false);
 let historyResize: ResizeObserver | undefined;
 onMounted(() => {
   const host = historyHost.value;
   if (!host) return;
   // On a direct link, production messages can arrive after the editor has mounted.
-  historyResize = new ResizeObserver(() => {
-    if (!readingHistory.value) void bottom();
-  });
+  historyResize = new ResizeObserver(bottom);
   historyResize.observe(host);
   if (scroll.value) historyResize.observe(scroll.value);
   emit('historyReady', host);
 });
 onBeforeUnmount(() => historyResize?.disconnect());
-function showHistory() {
-  const log = scroll.value;
-  if (!log) return;
-  log.scrollTop = 0;
-  historyHost.value?.focus({ preventScroll: true });
-}
-function followScroll() {
-  const log = scroll.value;
-  readingHistory.value =
-    !!log && log.scrollHeight - log.clientHeight - log.scrollTop > 52;
-}
 const examplesOpen = shallowRef(false);
 const confirmAi = shallowRef(false);
 const followup = shallowRef<{
@@ -164,12 +149,8 @@ const cutTitle = computed(() => {
     : undefined;
 });
 const examples = computed(() => {
-  const title = (props.title || cutTitle.value || '여행의 시작')
-    .replace(/[“”"'‘’]/g, '')
-    .slice(0, 36);
   const cuts = picture.positions;
   return [
-    { icon: Captions, text: `첫 3초에 “${title}” 넣어 줘` },
     ...(audio.draft.clips.length
       ? [{ icon: Music2, text: '이 장면에서 음악을 조금 줄여 줘' }]
       : [{ icon: Music2, text: '음악 탭 열어 줘' }]),
@@ -180,18 +161,14 @@ const examples = computed(() => {
           ? '장면 전환을 부드럽게 해 줘'
           : '마지막에 화면이 서서히 어두워지게 해 줘'
     },
-    ...(examplesOpen.value
-      ? [
-          { icon: Sparkles, text: '알아서 깔끔하게 다듬어 줘' },
-          { icon: Captions, text: '장면마다 제목을 자막으로 넣어 줘' },
-          { icon: Captions, text: '자막을 노란색으로 바꿔 줘' },
-          { icon: Captions, text: '장면마다 영어 자막 넣어 줘' },
-          { icon: Music2, text: '내레이션 자동으로 만들어 줘' },
-          { icon: Film, text: '첫 장면을 1.5배속으로 해 줘' },
-          { icon: Film, text: '영상 색보정해 줘' },
-          { icon: Film, text: '여기에 마커를 남겨 줘' }
-        ]
-      : [])
+    { icon: Sparkles, text: '알아서 깔끔하게 다듬어 줘' },
+    { icon: Captions, text: '장면마다 제목을 자막으로 넣어 줘' },
+    { icon: Captions, text: '자막을 노란색으로 바꿔 줘' },
+    { icon: Captions, text: '장면마다 영어 자막 넣어 줘' },
+    { icon: Music2, text: '내레이션 자동으로 만들어 줘' },
+    { icon: Film, text: '첫 장면을 1.5배속으로 해 줘' },
+    { icon: Film, text: '영상 색보정해 줘' },
+    { icon: Film, text: '여기에 마커를 남겨 줘' }
   ];
 });
 
@@ -210,7 +187,7 @@ watch(
 watch(
   () => picture.positions.length,
   () => {
-    if (!readingHistory.value && !messages.value.length) void bottom();
+    if (!messages.value.length) void bottom();
   }
 );
 watch([before, playing], ([original, isPlaying]) => {
@@ -461,18 +438,9 @@ async function openAi() {
 <template>
   <div class="flex min-h-0 flex-1 flex-col" data-edit-chat>
     <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-      <button
-        v-if="readingHistory"
-        type="button"
-        class="flex min-h-8 shrink-0 items-center justify-center gap-1.5 border-b border-white/10 text-xs text-system-blue-contrast hover:bg-white/5"
-        @click="bottom"
-      >
-        <ArrowUp :size="13" class="rotate-180" /> 최신 대화로
-      </button>
       <div
         ref="scroll"
         data-edit-log
-        @scroll.passive="followScroll"
         class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 text-sm leading-relaxed break-keep [scrollbar-width:thin]"
       >
         <div
@@ -483,31 +451,6 @@ async function openAi() {
           role="region"
           class="empty:hidden"
         />
-        <div class="flex items-center gap-3 text-xs text-zinc-400">
-          <button
-            type="button"
-            class="inline-flex items-center gap-1 rounded py-1 text-system-blue-contrast hover:underline"
-            @click="showHistory"
-          >
-            <ArrowUp :size="13" aria-hidden="true" /> 처음부터 보기
-          </button>
-          <span class="h-px flex-1 bg-white/15" />편집 시작
-        </div>
-        <div v-if="!messages.length" data-intro class="space-y-2">
-          <p
-            class="flex items-center gap-1.5 text-[13px] font-semibold text-system-blue-contrast"
-          >
-            <Sparkles :size="15" aria-hidden="true" /> Hype
-          </p>
-          <p class="text-[15px] font-medium">어느 장면을 다듬을까요?</p>
-          <p
-            v-if="picture.positions.length"
-            class="text-[13px] leading-relaxed text-zinc-300"
-          >
-            지금 타임라인에 {{ picture.positions.length }}컷이 있어요. 장면
-            번호나 시간을 알려 주세요.
-          </p>
-        </div>
         <div
           role="log"
           aria-label="편집 대화 내역"
@@ -581,13 +524,13 @@ async function openAi() {
           @inspect="showVideo"
         />
         <div
-          v-if="(!messages.length || examplesOpen) && !followup && !confirmAi"
+          v-if="examplesOpen && !followup && !confirmAi"
           class="space-y-2"
           role="group"
           aria-label="편집 요청 예시"
         >
           <button
-            v-for="example in examplesOpen ? examples : examples.slice(0, 1)"
+            v-for="example in examples"
             :key="example.text"
             type="button"
             :disabled="!!blocked || asking"
@@ -642,36 +585,22 @@ async function openAi() {
       data-edit-footer
       class="max-h-full shrink-0 space-y-2 overflow-y-auto overscroll-contain px-3 pb-3 pt-1 [scrollbar-width:thin]"
     >
-      <div
-        class="flex items-center justify-between gap-1 text-xs text-zinc-400"
-        data-guide-toolbar
-      >
-        <span v-if="guideIndex < 0 || !review" class="truncate ps-1">{{
-          confirmAi
-            ? '전송 전 확인'
-            : toolStatus
-              ? '서버에서 처리 중'
-              : askingAi
-                ? 'AI 제안 요청 중'
-                : '편집 도구'
-        }}</span>
-        <StudioEditGuide
-          ref="guide"
-          :plan="review?.all ?? null"
-          :replayable="
-            !before &&
-            !playing &&
-            !!review &&
-            review.selected.length === review.all.steps.length
-          "
-          :base="review?.base"
-          :visible="visible"
-          :desktop="desktop"
-          v-model:showing="partial"
-          v-model:index="guideIndex"
-          @inspect="inspect"
-        />
-      </div>
+      <StudioEditGuide
+        ref="guide"
+        :plan="review?.all ?? null"
+        :replayable="
+          !before &&
+          !playing &&
+          !!review &&
+          review.selected.length === review.all.steps.length
+        "
+        :base="review?.base"
+        :visible="visible"
+        :desktop="desktop"
+        v-model:showing="partial"
+        v-model:index="guideIndex"
+        @inspect="inspect"
+      />
       <p v-if="blocked && !asking" class="text-xs text-zinc-300" role="status">
         {{ blocked }}
         <button
@@ -834,33 +763,6 @@ async function openAi() {
                 active >= 0 ? active + 1 + ' · ' + cutTitle : '장면 불러오는 중'
               }}</span
             >
-          </button>
-          <button
-            v-if="!followup"
-            type="button"
-            class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1 text-xs text-zinc-300 hover:bg-white/10"
-            :aria-pressed="examplesOpen"
-            @click="examplesOpen = !examplesOpen"
-          >
-            <Lightbulb :size="13" aria-hidden="true" />예시
-          </button>
-          <button
-            v-if="!followup"
-            type="button"
-            :disabled="asking || checking"
-            class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1 text-xs text-zinc-300 hover:bg-white/10 disabled:opacity-50"
-            :aria-expanded="confirmAi"
-            title="원하는 요청만 AI로 제안 받기"
-            @click="confirmAi ? (confirmAi = false) : openAi()"
-          >
-            <LoaderCircle
-              v-if="checking"
-              class="animate-spin motion-reduce:animate-none"
-              :size="13"
-              aria-hidden="true"
-            /><Sparkles v-else :size="13" aria-hidden="true" />{{
-              checking ? '확인 중' : 'AI 제안'
-            }}
           </button>
           <button
             aria-label="편집 요청 보내기"

@@ -373,16 +373,8 @@ async function revise() {
         <p v-else :class="bubble">
           {{ state.direction || '현장음만 사용해 주세요.' }}
         </p>
-        <a
-          v-if="compact && state.scored"
-          class="block text-[13px] text-system-blue-contrast hover:underline"
-          target="_blank"
-          rel="noopener"
-          :href="url + '/score'"
-          >음악 원본 듣기 ↗</a
-        >
         <div
-          v-else-if="state.scored"
+          v-if="!compact && state.scored"
           class="space-y-3 rounded-2xl border border-white/10 p-4"
         >
           <p class="flex items-center gap-2 text-sm">

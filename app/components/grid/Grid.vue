@@ -6,9 +6,15 @@ const props = defineProps<{ columns: Track[]; rows: Track[] }>();
 const element = ref<HTMLElement>();
 const custom = ref<Partial<Record<Axis, number[]>>>({});
 watch(
-  () => [props.columns, props.rows],
+  () => props.columns,
   () => {
-    custom.value = {};
+    delete custom.value.column;
+  }
+);
+watch(
+  () => props.rows,
+  () => {
+    delete custom.value.row;
   }
 );
 const tracks = (axis: Axis) => (axis === 'column' ? props.columns : props.rows);

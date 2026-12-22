@@ -2,7 +2,8 @@
 import { useEditorClock } from '~/composables/editor/useEditorClock';
 
 import { computed, shallowRef, watch } from 'vue';
-import { Film, ChevronRight } from '@lucide/vue';
+import { panelHeader } from '~/utils/editor/studioStyles';
+import { Clapperboard, Film } from '@lucide/vue';
 import { TOTAL_SECONDS as ORIGINAL_SECONDS, type Script } from '#shared/studio';
 import { frameTimecode } from '~/utils/editor/frameTimecode';
 import { EDITOR_FPS } from '#shared/studio-audio';
@@ -12,7 +13,7 @@ import {
   type PictureMediaDrag
 } from '#shared/studio-timeline';
 
-const { frames: trackFrames, seconds: trackSeconds } = useEditorClock();
+const { frames: trackFrames } = useEditorClock();
 const props = defineProps<{
   timeline: PictureTimeline;
   script?: Script | null;
@@ -39,10 +40,6 @@ const current = computed(() =>
     (p) => Math.min(props.frame ?? 0, trackFrames.value - 1) < p.endFrame
   )
 );
-const scene = computed(() => {
-  const clip = props.timeline.positions[current.value]?.clip;
-  return clip && props.script?.cuts[clip.cutIndex];
-});
 // Keep the active shot visible during playback without scrolling the whole workspace.
 watch(
   [list, current],
@@ -51,7 +48,8 @@ watch(
     const item = el.children[index]?.getBoundingClientRect();
     if (!item) return;
     const box = el.getBoundingClientRect();
-    if (item.top < box.top) el.scrollTop += item.top - box.top;
+    if (item.top < box.top || item.height > box.height)
+      el.scrollTop += item.top - box.top;
     else if (item.bottom > box.bottom) el.scrollTop += item.bottom - box.bottom;
   },
   { flush: 'post' }
@@ -67,18 +65,16 @@ function dragClip(event: DragEvent, id: string) {
 </script>
 
 <template>
-  <div
-    v-if="script"
-    class="flex items-center justify-between px-4 py-2.5 text-xs text-(--edit-secondary)"
-  >
-    <h2 class="text-sm font-semibold text-white">장면 목록</h2>
-    <span
-      >{{ timeline.positions.length }}컷 ·
-      {{ Number(trackSeconds.toFixed(2)) }}초</span
+  <header v-if="script" :class="panelHeader">
+    <h2
+      class="flex flex-1 items-center gap-2 text-sm font-semibold whitespace-nowrap"
     >
-  </div>
+      <Clapperboard :size="18" aria-hidden="true" />장면 목록
+    </h2>
+  </header>
   <ul
     ref="list"
+    :class="{ 'mt-2': script }"
     data-scene-list
     aria-label="편집 영상 컷"
     class="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-3"
@@ -92,7 +88,7 @@ function dragClip(event: DragEvent, id: string) {
         :aria-pressed="script ? current === index : selected === clip.id"
         :class="
           script
-            ? '!gap-3 !rounded-lg !p-2 aria-pressed:bg-system-blue/15 aria-pressed:text-system-blue-contrast'
+            ? 'flex-wrap !gap-x-3 !rounded-lg !p-2 aria-pressed:bg-system-blue/15 aria-pressed:text-system-blue-contrast'
             : ''
         "
         :draggable="!busy"
@@ -111,7 +107,11 @@ function dragClip(event: DragEvent, id: string) {
           <img
             v-if="thumbnail(clip.cutIndex)"
             :src="thumbnail(clip.cutIndex)"
-            alt=""
+            :alt="
+              script?.cuts[clip.cutIndex]?.place
+                ? script.cuts[clip.cutIndex].place + ' 영상 장면'
+                : ''
+            "
             draggable="false"
             loading="lazy"
             class="size-full object-cover"
@@ -124,14 +124,13 @@ function dragClip(event: DragEvent, id: string) {
           >
         </span>
         <span v-if="script" class="min-w-0 flex-1 space-y-1 text-[13px]">
-          <span
-            class="block truncate text-sm font-semibold"
-            :title="timeline.view?.sourceCuts[clip.cutIndex]?.title"
-            >{{ timeline.view?.sourceCuts[clip.cutIndex]?.title }}</span
-          >
+          <span class="block text-sm font-semibold break-keep wrap-anywhere">{{
+            script.cuts[clip.cutIndex]?.title ||
+            timeline.view?.sourceCuts[clip.cutIndex]?.title
+          }}</span>
           <span
             v-if="script.cuts[clip.cutIndex]?.place"
-            class="block truncate text-zinc-300"
+            class="block break-keep wrap-anywhere text-zinc-300"
             >{{ script.cuts[clip.cutIndex]?.place }}</span
           >
           <span
@@ -144,12 +143,6 @@ function dragClip(event: DragEvent, id: string) {
             >{{ cutTime(startFrame) }} – {{ cutTime(endFrame) }}</span
           >
         </span>
-        <ChevronRight
-          v-if="script"
-          :size="14"
-          aria-hidden="true"
-          class="shrink-0 text-zinc-400 max-xl:hidden"
-        />
         <span v-else class="min-w-0 text-xs">
           <span class="block truncate">{{
             timeline.view?.sourceCuts[clip.cutIndex]?.title
@@ -159,18 +152,23 @@ function dragClip(event: DragEvent, id: string) {
             {{ ((endFrame - startFrame) / EDITOR_FPS).toFixed(2) }}초
           </span>
         </span>
+        <span
+          v-if="script?.cuts[clip.cutIndex]?.scene"
+          class="basis-full text-[13px] leading-relaxed whitespace-pre-wrap break-keep wrap-anywhere text-zinc-300"
+          >{{ script.cuts[clip.cutIndex].scene }}</span
+        >
       </button>
+      <details
+        v-if="script?.cuts[clip.cutIndex]?.motion"
+        class="px-2.5 pb-2 text-xs text-(--edit-secondary)"
+      >
+        <summary class="w-fit cursor-pointer py-1 hover:text-white">
+          영상 생성 지시
+        </summary>
+        <p class="leading-relaxed whitespace-pre-wrap wrap-anywhere">
+          {{ script.cuts[clip.cutIndex].motion }}
+        </p>
+      </details>
     </li>
   </ul>
-  <details
-    v-if="scene?.scene"
-    class="max-h-[35%] shrink-0 overflow-y-auto border-t border-white/10 px-4 text-[13px] leading-relaxed text-zinc-300"
-  >
-    <summary
-      class="cursor-pointer py-2.5 text-xs font-semibold text-system-blue-contrast"
-    >
-      {{ current + 1 }}번 장면 연출
-    </summary>
-    <p class="pb-3 break-keep wrap-anywhere">{{ scene.scene }}</p>
-  </details>
 </template>

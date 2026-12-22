@@ -26,6 +26,8 @@ import type { StudioVisuals } from '~/composables/editor/useStudioVisuals';
 import type { StudioPhotos } from '~/composables/editor/useStudioPhotos';
 import type { StudioGeneration } from '~/composables/editor/useStudioGeneration';
 const props = defineProps<{
+  toolsHost: HTMLElement | null;
+  toolsOpen: boolean;
   sceneScript: StudioEditorProps['script'];
   project: Pick<
     StudioEditorProps,
@@ -156,8 +158,17 @@ const tabs = computed(() => {
       video: '영상'
     };
     return result
-      .filter((t) => t.id !== 'video' || mediaSegments.value?.length)
-      .filter((t) => props.desktop || !['caption', 'audio'].includes(t.id))
+      .filter((t) =>
+        props.toolsHost
+          ? t.id !== 'cut' && t.id !== 'video'
+          : t.id !== 'video' || mediaSegments.value?.length
+      )
+      .filter(
+        (t) =>
+          props.toolsHost ||
+          props.desktop ||
+          !['caption', 'audio'].includes(t.id)
+      )
       .map((t) => ({ ...t, label: names[t.id] }));
   }
   return result;
@@ -176,7 +187,9 @@ const showAudioMedia = computed(
   () => audioEditor.available && mediaTab.value === 'audio'
 );
 const showPictureMedia = computed(
-  () => Boolean(pictureTimeline.view) && mediaTab.value === 'cut'
+  () =>
+    Boolean(pictureTimeline.view) &&
+    (!!props.toolsHost || mediaTab.value === 'cut')
 );
 const referenceMediaAvailable = computed(
   () => !pictureTimeline.view && cuts.value.length > 0
@@ -317,150 +330,200 @@ function dragVisualMedia(event: DragEvent, index: number) {
 }
 </script>
 <template>
-  <div
-    v-if="!detail || versions.length"
-    class="flex shrink-0 flex-wrap items-center justify-between gap-x-1 px-4"
-  >
-    <h2 class="flex h-11 items-center gap-2 text-xs font-semibold">
-      <FolderOpen :size="15" /> 미디어
-    </h2>
-    <select
-      v-if="versions.length > 0"
-      aria-label="영상 버전"
-      :value="currentPreview ?? ''"
-      :disabled="savingTimeline"
-      @change="
-        (event) =>
-          selectVersion((event.currentTarget as HTMLInputElement).value)
-      "
-      class="max-w-full cursor-pointer rounded-sm border border-(--edit-separator) bg-(--edit-panel) px-1.5 py-1 text-xs"
+  <Teleport :to="toolsHost ?? 'body'" :disabled="!toolsHost">
+    <div
+      v-if="!detail || versions.length"
+      class="flex shrink-0 flex-wrap items-center justify-between gap-x-1 px-4"
     >
-      <option
-        v-for="(version, index) in versions"
-        :key="version.id"
-        :value="version.id"
+      <h2 class="flex h-11 items-center gap-2 text-xs font-semibold">
+        <FolderOpen :size="15" /> 미디어
+      </h2>
+      <select
+        v-if="versions.length > 0"
+        aria-label="영상 버전"
+        :value="currentPreview ?? ''"
+        :disabled="savingTimeline"
+        @change="
+          (event) =>
+            selectVersion((event.currentTarget as HTMLInputElement).value)
+        "
+        class="max-w-full cursor-pointer rounded-sm border border-(--edit-separator) bg-(--edit-panel) px-1.5 py-1 text-xs"
       >
-        버전 {{ index + 1 }}{{ version.id === published ? ' · 기본' : '' }}
-      </option>
-      <option
-        v-if="attempt && !versions.some((version) => version.id === attempt)"
-        :value="attempt"
-      >
-        새 버전{{ view.status === 'VIDEO_PENDING' ? ' · 진행 중' : ' · 보류' }}
-      </option>
-    </select>
-  </div>
-  <div
-    v-if="
-      audioEditor.available || pictureTimeline.view || referenceMediaAvailable
-    "
-    role="group"
-    aria-label="미디어 종류"
-    class="mb-2 flex shrink-0 flex-wrap gap-x-1 border-b border-(--edit-separator) px-2 text-xs whitespace-nowrap"
-  >
-    <button
-      v-for="tab in tabs"
-      :key="tab.id"
-      type="button"
-      :aria-pressed="mediaTab === tab.id"
-      :class="
-        detail
-          ? 'flex-1 !min-h-12 text-[13px] font-semibold text-zinc-300 hover:text-white aria-pressed:text-system-blue-contrast'
-          : ''
+        <option
+          v-for="(version, index) in versions"
+          :key="version.id"
+          :value="version.id"
+        >
+          버전 {{ index + 1 }}{{ version.id === published ? ' · 기본' : '' }}
+        </option>
+        <option
+          v-if="attempt && !versions.some((version) => version.id === attempt)"
+          :value="attempt"
+        >
+          새 버전{{
+            view.status === 'VIDEO_PENDING' ? ' · 진행 중' : ' · 보류'
+          }}
+        </option>
+      </select>
+    </div>
+    <div
+      v-if="
+        audioEditor.available || pictureTimeline.view || referenceMediaAvailable
       "
-      @click="selectTab(tab.id)"
-      class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-system-blue focus-visible:outline-system-blue"
+      role="group"
+      aria-label="미디어 종류"
+      class="mb-2 flex shrink-0 flex-wrap gap-x-1 border-b border-(--edit-separator) px-2 text-xs whitespace-nowrap"
     >
-      {{ tab.label
-      }}<span
-        v-if="tab.id === 'caption' && captionChanged"
-        aria-hidden="true"
-        class="ml-1 text-pink-300"
-        >●</span
+      <button
+        v-for="tab in tabs"
+        :key="tab.id"
+        type="button"
+        :aria-pressed="mediaTab === tab.id"
+        :class="
+          detail
+            ? 'flex-1 !min-h-12 text-[13px] font-semibold text-zinc-300 hover:text-white aria-pressed:text-system-blue-contrast'
+            : ''
+        "
+        @click="selectTab(tab.id)"
+        class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-system-blue focus-visible:outline-system-blue"
       >
-    </button>
-  </div>
-  <div
-    v-if="!desktop && mobileTool === 'audio'"
-    data-mobile-music
-    class="mx-3 mb-3 max-h-[54%] shrink-0 overflow-auto border-b border-white/10 pb-2"
-  >
-    <p class="text-sm text-zinc-300">
-      {{ originalLabel ?? '원본 무음' }}
-      · 추가 음악
-      {{ audioEditor.audibleClipCount }}개
+        {{ tab.label
+        }}<span
+          v-if="tab.id === 'caption' && captionChanged"
+          aria-hidden="true"
+          class="ml-1 text-pink-300"
+          >●</span
+        >
+      </button>
+    </div>
+    <div
+      v-if="!desktop && mobileTool === 'audio'"
+      data-mobile-music
+      class="mx-3 mb-3 max-h-[54%] shrink-0 overflow-auto border-b border-white/10 pb-2"
+    >
+      <p class="text-sm text-zinc-300">
+        {{ originalLabel ?? '원본 무음' }}
+        · 추가 음악
+        {{ audioEditor.audibleClipCount }}개
+      </p>
+      <div :ref="timeline.mobileMusic" />
+    </div>
+    <StudioAudioMedia
+      v-if="showAudioMedia"
+      :url="url"
+      :key="url"
+      :local="view.localMode"
+      :topic="view.prompt || script?.title || ''"
+      :original-label="originalLabel"
+      :editor="audioEditor"
+      :frame="audioFrame"
+      :playing="playing"
+      :busy="timelineBusy"
+      @audition="stopPlayback"
+      @dragging="dragAudioFromMedia"
+      @placed="
+        (id) => {
+          selectedAudio = id;
+          if (!desktop && !toolsHost) mobileTool = 'audio';
+          historyTrack = 'audio';
+          void revealAudioTrack(id);
+        }
+      "
+    />
+    <StudioScriptCaptions
+      v-else-if="mediaTab === 'caption' && scriptCaptions"
+      :cuts="cuts"
+      :order="storyboardOrder"
+      :active="active"
+      :draft="draft"
+      :reordered="storyboardDirty"
+      :disabled="saving || !editable || !!conflicts.length"
+      @edit="emit('editScriptCaption', $event)"
+    />
+    <StudioCaptionMedia
+      v-else-if="mediaTab === 'caption' && pictureTimeline.view"
+      :key="timelineEndpoint ?? ''"
+      v-model:draft="captionForm"
+      :apply="applyCaption"
+      :cues="captionCues"
+      :sources="speechSources"
+      :places="projectPlaces"
+      @pause="stopPlayback"
+      :custom="pictureTimeline.draft?.captions != null"
+      :enabled="captionsEnabled"
+      @toggle="toggleCaptions"
+      :frame="audioFrame"
+      :busy="timelineBusy || pictureTimeline.conflict"
+      :scope="timelineEndpoint ?? ''"
+      :placement-error="captionError || captionPlacementError"
+      @change="updateCaptions"
+      @seek="(frame) => seek(frame / fps)"
+    />
+    <StudioVisualMedia
+      v-else-if="mediaTab === 'visual' && visualEndpoint && timelineEndpoint"
+      :key="timelineEndpoint"
+      :assets="visualMedia.assets"
+      :selected="selectedVisual"
+      :url="visualEndpoint"
+      :scope="timelineEndpoint"
+      :uploading="visualMedia.uploading || visualMedia.loading"
+      :busy="timelineBusy || pictureTimeline.conflict"
+      :error="visualError || visualMedia.error"
+      @upload="uploadVisuals"
+      @place="placeVisualAsset"
+      @patch="updateVisual"
+      @remove="removeVisual"
+      @dragging="draggingVisual = $event"
+    />
+    <p
+      v-else-if="toolsHost && toolsOpen"
+      class="px-4 py-3 text-sm text-(--edit-secondary)"
+    >
+      {{
+        pictureTimeline.error ||
+        audioEditor.error ||
+        '편집 도구를 불러오고 있어요.'
+      }}
     </p>
-    <div :ref="timeline.mobileMusic" />
-  </div>
-  <StudioAudioMedia
-    v-if="showAudioMedia"
-    :url="url"
-    :key="url"
-    :local="view.localMode"
-    :topic="view.prompt || script?.title || ''"
-    :original-label="originalLabel"
-    :editor="audioEditor"
-    :frame="audioFrame"
-    :playing="playing"
-    :busy="timelineBusy"
-    @audition="stopPlayback"
-    @dragging="dragAudioFromMedia"
-    @placed="
-      (id) => {
-        selectedAudio = id;
-        if (!desktop) mobileTool = 'audio';
-        historyTrack = 'audio';
-        void revealAudioTrack(id);
-      }
-    "
-  />
-  <StudioScriptCaptions
-    v-else-if="mediaTab === 'caption' && scriptCaptions"
-    :cuts="cuts"
-    :order="storyboardOrder"
-    :active="active"
-    :draft="draft"
-    :reordered="storyboardDirty"
-    :disabled="saving || !editable || !!conflicts.length"
-    @edit="emit('editScriptCaption', $event)"
-  />
-  <StudioCaptionMedia
-    v-else-if="mediaTab === 'caption' && pictureTimeline.view"
-    :key="timelineEndpoint ?? ''"
-    v-model:draft="captionForm"
-    :apply="applyCaption"
-    :cues="captionCues"
-    :sources="speechSources"
-    :places="projectPlaces"
-    @pause="stopPlayback"
-    :custom="pictureTimeline.draft?.captions != null"
-    :enabled="captionsEnabled"
-    @toggle="toggleCaptions"
-    :frame="audioFrame"
-    :busy="timelineBusy || pictureTimeline.conflict"
-    :scope="timelineEndpoint ?? ''"
-    :placement-error="captionError || captionPlacementError"
-    @change="updateCaptions"
-    @seek="(frame) => seek(frame / fps)"
-  />
-  <StudioVisualMedia
-    v-else-if="mediaTab === 'visual' && visualEndpoint && timelineEndpoint"
-    :key="timelineEndpoint"
-    :assets="visualMedia.assets"
-    :selected="selectedVisual"
-    :url="visualEndpoint"
-    :scope="timelineEndpoint"
-    :uploading="visualMedia.uploading || visualMedia.loading"
-    :busy="timelineBusy || pictureTimeline.conflict"
-    :error="visualError || visualMedia.error"
-    @upload="uploadVisuals"
-    @place="placeVisualAsset"
-    @patch="updateVisual"
-    @remove="removeVisual"
-    @dragging="draggingVisual = $event"
-  />
+    <StudioMediaList
+      v-else-if="
+        !toolsHost && !showPictureMedia && !(detail && mediaTab === 'cut')
+      "
+      :aria-label="
+        !showReferenceMedia && mediaSegments?.length
+          ? '영상 클립'
+          : busy
+            ? '컷별 미디어'
+            : '참조 사진'
+      "
+      :media-items="mediaItems"
+      :selected-media="selectedMedia"
+      :preparing="preparing"
+      :loading-script="preparing && !script"
+      :photo-stage="photoStage"
+      :photo-src="photoSrc"
+      :failed-thumbnails="failedThumbnails"
+      @select="selectMedia"
+      @drag-media="dragVisualMedia"
+      @photo-error="markPhotoFailed"
+      @thumbnail-error="
+        (src) => (failedThumbnails = new Set(failedThumbnails).add(src))
+      "
+    />
+    <StudioVersionActions
+      v-if="renders && mediaTab === 'video'"
+      :versions="versionState"
+      :status="view.status"
+      :generating="generating"
+      :can-redo="canRedo"
+      :selected-media="selectedMedia"
+      :media-cards="mediaCards"
+      @publish="project.onPublishVersion"
+      @confirm="confirmRedo"
+    />
+  </Teleport>
   <p
-    v-else-if="detail && mediaTab === 'cut' && !pictureTimeline.view"
+    v-if="detail && (toolsHost || mediaTab === 'cut') && !pictureTimeline.view"
     class="px-4 py-3 text-sm text-(--edit-secondary)"
   >
     {{ pictureTimeline.error || '장면을 불러오고 있어요.' }}
@@ -482,39 +545,5 @@ function dragVisualMedia(event: DragEvent, index: number) {
         seek(frame / fps);
       }
     "
-  />
-  <StudioMediaList
-    v-else
-    :aria-label="
-      !showReferenceMedia && mediaSegments?.length
-        ? '영상 클립'
-        : busy
-          ? '컷별 미디어'
-          : '참조 사진'
-    "
-    :media-items="mediaItems"
-    :selected-media="selectedMedia"
-    :preparing="preparing"
-    :loading-script="preparing && !script"
-    :photo-stage="photoStage"
-    :photo-src="photoSrc"
-    :failed-thumbnails="failedThumbnails"
-    @select="selectMedia"
-    @drag-media="dragVisualMedia"
-    @photo-error="markPhotoFailed"
-    @thumbnail-error="
-      (src) => (failedThumbnails = new Set(failedThumbnails).add(src))
-    "
-  />
-  <StudioVersionActions
-    v-if="renders && mediaTab === 'video'"
-    :versions="versionState"
-    :status="view.status"
-    :generating="generating"
-    :can-redo="canRedo"
-    :selected-media="selectedMedia"
-    :media-cards="mediaCards"
-    @publish="project.onPublishVersion"
-    @confirm="confirmRedo"
   />
 </template>

@@ -130,7 +130,7 @@ function togglePlayback() {
         :columnSpan="desktop ? 1 : 2"
         class="flex min-w-0 flex-col overflow-hidden rounded-xl bg-(--edit-panel)"
         ><h2 :class="heading"><Monitor :size="15" />뷰어</h2>
-        <div class="relative min-h-40 flex-1">
+        <div class="relative min-h-40 flex-1 bg-black">
           <video
             ref="video"
             :src="'/edit/osaka_30s_wind.mp4'"
@@ -155,18 +155,17 @@ function togglePlayback() {
             @pause="() => (playing = false)"
             class="absolute inset-0 size-full object-contain"
           />
-        </div>
-        <PlaybackControls
-          :time="time"
-          :playing="playing"
-          :volume="volume"
-          can-preview
-          @step="(step) => seek((video?.currentTime ?? time) + step / fps)"
-          @toggle="togglePlayback"
-          @volume="changeVolume"
-          @fullscreen="
-            () => void video?.requestFullscreen?.().catch(() => {})
-          " /></Cell
+          <PlaybackControls
+            :duration="duration"
+            @seek="seek"
+            :time="time"
+            :playing="playing"
+            :volume="volume"
+            can-preview
+            @step="(step) => seek((video?.currentTime ?? time) + step / fps)"
+            @toggle="togglePlayback"
+            @volume="changeVolume"
+          /></div></Cell
       ><Gridline
         type="row"
         :row="desktop ? 1 : 2"

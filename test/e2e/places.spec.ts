@@ -252,7 +252,10 @@ test('one selection opens the editor and only a confirmed place change writes a 
     name: '글자 카드 대신 사진 찾기'
   });
   await expect(retryOldCards).toBeVisible();
-  await page.getByRole('button', { name: '자막 설정' }).click();
+  await page
+    .getByRole('group', { name: '미디어 종류' })
+    .getByRole('button', { name: '자막 편집' })
+    .click();
   const captions = page.getByRole('list', { name: '기본 자막 목록' });
   await captions.getByRole('button', { name: /영도대교/ }).click();
   const title = page.getByRole('textbox', { name: '컷 제목 · 기본 자막' });

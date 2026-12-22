@@ -283,7 +283,7 @@ test('a casual conversation can become a non-travel storyboard and open the edit
   await page.addInitScript(() =>
     sessionStorage.setItem('hype-prompt:v2', '임시 주제')
   );
-  await page.route('**/api/**', (route) => {
+  await page.route('**/api/**', async (route) => {
     const request = route.request();
     const { pathname } = new URL(request.url());
     const json = (data: unknown) => route.fulfill({ json: data });
@@ -299,11 +299,20 @@ test('a casual conversation can become a non-travel storyboard and open the edit
     if (
       pathname.endsWith('/production/final') ||
       pathname.endsWith('/studio/video')
-    )
-      // The sample media handler supports real range requests and frame seeking.
-      return route.continue({
+    ) {
+      // Keep range responses and allow the editor's credentialed video request.
+      const response = await route.fetch({
         url: new URL('/edit/osaka_excerpt.mp4', page.url()).href
       });
+      return route.fulfill({
+        response,
+        headers: {
+          ...response.headers(),
+          'access-control-allow-origin': new URL(page.url()).origin,
+          'access-control-allow-credentials': 'true'
+        }
+      });
+    }
     if (pathname.endsWith('/timeline/filmstrip')) {
       stripReads++;
       return route.fulfill({
@@ -477,12 +486,40 @@ test('a casual conversation can become a non-travel storyboard and open the edit
   await page.getByRole('link', { name: '편집 화면으로 이동' }).click();
   await expect(page).toHaveURL(new RegExp('/edit\\?flow=' + id));
   await expect(page.locator('[data-edit-workspace]')).toBeVisible();
+  const header = page.locator('header #editor-heading');
+  await expect(header.getByRole('heading')).toHaveText(topic);
+  await expect(header.locator('button, a')).toHaveCount(0);
   await expect(
     page
-      .locator('header #editor-heading')
-      .getByRole('link', { name: '제작 대화로 돌아가기' })
-  ).toBeVisible();
+      .locator('[data-pane="viewer"]')
+      .getByRole('button', { name: /자막 설정|글자 영역/ })
+  ).toHaveCount(0);
   await expect(page.getByAltText('발표 QR 코드')).toHaveCount(0);
+  const preview = page.locator('[data-pane="viewer"]');
+  const chatPane = page.locator('[data-pane="script"]');
+  await expect(
+    chatPane.getByRole('heading', { name: 'AI', exact: true })
+  ).toBeVisible();
+  const folder = chatPane.getByRole('button', { name: '편집 도구 폴더' });
+  const tools = page.getByRole('complementary', { name: '미디어 편집 도구' });
+  await expect(folder).toHaveAttribute('aria-expanded', 'false');
+  await expect(tools).toBeHidden();
+  const previewBox = await preview.boundingBox();
+  const chatBox = await chatPane.boundingBox();
+  const mediaBox = await page.locator('[data-pane="media"]').boundingBox();
+  expect(mediaBox!.x + mediaBox!.width).toBeLessThanOrEqual(chatBox!.x);
+  expect(chatBox!.x + chatBox!.width).toBeLessThanOrEqual(previewBox!.x);
+  expect(Math.abs(previewBox!.width - chatBox!.width)).toBeLessThan(1);
+  expect(previewBox!.height).toEqual(chatBox!.height);
+  const scenes = page.getByRole('list', { name: '편집 영상 컷' });
+  await expect(
+    page.locator('[data-pane="media"]').getByText(topic, { exact: true })
+  ).toHaveCount(0);
+  const firstScene = scenes.getByRole('listitem').first();
+  await expect(firstScene).toContainText('딸기');
+  await expect(firstScene).toContainText('0초 – 15초');
+  await expect(firstScene.getByText('딸기 라테 만들기')).toBeVisible();
+  await expect(page.locator('[data-script-scroll]')).toHaveCount(0);
   const history = page.locator('[data-edit-history] [data-project-chat]');
   await expect(history).toContainText(prompt);
   await expect(history).toContainText('딸기 라테 만드는 영상 기획해 줘');
@@ -490,6 +527,13 @@ test('a casual conversation can become a non-travel storyboard and open the edit
     '딸기 라테의 색이 잘 드러나는 구성을 준비할게요.'
   );
   await expect(history).toContainText('홈카페 딸기 라테 1 선택');
+  await expect(page.getByRole('group', { name: '편집 요청 예시' })).toHaveCount(
+    0
+  );
+  await expect(page.getByText('어느 장면을 다듬을까요?')).toHaveCount(0);
+  await expect(page.locator('[data-edit-chat]')).not.toContainText(
+    /음악 원본 듣기|처음부터 보기|편집 시작|과정 보기 [켬끔]/
+  );
   await expect(page.locator('[data-preview-screen] video')).toHaveJSProperty(
     'currentTime',
     2
@@ -520,6 +564,43 @@ test('a casual conversation can become a non-travel storyboard and open the edit
     name: '편집 요청',
     exact: true
   });
+  await editInput.fill('입력 유지 확인');
+  await folder.click();
+  await expect(folder).toHaveAttribute('aria-expanded', 'true');
+  const toolTab = (name: string) =>
+    tools.getByRole('button', { name, exact: true });
+  await expect(toolTab('음악')).toHaveAttribute('aria-pressed', 'true');
+  await expect(firstScene).toBeVisible();
+  await expect(
+    page.locator('[data-pane="media"] [aria-label="미디어 종류"]')
+  ).toHaveCount(0);
+  const headers = await page
+    .locator(
+      '[data-pane="media"] > header h2, [data-pane="script"] > header h2, [data-pane="viewer"] > div:first-child h2'
+    )
+    .evaluateAll((nodes) =>
+      nodes.map((node) => [
+        node.parentElement!.clientHeight,
+        getComputedStyle(node).fontSize
+      ])
+    );
+  await expect(page.locator('[data-pane="media"] > header')).toHaveText(
+    '장면 목록'
+  );
+  expect(headers).toHaveLength(3);
+  expect(headers[0]).toEqual(headers[1]);
+  expect(headers[0]).toEqual(headers[2]);
+  await toolTab('자막').click();
+  await expect(tools.getByRole('heading', { name: '자막 설정' })).toBeVisible();
+  await toolTab('내 미디어').click();
+  await expect(toolTab('내 미디어')).toHaveAttribute('aria-pressed', 'true');
+  await folder.click();
+  await expect(tools).toBeHidden();
+  await expect(editInput).toHaveValue('입력 유지 확인');
+  await folder.click();
+  await expect(toolTab('내 미디어')).toHaveAttribute('aria-pressed', 'true');
+  await folder.click();
+  await expect(firstScene).toBeVisible();
   const send = async (text: string) => {
     await editInput.fill(text);
     await editInput.press('Enter');
@@ -538,9 +619,7 @@ test('a casual conversation can become a non-travel storyboard and open the edit
   await expect(steps).toHaveCount(1);
   const guide = page.locator('[data-edit-guide]');
   await expect(guide).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: '과정 보기 끔' })
-  ).toBeDisabled();
+  await expect(page.locator('[data-guide-toolbar]')).toHaveCount(0);
   await expect(steps.first()).toContainText('15초 – 17초');
   await expect(steps.first()).toContainText('우유 한 잔');
   await send('저장해 줘');
@@ -550,9 +629,7 @@ test('a casual conversation can become a non-travel storyboard and open the edit
   await send('되돌려 줘');
   await expect(log).toContainText('편집을 되돌렸어요');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await expect(
-    page.getByRole('button', { name: '과정 보기 켬' })
-  ).toBeEnabled();
+  await expect(page.locator('[data-guide-toolbar]')).toHaveCount(0);
   await send('모든 자막을 영어로 바꿔 줘');
   await expect(steps).toHaveCount(2);
   await expect(steps.first()).toContainText('Strawberry');
@@ -570,6 +647,58 @@ test('a casual conversation can become a non-travel storyboard and open the edit
   await send('취소');
   await expect(steps).toHaveCount(0);
   await expect(history).toContainText(prompt);
+  const screen = preview.locator('[data-preview-screen]');
+  const position = screen.getByRole('slider', { name: '미리보기 재생 위치' });
+  await position.press('Home');
+  await screen.getByRole('button', { name: '다음 프레임' }).click();
+  await expect(position).toHaveValue('1');
+  await screen.getByRole('button', { name: '이전 프레임' }).click();
+  await expect(position).toHaveValue('0');
+  await screen.getByRole('button', { name: '재생', exact: true }).click();
+  await expect(screen.getByRole('button', { name: '일시 정지' })).toBeVisible();
+  await expect(screen.locator('.controls')).toHaveCSS('opacity', '0');
+  await screen.hover();
+  await expect(screen.locator('.controls')).toHaveCSS('opacity', '1');
+  await screen.click();
+  await expect(
+    screen.getByRole('button', { name: '재생', exact: true })
+  ).toBeVisible();
+  await position.press('Home');
+  await position.press('ArrowRight');
+  await expect(position).toHaveValue('1');
+  const mute = screen.getByRole('button', { name: '음소거' });
+  await mute.click();
+  await expect(mute).toHaveAttribute('aria-pressed', 'true');
+  await mute.click();
+  await expect(mute).toHaveAttribute('aria-pressed', 'false');
+  await screen.getByRole('button', { name: '전체 화면' }).click();
+  await screen.getByRole('button', { name: '전체 화면 종료' }).click();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.locator('[data-mobile-nav="viewer"]').click();
+  await expect(position).toBeVisible();
+  await expect(
+    screen.getByRole('button', { name: '전체 화면' })
+  ).toBeInViewport({ ratio: 1 });
+  await page.locator('[data-mobile-nav="chat"]').click();
+  await folder.click();
+  await expect(toolTab('음악')).toBeVisible();
+  await toolTab('자막').click();
+  await expect(tools.getByRole('heading', { name: '자막 설정' })).toBeVisible();
+  await folder.click();
+  await expect(editInput).toBeVisible();
+  await page.setViewportSize({ width: 960, height: 660 });
+  await folder.click();
+  await expect(tools).toBeVisible();
+  await expect(preview).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(async () => (await tools.boundingBox())?.width ?? 0)
+    .toBeGreaterThan(215);
+  await expect(
+    screen.getByRole('button', { name: '전체 화면' })
+  ).toBeInViewport({ ratio: 1 });
+  await expect(firstScene).toBeVisible();
+  await toolTab('자막').press('Escape');
+  await expect(folder).toHaveAttribute('aria-expanded', 'false');
   expect(assistantRequests).toEqual([]);
   expect(turns).toHaveLength(2);
   expect(errors).toEqual([]);

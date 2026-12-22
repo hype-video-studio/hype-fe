@@ -215,7 +215,7 @@ function patch(item = props.selected) {
         <p class="leading-relaxed text-(--edit-secondary)">
           {{
             selected.corner
-              ? '뷰어에서 글자 영역을 켜고 겹치는 곳을 확인해 보세요.'
+              ? '미리보기에서 글자와 겹치는 곳을 확인해 보세요.'
               : '기존 배치 · 오른쪽 위 모서리'
           }}
         </p>
