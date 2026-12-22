@@ -80,6 +80,7 @@ const models = [
               class="inline-flex items-center gap-1.5 only:col-span-2"
             >
               <img
+                loading="lazy"
                 :src="'/images/presentation/tech/' + logo + '.svg'"
                 alt=""
                 class="size-5 shrink-0 object-contain xl:size-6"
@@ -116,6 +117,7 @@ const models = [
             class="flex items-center justify-center gap-2 text-sm font-semibold text-system-blue-contrast sm:text-base xl:text-lg"
           >
             <img
+              loading="lazy"
               src="/images/presentation/tech/oracle.svg"
               alt=""
               class="size-6 object-contain"
@@ -125,6 +127,7 @@ const models = [
             class="mt-3 flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 py-2"
           >
             <img
+              loading="lazy"
               src="/images/presentation/tech/caddy.svg"
               alt=""
               class="size-5 object-contain"
@@ -140,6 +143,7 @@ const models = [
               class="flex h-full flex-col justify-center gap-1 rounded-xl border border-white/10 bg-[#242730] py-3"
             >
               <img
+                loading="lazy"
                 src="/images/presentation/tech/nuxt.svg"
                 alt=""
                 class="mx-auto size-5 xl:size-6 object-contain"
@@ -154,6 +158,7 @@ const models = [
               class="flex h-full flex-col justify-center gap-1 rounded-xl border border-system-blue/50 bg-system-blue/15 py-3"
             >
               <img
+                loading="lazy"
                 src="/images/presentation/tech/springboot.svg"
                 alt=""
                 class="mx-auto size-5 xl:size-6 object-contain"
@@ -173,6 +178,7 @@ const models = [
                 class="flex flex-col items-center justify-center gap-1 py-1.5 font-medium sm:flex-row"
               >
                 <img
+                  loading="lazy"
                   src="/images/presentation/tech/mysql.svg"
                   alt=""
                   class="size-4 xl:size-5 object-contain"
@@ -182,6 +188,7 @@ const models = [
                 class="flex flex-col items-center justify-center gap-1 py-1.5 font-medium sm:flex-row"
               >
                 <img
+                  loading="lazy"
                   src="/images/presentation/tech/docker.svg"
                   alt=""
                   class="size-4 xl:size-5 object-contain"
@@ -204,6 +211,7 @@ const models = [
               class="flex flex-col items-center justify-center gap-1.5 font-semibold sm:flex-row sm:text-base xl:text-lg"
             >
               <img
+                loading="lazy"
                 :src="'/images/presentation/tech/' + model.logo + '.svg'"
                 alt=""
                 class="size-5 shrink-0 object-contain xl:size-6"

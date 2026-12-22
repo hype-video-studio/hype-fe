@@ -170,6 +170,7 @@ onBeforeUnmount(() => cleanup?.());
               }"
             >
               <img
+                loading="lazy"
                 :src="
                   '/images/presentation/' +
                   scenes[clip.cutIndex].image +

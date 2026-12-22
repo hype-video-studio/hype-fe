@@ -124,7 +124,7 @@ function closeReel() {
           loop
           playsinline
           preload="none"
-          :src="'/edit/' + reel.id + '.mp4'"
+          :src="'/edit/preview-' + reel.id + '.mp4'"
           :poster="'/images/presentation/' + reel.id + '.webp'"
           aria-hidden="true"
           class="absolute inset-0 size-full object-cover"

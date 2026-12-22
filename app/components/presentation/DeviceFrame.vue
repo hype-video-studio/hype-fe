@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ device: 'phone' | 'laptop'; screenshot: string }>();
+defineProps<{ device: 'phone' | 'laptop'; screenshot?: string }>();
 </script>
 
 <template>
@@ -43,7 +43,12 @@ defineProps<{ device: 'phone' | 'laptop'; screenshot: string }>();
               device === 'phone' ? 'top-[7%] bottom-[4%]' : 'top-[5%] bottom-0'
             "
           >
-            <img :src="screenshot" alt="" class="size-full object-contain" />
+            <img
+              v-if="screenshot"
+              :src="screenshot"
+              alt=""
+              class="size-full object-contain"
+            />
           </div>
           <span
             class="absolute left-1/2 -translate-x-1/2 bg-black"

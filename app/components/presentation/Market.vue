@@ -49,6 +49,7 @@ const rows = [
             class="absolute inset-x-[14%] bottom-[3%] flex aspect-square flex-col items-center justify-center gap-1 rounded-full border border-system-blue/70 bg-radial-[at_50%_10%] from-system-blue/65 to-[#092044]"
           >
             <img
+              loading="lazy"
               src="/images/brand/hype-header-logo.svg"
               alt="Hype"
               class="w-[40%]"
@@ -78,6 +79,7 @@ const rows = [
                 class="inline-flex flex-col items-center gap-2 font-semibold hover:underline sm:flex-row sm:text-base xl:text-lg"
               >
                 <img
+                  loading="lazy"
                   :src="brand.icon"
                   alt=""
                   class="size-6 rounded-md xl:size-7"
@@ -89,6 +91,7 @@ const rows = [
                 class="flex flex-col items-center justify-center gap-1 sm:flex-row sm:text-lg xl:text-xl"
               >
                 <img
+                  loading="lazy"
                   src="/images/brand/hype-header-logo.svg"
                   class="w-10 xl:w-12"
                   alt=""

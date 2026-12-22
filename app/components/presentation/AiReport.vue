@@ -55,10 +55,24 @@ const authors = [
     ]
   }
 ];
+
+const report = useTemplateRef('report');
+const visible = ref(false);
+let observer: IntersectionObserver | undefined;
+
+onMounted(() => {
+  observer = new IntersectionObserver(([entry]) => {
+    visible.value = entry.isIntersecting;
+  });
+  observer.observe(report.value!);
+});
+
+onBeforeUnmount(() => observer?.disconnect());
 </script>
 
 <template>
   <div
+    ref="report"
     class="mx-auto grid w-full max-w-7xl flex-1 grid-cols-2 grid-rows-[1fr_auto] gap-x-4 gap-y-6 text-center sm:gap-x-[5vw] sm:gap-y-[5cqh]"
   >
     <article
@@ -70,6 +84,7 @@ const authors = [
         class="flex items-center gap-2 text-[clamp(1.125rem,2vw,2rem)] font-semibold tracking-tight sm:gap-3"
       >
         <img
+          loading="lazy"
           :src="author.image"
           alt=""
           class="size-[calc(clamp(4rem,min(12vw,16cqh),9rem)/3)] rounded-full object-cover object-[center_15%]"
@@ -83,7 +98,8 @@ const authors = [
         class="group relative mt-4 w-full flex-1 overflow-hidden rounded-lg outline-system-blue-contrast motion-safe:[mask-image:linear-gradient(transparent,#000_23%,#000_77%,transparent)] motion-reduce:overflow-y-auto sm:mt-6"
       >
         <div
-          class="absolute inset-x-0 top-0 motion-safe:animate-prompt-scroll group-focus-visible:[animation-play-state:paused]"
+          class="absolute inset-x-0 top-0 group-focus-visible:[animation-play-state:paused]"
+          :class="{ 'motion-safe:animate-prompt-scroll': visible }"
           :style="{ animationDuration: author.duration }"
         >
           <ul
@@ -114,6 +130,7 @@ const authors = [
       >
         <li class="flex items-center gap-1.5">
           <img
+            loading="lazy"
             src="/images/presentation/tech/codex.png"
             alt=""
             class="size-[1.75em]"
@@ -122,6 +139,7 @@ const authors = [
         </li>
         <li class="flex items-center gap-2">
           <img
+            loading="lazy"
             src="/images/presentation/tech/kiro.png"
             alt=""
             class="size-[1.45em]"

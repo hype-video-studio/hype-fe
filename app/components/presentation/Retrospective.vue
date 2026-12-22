@@ -54,6 +54,7 @@ onUnmounted(() => observer?.disconnect());
       :style="{ transitionDelay: pending ? '0ms' : index * 110 + 'ms' }"
     >
       <img
+        loading="lazy"
         :src="'/images/presentation/' + review.image"
         alt=""
         class="size-[calc(4rem/3)] rounded-full md:size-[calc(clamp(8rem,min(15vw,24cqh),14rem)/3)]"

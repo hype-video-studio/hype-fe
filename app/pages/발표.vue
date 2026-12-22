@@ -44,21 +44,28 @@ onMounted(() => {
   const main = page?.closest('main');
   if (!page || !main) return;
 
-  const slides = Array.from(page.querySelectorAll('section'));
+  const slides = Array.from(page.querySelectorAll(':scope > section'));
+  let boundaries: number[] = [];
   const updateHeader = () => {
-    isScrolled.value = main.scrollTop > 0;
-    const midpoint = main.getBoundingClientRect().top + main.clientHeight / 2;
-    const index = slides.findIndex(
-      (slide) => slide.getBoundingClientRect().bottom > midpoint
-    );
+    const top = main.scrollTop;
+    isScrolled.value = top > 0;
+    const index = boundaries.findIndex((bottom) => top < bottom);
     currentTitle.value =
       index > 0 ? (sections[index - 1]?.title ?? '') : '목차';
   };
 
-  const resizeObserver = new ResizeObserver(updateHeader);
+  // Cache the scroll offset at which each slide passes the panel midpoint.
+  const resizeObserver = new ResizeObserver(() => {
+    const midpoint = main.getBoundingClientRect().top + main.clientHeight / 2;
+    const offset = main.scrollTop - midpoint;
+    boundaries = slides.map(
+      (slide) => slide.getBoundingClientRect().bottom + offset
+    );
+    updateHeader();
+  });
   resizeObserver.observe(main);
+  slides.forEach((slide) => resizeObserver.observe(slide));
   main.addEventListener('scroll', updateHeader);
-  updateHeader();
   cleanup = () => {
     resizeObserver.disconnect();
     main.removeEventListener('scroll', updateHeader);
