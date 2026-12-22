@@ -419,7 +419,8 @@
   --edit-secondary: #b7bac6;
   --edit-separator: #393b44;
 }
-[data-production-studio] [data-pane='viewer'] > div:nth-child(2) {
+[data-production-studio] [data-preview-screen] {
+  min-height: 0;
   background: #121318;
 }
 [data-production-studio]
@@ -502,14 +503,56 @@
     margin-bottom: 1px;
   }
   [data-production-studio] [data-edit-log] {
-    padding-block: 10px;
+    --log-gap: 10px;
   }
 }
 [data-production-studio]:not([data-mobile-tool]) [data-pane='timeline'] {
   container: production-timeline / size;
 }
+/* Keep native scrollbars below the header when track insets aren't available. */
+[data-production-studio] {
+  --header-overlap: 0px;
+}
+[data-production-studio] [data-scene-list] {
+  margin-top: calc(-1 * var(--header-overlap));
+  padding-top: calc(var(--header-overlap) + 0.5rem);
+  scroll-padding-top: calc(var(--header-overlap) + 0.5rem);
+}
+@supports selector(::-webkit-scrollbar-track) {
+  [data-production-studio] {
+    --header-overlap: 3rem;
+  }
+  [data-production-studio] :is([data-scene-list], [data-edit-log]) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  [data-production-studio]
+    :is([data-scene-list], [data-edit-log])::-webkit-scrollbar {
+    width: 8px;
+  }
+  [data-production-studio]
+    :is([data-scene-list], [data-edit-log])::-webkit-scrollbar-track {
+    margin-top: var(--header-overlap);
+  }
+  [data-production-studio]
+    :is([data-scene-list], [data-edit-log])::-webkit-scrollbar-thumb {
+    background: #616167;
+    border: 1px solid transparent;
+    background-clip: padding-box;
+    border-radius: 8px;
+  }
+}
 [data-production-studio] [data-edit-chat] {
   container: editor-chat / size;
+  margin-top: calc(-1 * var(--header-overlap));
+}
+[data-production-studio] [data-edit-footer] {
+  max-height: calc(100% - var(--header-overlap));
+}
+[data-production-studio] [data-edit-log] {
+  padding-block: calc(var(--header-overlap) + var(--log-gap, 1rem))
+    var(--log-gap, 1rem);
+  scroll-padding-top: var(--header-overlap);
 }
 @container production-timeline (height < 264px) {
   [data-pane='timeline'] > header {
@@ -548,7 +591,7 @@
 }
 @container editor-chat (height < 465px) {
   [data-edit-log] {
-    padding-block: 10px;
+    --log-gap: 10px;
   }
   [aria-label='편집 요청 예시'] button {
     min-height: 38px;
@@ -564,7 +607,7 @@
 }
 @container editor-chat (height < 390px) {
   [data-edit-log] {
-    padding-block: 6px;
+    --log-gap: 6px;
   }
   textarea {
     height: 36px;
@@ -581,6 +624,7 @@
   }
   [data-production-studio][data-mobile-tool='chat'] [data-edit-footer] {
     align-self: center;
+    margin-top: var(--header-overlap);
     border-left: 1px solid var(--edit-separator);
     padding-block: 4px;
   }

@@ -581,15 +581,37 @@ test('a casual conversation can become a non-travel storyboard and open the edit
     .evaluateAll((nodes) =>
       nodes.map((node) => [
         node.parentElement!.clientHeight,
-        getComputedStyle(node).fontSize
+        getComputedStyle(node).fontSize,
+        getComputedStyle(node.parentElement!).borderBottomWidth,
+        getComputedStyle(node.parentElement!).backdropFilter
       ])
     );
   await expect(page.locator('[data-pane="media"] > header')).toHaveText(
     '장면 목록'
   );
   expect(headers).toHaveLength(3);
-  expect(headers[0]).toEqual(headers[1]);
-  expect(headers[0]).toEqual(headers[2]);
+  expect(headers[0]).toEqual([
+    48,
+    '14px',
+    '0px',
+    expect.stringContaining('blur(')
+  ]);
+  expect(headers[1]).toEqual(headers[0]);
+  expect(headers[2]).toEqual([48, '14px', '0px', 'none']);
+  const checkPreviewBounds = async () => {
+    const bounds = await preview.evaluate((pane) => {
+      const header = pane.firstElementChild!.getBoundingClientRect();
+      const video = pane.querySelector('video')!;
+      const rect = video.getBoundingClientRect();
+      return {
+        gap: rect.top - header.bottom,
+        inside: rect.bottom <= pane.getBoundingClientRect().bottom + 0.5,
+        fit: getComputedStyle(video).objectFit
+      };
+    });
+    expect(bounds).toEqual({ gap: 0, inside: true, fit: 'contain' });
+  };
+  await checkPreviewBounds();
   await toolTab('자막').click();
   await expect(tools.getByRole('heading', { name: '자막 설정' })).toBeVisible();
   await toolTab('내 미디어').click();
@@ -597,6 +619,7 @@ test('a casual conversation can become a non-travel storyboard and open the edit
   await folder.click();
   await expect(tools).toBeHidden();
   await expect(editInput).toHaveValue('입력 유지 확인');
+  await checkPreviewBounds();
   await folder.click();
   await expect(toolTab('내 미디어')).toHaveAttribute('aria-pressed', 'true');
   await folder.click();
@@ -676,6 +699,7 @@ test('a casual conversation can become a non-travel storyboard and open the edit
   await page.setViewportSize({ width: 375, height: 812 });
   await page.locator('[data-mobile-nav="viewer"]').click();
   await expect(position).toBeVisible();
+  await checkPreviewBounds();
   await expect(
     screen.getByRole('button', { name: '전체 화면' })
   ).toBeInViewport({ ratio: 1 });

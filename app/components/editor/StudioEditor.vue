@@ -34,7 +34,7 @@ import { EDITOR_FPS as fps } from '#shared/studio-audio';
 import { useEditorPlayhead } from '~/composables/editor/useEditorPlayhead';
 import { sceneScript } from '#shared/studio-timeline';
 import { frameTimecode } from '~/utils/editor/frameTimecode';
-import { action, panelHeader } from '~/utils/editor/studioStyles';
+import { action, translucentPanelHeader } from '~/utils/editor/studioStyles';
 import { useStudioVersions } from '~/composables/editor/useStudioVersions';
 import { useStudioPlayback } from '~/composables/editor/useStudioPlayback';
 import { useStudioVisuals } from '~/composables/editor/useStudioVisuals';
@@ -792,7 +792,7 @@ async function dropMediaFiles(event: DragEvent) {
         :row="0"
         :class="panel"
       >
-        <header v-if="detail" :class="panelHeader">
+        <header v-if="detail" :class="translucentPanelHeader">
           <h2 class="flex flex-1 items-center gap-2 text-sm font-semibold">
             <Sparkle
               :size="18"

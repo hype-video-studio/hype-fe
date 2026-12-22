@@ -2,7 +2,7 @@
 import { useEditorClock } from '~/composables/editor/useEditorClock';
 
 import { computed, shallowRef, watch } from 'vue';
-import { panelHeader } from '~/utils/editor/studioStyles';
+import { translucentPanelHeader } from '~/utils/editor/studioStyles';
 import { Clapperboard, Film } from '@lucide/vue';
 import { TOTAL_SECONDS as ORIGINAL_SECONDS, type Script } from '#shared/studio';
 import { frameTimecode } from '~/utils/editor/frameTimecode';
@@ -48,8 +48,9 @@ watch(
     const item = el.children[index]?.getBoundingClientRect();
     if (!item) return;
     const box = el.getBoundingClientRect();
-    if (item.top < box.top || item.height > box.height)
-      el.scrollTop += item.top - box.top;
+    const top = box.top + parseFloat(getComputedStyle(el).paddingTop);
+    if (item.top < top || item.height > box.bottom - top)
+      el.scrollTop += item.top - top;
     else if (item.bottom > box.bottom) el.scrollTop += item.bottom - box.bottom;
   },
   { flush: 'post' }
@@ -65,7 +66,7 @@ function dragClip(event: DragEvent, id: string) {
 </script>
 
 <template>
-  <header v-if="script" :class="panelHeader">
+  <header v-if="script" :class="translucentPanelHeader">
     <h2
       class="flex flex-1 items-center gap-2 text-sm font-semibold whitespace-nowrap"
     >
@@ -74,7 +75,6 @@ function dragClip(event: DragEvent, id: string) {
   </header>
   <ul
     ref="list"
-    :class="{ 'mt-2': script }"
     data-scene-list
     aria-label="편집 영상 컷"
     class="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-3"
