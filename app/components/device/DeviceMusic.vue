@@ -5,7 +5,7 @@ import { useDeviceTask } from '~/composables/device/useDeviceAI';
 import { useLocalMusic } from '~/composables/device/useLocalMusic';
 import { useGenerationTimer } from '~/composables/useGenerationTimer';
 import GenerationTime from '~/components/editor/GenerationTime.vue';
-import { musicEstimate } from '~/utils/generation-time';
+import { musicEstimate } from '~/utils/generation/generation-time';
 import type { AudioEditor } from '~/composables/editor/useAudioEditor';
 import { scores, type ScoreConfig } from '~/utils/device/presets';
 import { matchedThemes } from '~/utils/device/writing';

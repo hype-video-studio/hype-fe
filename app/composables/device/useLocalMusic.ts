@@ -1,3 +1,4 @@
+import { deviceRequest } from '~/utils/device/request';
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { scores } from '~/utils/device/presets';
 import { useVisiblePolling } from '~/composables/useVisiblePolling';
@@ -16,13 +17,6 @@ type Menu = {
   latest: Status | null;
   csrf: string;
 };
-
-const options = {
-  mode: 'same-origin',
-  credentials: 'same-origin',
-  redirect: 'error',
-  cache: 'no-store'
-} as const;
 
 function message(status: number) {
   switch (status) {
@@ -90,7 +84,7 @@ export function useLocalMusic(
 
   async function inspect(signal: AbortSignal) {
     const currentStudio = studio();
-    const response = await fetch(endpoint(), { ...options, signal });
+    const response = await deviceRequest(endpoint(), signal);
     signal.throwIfAborted();
     if (!response.ok) {
       if (response.status >= 500) throw Error(message(response.status));
@@ -110,12 +104,9 @@ export function useLocalMusic(
         recent.value = { studio: currentStudio, seconds: task.seconds };
       }
       const index = scores.findIndex((item) => item.name === task.style);
-      const result = await fetch(
+      const result = await deviceRequest(
         endpoint() + '/' + encodeURIComponent(task.id),
-        {
-          ...options,
-          signal
-        }
+        signal
       );
       const blob = await result.blob();
       signal.throwIfAborted();
@@ -188,16 +179,11 @@ export function useLocalMusic(
       const url = cancel
         ? endpoint() + '/' + encodeURIComponent(running.value!.id) + '/cancel'
         : endpoint();
-      const response = await fetch(url, {
-        ...options,
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-TOKEN': info.csrf
-        },
-        body: JSON.stringify(cancel ? {} : { style, percussion }),
-        signal: AbortSignal.any([signal, AbortSignal.timeout(12000)])
-      });
+      const response = await deviceRequest(
+        url,
+        AbortSignal.any([signal, AbortSignal.timeout(12000)]),
+        { csrf: info.csrf, body: cancel ? {} : { style, percussion } }
+      );
       if (!response.ok) {
         if (!signal.aborted) error.value = message(response.status);
         return;

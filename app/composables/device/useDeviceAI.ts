@@ -72,14 +72,12 @@ function createDeviceAI() {
     if (inventory) return inventory;
     loading.value = true;
     inventory = (async () => {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 5000);
       try {
         const response = await fetch('/device-models/available', {
           cache: 'no-store',
           mode: 'same-origin',
           credentials: 'omit',
-          signal: controller.signal
+          signal: AbortSignal.timeout(5000)
         });
         installed.value = response.ok
           ? parseCatalog(await response.json())
@@ -87,7 +85,6 @@ function createDeviceAI() {
       } catch {
         installed.value = {};
       } finally {
-        clearTimeout(timeout);
         loading.value = false;
       }
     })();

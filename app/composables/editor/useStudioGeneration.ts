@@ -6,7 +6,7 @@ import {
   photoMovieEstimate,
   planEstimate,
   type TimeEstimate
-} from '~/utils/generation-time';
+} from '~/utils/generation/generation-time';
 import type { useStoryboardDraft } from '~/composables/editor/useStoryboardDraft';
 import type { StudioVersions } from '~/composables/editor/useStudioVersions';
 import type { StudioPhotos } from '~/composables/editor/useStudioPhotos';

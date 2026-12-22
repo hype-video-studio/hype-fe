@@ -1,3 +1,4 @@
+import { downloadBlob } from '~/utils/editor/download';
 import { type Ref, shallowRef, computed, watch } from 'vue';
 import { type Script, type StudioView } from '#shared/studio';
 import { useCaptionForm } from '~/composables/editor/useCaptionForm';
@@ -194,17 +195,10 @@ export function useStudioCaptions(
   function downloadCaptions() {
     if (!applyCaption() || !captionTrack.value.length) return;
     const captions = captionsFile(captionTrack.value);
-    const url = URL.createObjectURL(new Blob([captions], { type: 'text/vtt' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = captionFileName(
-      props.script?.title ?? '',
-      effectiveVersion.value
+    downloadBlob(
+      new Blob([captions], { type: 'text/vtt' }),
+      captionFileName(props.script?.title ?? '', effectiveVersion.value)
     );
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   return {

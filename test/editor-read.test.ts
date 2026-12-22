@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { editorRead } from '~/utils/editorRead';
+import { editorRead } from '~/utils/editor/editorRead';
 
 afterEach(() => {
   vi.useRealTimers();

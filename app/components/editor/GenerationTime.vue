@@ -5,7 +5,7 @@ import {
   elapsedLabel,
   rangeLabel,
   type TimeEstimate
-} from '~/utils/generation-time';
+} from '~/utils/generation/generation-time';
 
 const props = defineProps<{
   estimate?: TimeEstimate;

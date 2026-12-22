@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { deviceJson } from '~/utils/device/request';
 import {
   computed,
   onMounted,
@@ -18,8 +19,6 @@ import {
   capacityHint,
   suggestWan,
   defaultEnhancement,
-  duration,
-  elapsedTime,
   motionTop,
   type MotionFrame,
   errors,
@@ -30,15 +29,15 @@ import {
   manualMotion,
   motionText,
   profiles,
-  stage,
   type NativeMenu,
   type NativeTask,
   type WanProfile
 } from '~/utils/device/wan';
 import DeviceMotionFrame from './DeviceMotionFrame.vue';
+import DeviceWanProgress from './DeviceWanProgress.vue';
 import DeviceMemory from './DeviceMemory.vue';
 import GenerationTime from '~/components/editor/GenerationTime.vue';
-import { wanEstimate } from '~/utils/generation-time';
+import { wanEstimate } from '~/utils/generation/generation-time';
 import { memoryCheck, memoryReference } from '~/utils/device/wanMemory';
 
 const props = defineProps<{
@@ -88,16 +87,12 @@ const error = ref('');
 const changed = ref(false);
 const reading = ref(false);
 const posting = ref(false);
-const seconds = ref(0);
 const visible = ref(false);
 const machine = computed(() => menu.value?.machine);
 const installed = computed(() => installedWanModels(machine.value));
 const enhancementChoice = ref<boolean>();
 const framing = ref<MotionFrame>('full');
 const position = ref(50);
-const stabilized = computed(
-  () => job.value?.shotTimes?.filter((shot) => shot.stabilized).length ?? 0
-);
 const enhance = computed({
   get: () =>
     !!machine.value?.enhancement &&
@@ -141,20 +136,6 @@ const estimate = computed(() => {
     selectedCuts.value.map((cut) => cut.seconds),
     enhance.value,
     job.value ?? undefined
-  );
-});
-const ongoingEstimate = computed(() => {
-  const run = job.value;
-  if (!run?.active || run.phase === 'STOPPING') return undefined;
-  const lengths = run.cuts.map(
-    (index) => menu.value?.cuts.find((cut) => cut.index === index)?.seconds ?? 5
-  );
-  return wanEstimate(
-    run.profile,
-    lengths,
-    !!run.enhancementRequested,
-    run,
-    true
   );
 });
 const memoryGuide = computed(() => {
@@ -226,37 +207,18 @@ const field =
   'min-h-10 min-w-0 rounded-lg border border-white/15 bg-[#282830] px-2 text-sm text-white';
 const note = 'text-[13px] leading-relaxed break-keep text-zinc-300';
 let poll: ReturnType<typeof setTimeout> | undefined;
-let tick: ReturnType<typeof setInterval> | undefined;
-function clock() {
-  seconds.value = job.value
-    ? Math.max(0, Math.round((Date.now() - job.value.started) / 1000))
-    : 0;
-}
 function track(next: NativeTask | null) {
   clearTimeout(poll);
   job.value = next;
   if (!signal.aborted) emit('status', next);
-  clock();
   if (next?.active && !signal.aborted) poll = setTimeout(check, 2000);
 }
-async function send<T>(path: string, body?: object): Promise<T> {
-  const response = await fetch(endpoint + path, {
-    method: body ? 'POST' : 'GET',
-    mode: 'same-origin',
-    credentials: 'same-origin',
-    redirect: 'error',
-    cache: 'no-store',
+function send<T>(path: string, body?: object) {
+  return deviceJson<T>(
+    endpoint + path,
     signal,
-    headers: body
-      ? {
-          'Content-Type': 'application/json',
-          'X-CSRF-TOKEN': menu.value?.csrf ?? ''
-        }
-      : undefined,
-    body: body ? JSON.stringify(body) : undefined
-  });
-  if (!response.ok) throw response.status;
-  return await response.json();
+    body ? { csrf: menu.value?.csrf ?? '', body } : undefined
+  );
 }
 async function check() {
   if (signal.aborted || posting.value) return;
@@ -358,15 +320,9 @@ async function act(cancel = false) {
   }
 }
 watch(posting, (isBusy) => emit('busy', isBusy));
-onMounted(() => {
-  void load();
-  tick = setInterval(() => {
-    if (job.value?.active) clock();
-  }, 1000);
-});
+onMounted(() => void load());
 onBeforeUnmount(() => {
   clearTimeout(poll);
-  clearInterval(tick);
   controller.abort();
 });
 </script>
@@ -394,95 +350,7 @@ onBeforeUnmount(() => {
       </button>
     </template>
     <template v-else-if="visible && job">
-      <div class="grid gap-2 rounded-xl bg-white/5 p-4">
-        <h3 role="status" class="flex items-center gap-2 font-semibold">
-          <LoaderCircle
-            v-if="job.active"
-            class="motion-safe:animate-spin"
-            aria-hidden="true"
-            :size="17"
-          />{{
-            job.profile === 'STAGED_FHD_AREA' && job.phase === 'ENHANCE'
-              ? 'RIFE로 동작 보간 · 원본 사진에 합성 중'
-              : stage[job.phase] || '준비 중'
-          }}
-        </h3>
-        <p class="flex flex-wrap items-center gap-x-2 text-[13px]">
-          <span class="text-xs text-[#9dd1ff]">{{
-            job.active ? '실행 모델' : complete ? '사용한 모델' : '요청한 모델'
-          }}</span>
-          <strong>{{ profiles[job.profile].name }} · GPU</strong>
-        </p>
-        <p :class="note">
-          <template v-if="job.profile === 'STAGED_FHD_AREA'">
-            1080×612 · 확대 없이 합성 ·
-          </template>
-          <template v-else-if="job.areaTop != null"
-            >부분 동작 · 848×480 ·
-          </template>
-          {{ job.finished }} / {{ job.cuts.length }}컷 완료
-        </p>
-        <p v-if="job.enhancementRequested && job.finished" :class="note">
-          RIFE 4.25<template v-if="job.profile !== 'STAGED_FHD_AREA'">
-            · Real-ESRGAN x2plus</template
-          >
-          적용 {{ job.enhanced ?? 0 }}컷
-          <span
-            v-if="job.finished > (job.enhanced ?? 0)"
-            class="block text-amber-100"
-          >
-            후처리를 마치지 못한 {{ job.finished - (job.enhanced ?? 0) }}컷은
-            기본 보간으로 저장했어요.
-          </span>
-        </p>
-        <p v-if="job.stabilizationRequested && job.finished" :class="note">
-          배경 흔들림 보정 {{ stabilized }}컷
-          <span v-if="stabilized < job.finished" class="block">
-            배경을 추적하기 어렵거나 후처리를 건너뛴 컷은 그대로 뒀어요.
-          </span>
-        </p>
-        <template v-if="job.active">
-          <p
-            v-if="
-              job.finished < job.cuts.length &&
-              !['ASSEMBLE', 'STOPPING'].includes(job.phase)
-            "
-            class="text-[13px] text-zinc-300"
-          >
-            {{ job.cuts[job.finished] + 1 }}번 컷 처리 중
-          </p>
-          <GenerationTime
-            v-if="ongoingEstimate"
-            :estimate="ongoingEstimate"
-            :elapsed="seconds"
-          />
-          <p v-else class="text-xs text-blue-200 tabular-nums">
-            {{ duration(seconds) }} 경과
-          </p>
-        </template>
-        <p
-          v-else-if="job.elapsedMillis != null"
-          class="text-[13px] text-blue-200 tabular-nums"
-        >
-          총 소요 시간 {{ elapsedTime(job.elapsedMillis, true) }}
-        </p>
-        <details v-if="job.shotTimes?.length" :class="note">
-          <summary class="cursor-pointer text-zinc-200">컷별 처리 시간</summary>
-          <ul class="mt-1.5 grid gap-1.5 tabular-nums">
-            <li v-for="shot in job.shotTimes" :key="shot.index">
-              {{ shot.index + 1 }}번 컷 · 동작 생성
-              {{ elapsedTime(shot.generationMillis) }} ·
-              {{ shot.enhanced ? 'AI 후처리' : '기본 보간' }}
-              {{ elapsedTime(shot.finishingMillis) }}
-              <span v-if="shot.stabilized"> · 배경 보정</span>
-            </li>
-          </ul>
-          <p v-if="complete" class="mt-2">
-            총 시간은 준비와 영상 합성까지 포함해요. MP4 다운로드 시간은
-            별도예요.
-          </p>
-        </details>
-      </div>
+      <DeviceWanProgress :job="job" :cuts="menu?.cuts" :complete="complete" />
       <template v-if="job.active">
         <p :class="note">
           창을 닫아도 이 PC에서 계속 만들어요. 중지하면 완성된 컷만 새 영상에
@@ -667,10 +535,10 @@ onBeforeUnmount(() => {
                   : profiles[profile].detail
             }}
             생성
-            <span v-if="useFullWidth" class="inline-block text-sky-200">
+            <span v-if="useFullWidth" class="inline-block text-system-blue">
               → 1080×1920 FHD에 합성
             </span>
-            <span v-else-if="enhance" class="inline-block text-sky-200">
+            <span v-else-if="enhance" class="inline-block text-system-blue">
               → 1080×1920 FHD로 보정
             </span>
             <span v-else class="inline-block">→ 720×1280 HD로 보간</span>
@@ -802,7 +670,7 @@ onBeforeUnmount(() => {
         />
         <label
           v-if="canUseFullWidth || useFullWidth"
-          class="flex cursor-pointer items-start gap-2 rounded-lg border border-sky-300/25 bg-sky-300/5 p-3 text-[13px]"
+          class="flex cursor-pointer items-start gap-2 rounded-lg border border-system-blue/25 bg-system-blue/5 p-3 text-[13px]"
         >
           <input
             v-model="fullWidth"
@@ -811,7 +679,7 @@ onBeforeUnmount(() => {
             class="mt-0.5 size-4 shrink-0 accent-[#1e75c7]"
           />
           <span class="grid gap-1 break-keep">
-            <strong class="text-sky-200">가로 1080픽셀로 직접 생성</strong>
+            <strong class="text-system-blue">가로 1080픽셀로 직접 생성</strong>
             <span class="text-xs leading-5 text-zinc-300">
               밝은 영역 1080×612를 확대 없이 합성해요. 2~3초 컷에 추천해요. 한
               컷에 약 24~31분이 걸렸어요.

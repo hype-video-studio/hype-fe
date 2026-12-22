@@ -13,7 +13,7 @@ import {
   providerEstimate,
   rangeLabel,
   wanEstimate
-} from '~/utils/generation-time';
+} from '~/utils/generation/generation-time';
 
 describe('generation time in the Hype editor', () => {
   it('distinguishes seconds, minutes, hours and time beyond the estimate', () => {

@@ -6,6 +6,7 @@ import { LogOut, User, Folders } from '@lucide/vue';
 const {
   public: { apiBaseUrl: apiUrl }
 } = useRuntimeConfig();
+const route = useRoute();
 defineProps<{ email: string | null }>();
 </script>
 <template>
@@ -29,7 +30,15 @@ defineProps<{ email: string | null }>();
         ></NuxtLink
       >
     </div>
-    <div v-if="email" class="flex items-center gap-1 sm:gap-2">
+    <img
+      v-if="route.meta.showPresentationQr"
+      src="/images/presentation-qr.webp"
+      alt="발표 QR 코드"
+      width="41"
+      height="41"
+      class="size-[41px] [image-rendering:pixelated]"
+    />
+    <div v-else-if="email" class="flex items-center gap-1 sm:gap-2">
       <button
         type="button"
         popovertarget="account-menu"

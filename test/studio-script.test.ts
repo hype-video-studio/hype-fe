@@ -1,8 +1,8 @@
 import { h } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { describe, expect, it } from 'vitest';
-import StudioPhotoChoices from '~/components/editor/StudioPhotoChoices.vue';
-import StudioScript from '~/components/editor/StudioScript.vue';
+import StudioPhotoChoices from '~/components/editor/storyboard/StudioPhotoChoices.vue';
+import StudioScript from '~/components/editor/storyboard/StudioScript.vue';
 import type { Script } from '#shared/studio';
 import {
   restoreStoryboard,

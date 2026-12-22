@@ -11,11 +11,16 @@
 5. 재생선을 직접 끌어 프레임을 찾고 컷을 끌어 순서를 바꾼다. 키보드는 해당 컷에서 **Alt+← / →**를 쓴다. 이전·다음 프레임 이동은 정밀 탐색용이다. 완료본의 대본은 사본을 만들어 고친다. 사본에는 타임라인에서 추가한 미디어·음악·자막이 복제되지 않는다.
 6. 내보내기에서 버전, 자막, 음원, 해상도를 검토한다. 홈에서는 샘플 재생과 주제 따라하기를 제공한다.
 
-편집기 화면은 `app/components/editor/`, 편집 상태와 작업 처리는 `app/composables/editor/`, 화면과 무관한 계산은 `app/utils/editor/`에서 관리한다. 기획과 편집 사이의 서버 요청은 `app/composables/flow/`에서 처리한다.
+## 소스 구조
+
+- 화면은 `app/components/`, 상태와 비동기 작업은 `app/composables/`, 화면과 독립적인 계산과 통신 함수는 `app/utils/` 아래에 기능별로 둔다. 서버와 브라우저가 함께 쓰는 타입과 규칙은 `shared/`에서 관리한다.
+- `app/components/editor/`는 미리보기(`viewer`), 장면 구성(`storyboard`), 타임라인(`timeline`), 미디어(`media`), 생성(`generation`), 내보내기(`export`)로 나뉜다.
+- `app/composables/editor/`의 `useEditorResource`는 프로젝트와 버전별 조회 및 취소를, `useEditorDraft`는 영상과 오디오의 임시 저장·실행 취소·다시 실행·저장 충돌을 처리한다.
+- 기획은 `flow/`, 내 작업 목록은 `home/`, 로컬 기기 작업은 `device/`에서 관리한다. 기기 요청의 출처 제한과 CSRF 처리는 `app/utils/device/request.ts`에 모았다.
 
 ## 검증과 참고 자료
 
-- Node 버전은 [package.json](package.json) 기준이다. 의존성을 준비한 뒤 `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`로 확인한다. 브라우저 회귀 검사는 실행 중인 검증용 웹 주소를 `PLAYWRIGHT_BASE_URL`로 지정해 `npm run test:e2e`를 사용한다.
+- Node 버전은 [package.json](package.json) 기준이다. 의존성을 준비한 뒤 `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`로 확인한다. 브라우저 회귀 검사는 실행 중인 검증용 웹 주소를 `PLAYWRIGHT_BASE_URL`로 지정해 `npm run test:e2e`를 사용한다. 기기 요청을 모의하는 테스트는 웹 주소와 공개 API 주소의 프로토콜·호스트·포트가 일치하는 환경에서 실행한다.
 - [편집기 동작과 실행 조건](docs/EDITOR-ACTIONS.md)에는 각 화면의 핸들러와 확인 항목이 있다. [OpenAI 편집 도우미 설계](docs/EDITOR-ASSISTANT.md)는 향후 설계 단계다.
 - [기기 모델과 로컬 영상 예시 준비](tools/README.md)를 참고한다. 사용자 프로젝트, API 자격증명, 설치한 모델과 개인 미리보기 파일은 저장소에 포함하지 않는다.
 - [경주 촬영 영상과 음원 출처](public/edit/gyeongju-credits.txt) 및 [홈 여행 사진 출처](public/images/inspiration/credits.txt)를 확인한다. `public/media/edit/travel.m4a`는 경주 여행 필름을 위해 Hype가 작곡·합성한 96 BPM 연주곡이다. 현재 새 프로젝트에 이 음원을 자동으로 넣지 않는다.

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useId, type CSSProperties, computed } from 'vue';
-import { getIdeaLyrics } from '~/utils/ideaLyrics';
-import { themes } from '~/utils/ideaThemes';
+import { getIdeaLyrics } from '~/utils/flow/ideaLyrics';
+import { MapPin } from '@lucide/vue';
 import type { Idea } from '#shared/types/idea';
 const TILT_DEG = 8;
 const TILT_PROPERTIES = ['--tilt-x', '--tilt-y', '--glare-x', '--glare-y'];
@@ -18,9 +18,15 @@ const titleId = useId();
 const hookId = useId();
 const actionId = useId();
 const lyrics = computed(() => getIdeaLyrics(props.idea, props.index));
-const Icon = computed(() => themes[props.index % themes.length]!.Icon);
-const stroke = computed(() => themes[props.index % themes.length]!.stroke);
-const chipClass = computed(() => themes[props.index % themes.length]!.chipClass);
+const themes = [
+  { stroke: '#a78bfa', chip: 'bg-violet-400/10 text-violet-300' },
+  {
+    stroke: 'var(--color-system-blue)',
+    chip: 'bg-system-blue/10 text-system-blue-contrast'
+  },
+  { stroke: '#fb7185', chip: 'bg-rose-400/10 text-rose-300' }
+];
+const theme = computed(() => themes[props.index % themes.length]);
 function tilt(event: PointerEvent) {
   if (event.pointerType !== 'mouse') return;
   const card = event.currentTarget as HTMLElement;
@@ -44,7 +50,7 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
   <div
     @pointermove="tilt"
     @pointerleave="(event) => resetTilt(event.currentTarget as HTMLElement)"
-    :style="{ '--kind': stroke } as CSSProperties"
+    :style="{ '--kind': theme.stroke } as CSSProperties"
     class="group/card relative min-h-0 min-w-0 cursor-pointer rounded-[22px] text-center perspective-distant backface-hidden col-start-1 row-start-1 self-stretch"
     :class="number ? 'flex flex-col' : 'row-span-full grid grid-rows-subgrid'"
   >
@@ -67,12 +73,12 @@ const emit = defineEmits<{ pick: [idea: Idea] }>();
         "
         ><span
           :id="kindId"
-          :class="`inline-flex w-fit max-w-full shrink-0 self-center justify-self-center items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${number ? '' : 'xl:text-sm'} ${chipClass}`"
-          ><component
-            :is="Icon"
-            aria-hidden="true"
-            class="size-3 shrink-0"
-          /><span class="truncate">{{ idea.topic ?? idea.title }}</span></span
+          class="inline-flex w-fit max-w-full shrink-0 self-center justify-self-center items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium"
+          :class="[theme.chip, { 'xl:text-sm': !number }]"
+          ><MapPin aria-hidden="true" class="size-3 shrink-0" /><span
+            class="truncate"
+            >{{ idea.topic ?? idea.title }}</span
+          ></span
         ><span
           :id="titleId"
           class="font-semibold text-balance break-keep wrap-anywhere text-white"

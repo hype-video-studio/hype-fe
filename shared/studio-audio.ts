@@ -3,6 +3,7 @@ import { TOTAL_SECONDS } from './studio';
 export type ExportResolution = 'HD' | 'FHD';
 export const EDITOR_FPS = 24;
 export const TOTAL_FRAMES = TOTAL_SECONDS * EDITOR_FPS;
+export const MAX_AUDIO_CLIPS = 12;
 export const AUDIO_TRACKS = [0, 1] as const;
 export type AudioTrack = (typeof AUDIO_TRACKS)[number];
 export const AUDIO_MEDIA_DRAG = 'application/x-hype-audio-media';

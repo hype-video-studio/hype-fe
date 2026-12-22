@@ -109,7 +109,7 @@ async function submit() {
     type="button"
     aria-label="주제 수정"
     title="주제 수정"
-    class="inline-flex min-h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full text-sm text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-sky-300 disabled:opacity-50"
+    class="inline-flex min-h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full text-sm text-slate-300 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-system-blue disabled:opacity-50"
     :class="{ 'bg-white/10 px-4': showLabel }"
     @click="open"
     :disabled="busy"

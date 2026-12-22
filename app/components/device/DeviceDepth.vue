@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { deviceJson, deviceRequest } from '~/utils/device/request';
 import {
   computed,
   onMounted,
@@ -8,7 +9,7 @@ import {
   watch
 } from 'vue';
 import { LoaderCircle, CheckCircle2, Play } from '@lucide/vue';
-import type { VideoResult } from '~/utils/video-result';
+import type { VideoResult } from '~/utils/generation/video-result';
 import { depthInput, encodeDepth } from '~/utils/device/depth';
 import { useDeviceTask, type ModelRun } from '~/composables/device/useDeviceAI';
 import { describe, type ModelId } from '~/utils/device/models';
@@ -18,7 +19,7 @@ import {
   depthEstimate,
   depthPreviewEstimate,
   rangeLabel
-} from '~/utils/generation-time';
+} from '~/utils/generation/generation-time';
 import { useGenerationTimer } from '~/composables/useGenerationTimer';
 
 const props = defineProps<{
@@ -91,15 +92,7 @@ watch(clips, (items) => {
 async function load() {
   error.value = '';
   try {
-    const r = await fetch(url, {
-      mode: 'same-origin',
-      credentials: 'same-origin',
-      redirect: 'error',
-      cache: 'no-store',
-      signal: lifetime.signal
-    });
-    if (!r.ok) throw Error();
-    const data = (await r.json()) as Plan;
+    const data = await deviceJson<Plan>(url, lifetime.signal);
     if (data.revision !== props.revision) throw Error();
     plan.value = data;
     picked.value = data.cuts.map((c) => c.index);
@@ -154,24 +147,19 @@ async function render(preview: boolean) {
     message.value = preview
       ? '4초 미리보기 준비 중'
       : '30초 세로 영상을 새 버전으로 저장 중';
-    const response = await fetch(url + (preview ? '/preview' : ''), {
-      mode: 'same-origin',
-      credentials: 'same-origin',
-      redirect: 'error',
-      cache: 'no-store',
+    const response = await deviceRequest(
+      url + (preview ? '/preview' : ''),
       signal,
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRF-TOKEN': plan.value.csrf
-      },
-      body: JSON.stringify({
-        revision: props.revision,
-        path: directions.value,
-        strength: intensity.value,
-        grids
-      })
-    });
+      {
+        csrf: plan.value.csrf,
+        body: {
+          revision: props.revision,
+          path: directions.value,
+          strength: intensity.value,
+          grids
+        }
+      }
+    );
     if (!response.ok) {
       if (response.status === 429)
         error.value =

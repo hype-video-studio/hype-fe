@@ -1,7 +1,7 @@
 import { useStudioCaptions } from './useStudioCaptions';
 import { shallowRef, computed, watch } from 'vue';
 import { type Script, type StudioView } from '#shared/studio';
-import type StudioExportReview from '~/components/editor/StudioExportReview.vue';
+import type StudioExportReview from '~/components/editor/export/StudioExportReview.vue';
 import { useVisualMedia } from '~/composables/editor/useVisualMedia';
 import { type ExportResolution } from '#shared/studio-audio';
 import type { AudioEditor } from '~/composables/editor/useAudioEditor';

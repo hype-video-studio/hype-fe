@@ -84,7 +84,7 @@ defineExpose({ useExample });
         <ArrowUp v-else class="size-4.5" :strokeWidth="2.5" />
       </button>
     </div>
-    <p v-if="savedHref" role="status" class="mt-2 text-sm text-sky-200">
+    <p v-if="savedHref" role="status" class="mt-2 text-sm text-system-blue">
       주제를 저장했어요.
       <a :href="savedHref" class="font-semibold underline underline-offset-4"
         >저장한 기획안 열기</a
@@ -94,7 +94,7 @@ defineExpose({ useExample });
       예시를 입력했어요.
       <button
         type="button"
-        class="min-h-9 text-sky-200 underline underline-offset-4"
+        class="min-h-9 text-system-blue underline underline-offset-4"
         @click="
           setTopic(previousTopic);
           previousTopic = undefined;

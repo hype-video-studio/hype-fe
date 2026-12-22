@@ -34,7 +34,7 @@ watch(
 <template>
   <div ref="group" class="group min-w-0 scroll-mb-2">
     <div
-      class="flex min-h-14 items-end gap-2 rounded-[28px] bg-[#1e2127] px-5 py-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-1 ring-white/15 hover:ring-white/25 focus-within:ring-sky-300"
+      class="flex min-h-14 items-end gap-2 rounded-[28px] bg-[#1e2127] px-5 py-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-1 ring-white/15 hover:ring-white/25 focus-within:ring-system-blue"
       :class="{ 'ring-amber-300': invalid }"
     >
       <textarea

@@ -14,7 +14,10 @@ import type {
   PlanningThread,
   PlanningTurn
 } from '#shared/planningThread';
-import { readPlanningStream, PlanningFailure } from '~/utils/planningStream';
+import {
+  readPlanningStream,
+  PlanningFailure
+} from '~/utils/flow/planningStream';
 import WorkLog from './WorkLog.vue';
 
 const props = defineProps<{
@@ -289,13 +292,13 @@ function keydown(e: KeyboardEvent) {
               <button
                 type="button"
                 :disabled="turn !== active || pending || disabled || !!selected"
-                class="group flex h-full w-full cursor-pointer flex-col items-start gap-2 rounded-xl border border-white/10 bg-[#212126] px-2 py-3 text-left break-keep wrap-anywhere transition-colors enabled:hover:border-sky-400/70 enabled:hover:bg-[#242a33] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-400 disabled:cursor-default aria-pressed:border-sky-400 aria-pressed:bg-[#192d40] min-[420px]:px-3 sm:gap-3 sm:rounded-2xl sm:p-5"
+                class="group flex h-full w-full cursor-pointer flex-col items-start gap-2 rounded-xl border border-white/10 bg-[#212126] px-2 py-3 text-left break-keep wrap-anywhere transition-colors enabled:hover:border-system-blue/70 enabled:hover:bg-[#242a33] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-system-blue disabled:cursor-default aria-pressed:border-system-blue aria-pressed:bg-[#192d40] min-[420px]:px-3 sm:gap-3 sm:rounded-2xl sm:p-5"
                 :aria-pressed="turn === active && selected?.id === card.id"
                 @click="emit('pick', card)"
               >
                 <span
                   v-if="labels[index][i]"
-                  class="max-w-full self-center rounded-full bg-white/10 px-2 py-0.5 text-center text-xs leading-5 font-medium text-zinc-300 group-aria-pressed:bg-sky-400/15 group-aria-pressed:text-sky-300"
+                  class="max-w-full self-center rounded-full bg-white/10 px-2 py-0.5 text-center text-xs leading-5 font-medium text-zinc-300 group-aria-pressed:bg-system-blue/15 group-aria-pressed:text-system-blue-contrast"
                   >{{ labels[index][i] }}</span
                 >
                 <span
@@ -315,7 +318,7 @@ function keydown(e: KeyboardEvent) {
                   v-if="
                     turn === active && (!selected || selected?.id === card.id)
                   "
-                  class="mt-auto flex w-full items-center justify-between gap-1 pt-2 text-xs leading-5 font-medium text-sky-300 sm:pt-4 sm:text-sm"
+                  class="mt-auto flex w-full items-center justify-between gap-1 pt-2 text-xs leading-5 font-medium text-system-blue sm:pt-4 sm:text-sm"
                 >
                   {{ selected ? '선택함' : '선택' }}
                   <Check v-if="selected" :size="16" />
@@ -333,7 +336,7 @@ function keydown(e: KeyboardEvent) {
             대화는 저장했어요. 기획안만 다시 만들 수 있어요.
           </p>
           <button
-            class="cursor-pointer text-sm text-sky-300 hover:underline"
+            class="cursor-pointer text-sm text-system-blue hover:underline"
             @click="retryPitches"
           >
             기획안 다시 만들기
@@ -361,7 +364,7 @@ function keydown(e: KeyboardEvent) {
           <div v-if="failure" class="space-y-2">
             <p role="alert" class="text-amber-200">{{ failure }}</p>
             <button
-              class="cursor-pointer text-sm text-sky-300 hover:underline"
+              class="cursor-pointer text-sm text-system-blue hover:underline"
               @click="generate(sent, retrying)"
             >
               다시 시도

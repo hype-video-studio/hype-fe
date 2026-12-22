@@ -108,7 +108,7 @@ function sourceLabel(url: string) {
                 :href="url"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="flex max-w-full items-center gap-1.5 text-sky-300 hover:underline"
+                class="flex max-w-full items-center gap-1.5 text-system-blue hover:underline"
                 ><ExternalLink :size="13" class="shrink-0" /><span
                   class="truncate"
                   >{{ sourceLabel(url) }}</span

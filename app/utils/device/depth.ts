@@ -1,3 +1,5 @@
+import { deviceRequest } from './request';
+
 export const PHOTO_WIDTH = 288;
 export const PHOTO_HEIGHT = 512;
 const samples = PHOTO_WIDTH * PHOTO_HEIGHT;
@@ -33,13 +35,7 @@ export function compactDepth(raw: Float32Array) {
   return map;
 }
 export async function depthInput(source: string, signal: AbortSignal) {
-  const res = await fetch(source, {
-    signal,
-    credentials: 'same-origin',
-    mode: 'same-origin',
-    redirect: 'error',
-    cache: 'no-store'
-  });
+  const res = await deviceRequest(source, signal);
   if (!res.ok)
     throw Error('이 컷의 사진을 불러올 수 없어요. 대본을 확인해 주세요.');
   const image = await createImageBitmap(await res.blob());

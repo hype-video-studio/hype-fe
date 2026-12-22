@@ -28,6 +28,7 @@ import {
 } from '#shared/studio';
 import HypeCardLogo from './HypeCardLogo.vue';
 import TrashReview from './TrashReview.vue';
+import { useProjectSelection } from '~/composables/home/useProjectSelection';
 import { useVisiblePolling } from '~/composables/useVisiblePolling';
 const NuxtLink = resolveComponent('NuxtLink');
 const emit = defineEmits<{ changed: [] }>();
@@ -69,49 +70,25 @@ const data = ref(props.initial),
   message = ref(''),
   error = ref('');
 function recentHref(number: number, showTrash = trash.value) {
-  const query = [
-    ...(number > 1 ? ['recentPage=' + number] : []),
-    ...(showTrash ? ['trash=1'] : [])
-  ];
-  return (
-    '/' + (query.length ? '?' + query.join('&') : '') + '#recent-hype-title'
-  );
+  const query = new URLSearchParams();
+  if (number > 1) query.set('recentPage', String(number));
+  if (showTrash) query.set('trash', '1');
+  return `/${query.size ? '?' + query : ''}#recent-hype-title`;
 }
 const items = computed(() =>
   data.value.kind === 'ready' ? data.value.items : []
 );
-const selectionMode = ref(false);
-const selected = ref(new Map<string, RecentFlow>());
 const review = ref<InstanceType<typeof TrashReview>>();
-const selectable = computed(() =>
-  items.value.filter(
-    (item) => !studioPending(item.status) && item.status !== 'VIDEO_UNCERTAIN'
-  )
-);
-const pageSelected = computed(
-  () =>
-    selectable.value.length > 0 &&
-    selectable.value.every((item) => selected.value.has(item.id))
-);
-function canSelect(item: RecentFlow) {
-  return !loading.value && selectable.value.some(({ id }) => id === item.id);
-}
-function toggleSelection(item: RecentFlow) {
-  if (!canSelect(item)) return;
-  if (selected.value.has(item.id)) selected.value.delete(item.id);
-  else selected.value.set(item.id, item);
-}
-function togglePage() {
-  const remove = pageSelected.value;
-  for (const item of selectable.value) {
-    if (remove) selected.value.delete(item.id);
-    else selected.value.set(item.id, item);
-  }
-}
-function stopSelecting() {
-  selected.value.clear();
-  selectionMode.value = false;
-}
+const {
+  selectionMode,
+  selected,
+  selectableCount,
+  pageSelected,
+  canSelect,
+  toggleSelection,
+  togglePage,
+  stopSelecting
+} = useProjectSelection(items, loading);
 async function batchChanged(status?: string) {
   stopSelecting();
   if (status) {
@@ -138,16 +115,15 @@ const title = computed(
       restore: '작업 복원'
     })[action.value]
 );
-const names = computed(
-  () =>
-    new Set(
-      items.value
-        .filter(
-          (item, i, a) => a.findIndex((el) => el.title === item.title) !== i
-        )
-        .map((i) => i.title)
-    )
-);
+const duplicateTitles = computed(() => {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+  for (const { title } of items.value) {
+    if (seen.has(title)) duplicates.add(title);
+    seen.add(title);
+  }
+  return duplicates;
+});
 const stamp = new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul',
   month: 'short',
@@ -161,28 +137,27 @@ function modified(item: RecentFlow) {
     ? stamp.format(new Date(item.modifiedAt))
     : '시간 정보 없음';
 }
-let timer: ReturnType<typeof setTimeout>,
-  token = 0;
+let timer: ReturnType<typeof setTimeout>;
 let controller: AbortController | undefined;
 const refresh = async (quiet = false) => {
-  const turn = ++token;
   controller?.abort();
   controller = new AbortController();
+  const { signal } = controller;
   if (!quiet) loading.value = true;
   try {
     const next = await $fetch<RecentResult>('/api/recent', {
       query: { q: term.value, page: page.value, trash: trash.value },
-      signal: controller.signal,
+      signal,
       retry: 0,
       cache: 'no-store'
     });
-    if (turn !== token) return;
+    if (signal.aborted) return;
     if (next.kind === 'error') throw Error();
     data.value = next;
   } catch {
-    if (turn === token && !quiet) data.value = { kind: 'error' };
+    if (!signal.aborted && !quiet) data.value = { kind: 'error' };
   } finally {
-    if (turn === token) loading.value = false;
+    if (!signal.aborted) loading.value = false;
   }
 };
 function clearSearch() {
@@ -209,7 +184,6 @@ watch(search, (val) => {
 });
 onUnmounted(() => {
   clearTimeout(timer);
-  token++;
   controller?.abort();
 });
 useVisiblePolling(
@@ -319,7 +293,7 @@ onMounted(() => {
         class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 max-sm:w-full max-sm:justify-between"
       >
         <label
-          class="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-[#1e2127] px-3 text-zinc-300 focus-within:ring-2 focus-within:ring-sky-300 max-sm:basis-full"
+          class="flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-[#1e2127] px-3 text-zinc-300 focus-within:ring-2 focus-within:ring-system-blue max-sm:basis-full"
         >
           <Search :size="16" aria-hidden="true" /><input
             v-model="search"
@@ -345,7 +319,7 @@ onMounted(() => {
         <button
           v-else
           type="button"
-          class="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-sky-200 hover:text-white disabled:text-zinc-500"
+          class="inline-flex min-h-10 items-center gap-1.5 text-sm font-semibold text-system-blue hover:text-white disabled:text-zinc-500"
           :disabled="!selectionMode && (loading || !items.length)"
           :aria-pressed="selectionMode"
           @click="selectionMode ? stopSelecting() : (selectionMode = true)"
@@ -367,18 +341,18 @@ onMounted(() => {
     </div>
     <div
       v-if="selectionMode && data.kind === 'ready'"
-      class="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-sky-300/25 bg-sky-300/5 px-4 py-2"
+      class="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-system-blue/25 bg-system-blue/5 px-4 py-2"
     >
       <p
         role="status"
-        class="text-[15px] font-semibold text-sky-100 tabular-nums"
+        class="text-[15px] font-semibold text-system-blue-contrast tabular-nums"
       >
         {{ selected.size }}개 선택
       </p>
       <button
         type="button"
         class="min-h-10 text-sm font-medium text-zinc-100 underline-offset-4 hover:underline disabled:opacity-50"
-        :disabled="loading || !selectable.length"
+        :disabled="loading || !selectableCount"
         @click="togglePage"
       >
         {{ pageSelected ? '이 페이지 선택 해제' : '이 페이지 전체 선택' }}
@@ -401,7 +375,7 @@ onMounted(() => {
         <Trash2 :size="16" />선택한 작업 휴지통으로 이동
       </button>
       <p
-        v-if="selectable.length !== items.length"
+        v-if="selectableCount !== items.length"
         class="basis-full pb-1 text-sm text-zinc-300"
       >
         진행 상태를 확인해야 하는 작업은 선택에서 제외돼요.
@@ -483,7 +457,7 @@ onMounted(() => {
               ? 'grayscale'
               : selectionMode
                 ? selected.has(item.id)
-                  ? 'ring-2 ring-sky-300 ring-offset-2 ring-offset-[#17171c]'
+                  ? 'ring-2 ring-system-blue ring-offset-2 ring-offset-[#17171c]'
                   : 'disabled:opacity-45'
                 : ''
           "
@@ -513,7 +487,9 @@ onMounted(() => {
                     ? statusLabels[item.status]
                     : '소재 선택'
               }}</span>
-              <span v-if="names.has(item.title)" class="shrink-0 text-white"
+              <span
+                v-if="duplicateTitles.has(item.title)"
+                class="shrink-0 text-white"
                 >#{{ item.id.slice(0, 4) }}</span
               >
               <time
@@ -533,7 +509,7 @@ onMounted(() => {
             class="absolute top-3 right-3 grid size-7 place-items-center rounded-lg border-2"
             :class="
               selected.has(item.id)
-                ? 'border-sky-200 bg-sky-200 text-zinc-950'
+                ? 'border-system-blue bg-system-blue text-zinc-950'
                 : 'border-white bg-black/60'
             "
           >
@@ -549,7 +525,9 @@ onMounted(() => {
             class="inline-grid size-10 place-items-center rounded-lg bg-black/70 text-white shadow-sm hover:bg-black/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3182f6]"
             :aria-label="
               item.title +
-              (names.has(item.title) ? ' #' + item.id.slice(0, 4) : '') +
+              (duplicateTitles.has(item.title)
+                ? ' #' + item.id.slice(0, 4)
+                : '') +
               ' 작업 관리'
             "
             @click="manage(item, 'menu')"
@@ -562,7 +540,9 @@ onMounted(() => {
             class="inline-grid size-10 place-items-center rounded-lg bg-black/70 text-white shadow-sm hover:bg-black/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3182f6] disabled:opacity-50"
             :aria-label="
               item.title +
-              (names.has(item.title) ? ' #' + item.id.slice(0, 4) : '') +
+              (duplicateTitles.has(item.title)
+                ? ' #' + item.id.slice(0, 4)
+                : '') +
               ' 휴지통으로 이동'
             "
             :disabled="!canSelect(item)"

@@ -172,7 +172,7 @@ async function fullscreen() {
         </div>
       </div>
       <div
-        class="relative mt-2 h-10 w-full overflow-hidden rounded-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-sky-200 bg-[url('/edit/strip.jpg')] bg-[length:100%_100%]"
+        class="relative mt-2 h-10 w-full overflow-hidden rounded-md focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-system-blue bg-[url('/edit/strip.jpg')] bg-[length:100%_100%]"
         :style="{ '--played': percent + '%' }"
       >
         <div

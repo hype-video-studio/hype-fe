@@ -35,7 +35,7 @@ const cover = computed(() => {
         <div
           class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium"
         >
-          <span class="inline-flex items-center gap-1 text-sky-300"
+          <span class="inline-flex items-center gap-1 text-system-blue"
             ><MapPin :size="15" aria-hidden="true" />선택한 기획안</span
           >
           <span class="text-zinc-300">세로 9:16 · 30초</span>
@@ -61,7 +61,7 @@ const cover = computed(() => {
             class="inline-flex items-center gap-2 text-[15px] text-zinc-100"
           >
             <span
-              class="grid size-5 shrink-0 place-items-center rounded-full bg-sky-400/15 text-xs font-semibold text-sky-200"
+              class="grid size-5 shrink-0 place-items-center rounded-full bg-system-blue/15 text-xs font-semibold text-system-blue-contrast"
               >{{ i + 1 }}</span>{{ place }}
           </li>
         </ol>

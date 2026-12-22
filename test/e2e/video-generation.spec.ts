@@ -1,7 +1,7 @@
 import { openProjectHome } from './openProjectHome';
 import { expect, test } from '@playwright/test';
 import type { StudioView } from '../../shared/studio';
-import type { VideoJob } from '../../app/utils/external-video';
+import type { VideoJob } from '../../app/utils/generation/external-video';
 import type { NativeTask } from '../../app/utils/device/wan';
 
 const id = '00000000-0000-4000-8000-000000000042';

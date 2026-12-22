@@ -1,8 +1,9 @@
 <script setup lang="ts">
+definePageMeta({ showPresentationQr: true });
+
 const sections = [
   {
-    title: '기획 배경 & 목표',
-    body: '동네 카페에서 신메뉴를 소개하는 짧은 영상을 만든다고 가정해 보겠습니다. 사진은 준비했지만 첫 장면에 무엇을 보여 주고 어떤 문구를 넣을지 막막합니다. Hype의 목표는 이런 아이디어를 편집 가능한 영상 초안으로 만드는 것입니다.'
+    title: '기획 배경 & 목표'
   },
   {
     title: '추진 계획',
@@ -44,6 +45,7 @@ const sections = [
 
 const presentation = useTemplateRef('presentation');
 const currentTitle = ref('목차');
+const isScrolled = ref(false);
 let cleanup: (() => void) | undefined;
 
 onMounted(() => {
@@ -52,7 +54,8 @@ onMounted(() => {
   if (!page || !main) return;
 
   const slides = Array.from(page.querySelectorAll('section'));
-  const updateTitle = () => {
+  const updateHeader = () => {
+    isScrolled.value = main.scrollTop > 0;
     const midpoint = main.getBoundingClientRect().top + main.clientHeight / 2;
     const index = slides.findIndex(
       (slide) => slide.getBoundingClientRect().bottom > midpoint
@@ -60,13 +63,13 @@ onMounted(() => {
     currentTitle.value = sections[index - 1]?.title ?? '목차';
   };
 
-  const resizeObserver = new ResizeObserver(updateTitle);
+  const resizeObserver = new ResizeObserver(updateHeader);
   resizeObserver.observe(main);
-  main.addEventListener('scroll', updateTitle);
-  updateTitle();
+  main.addEventListener('scroll', updateHeader);
+  updateHeader();
   cleanup = () => {
     resizeObserver.disconnect();
-    main.removeEventListener('scroll', updateTitle);
+    main.removeEventListener('scroll', updateHeader);
   };
 });
 
@@ -76,7 +79,12 @@ onBeforeUnmount(() => cleanup?.());
 <template>
   <div ref="presentation" data-presentation class="min-w-0 text-[#f2f4f6]">
     <h1
-      class="sticky top-0 z-10 flex h-16 -mb-16 px-2 text-center text-balance items-center justify-center bg-[#17171c] text-xl font-semibold tracking-tight"
+      class="sticky top-0 z-10 -mb-13 flex h-13 items-center justify-center px-3 text-center text-[17px] font-semibold tracking-tight text-balance transition-[background-color,backdrop-filter] duration-200 ease-out motion-reduce:transition-none"
+      :class="
+        isScrolled
+          ? 'bg-[#17171c]/95 supports-backdrop-filter:bg-[#17171c]/65 backdrop-blur-xl backdrop-saturate-150'
+          : 'bg-transparent'
+      "
     >
       {{ currentTitle }}
     </h1>
@@ -107,7 +115,8 @@ onBeforeUnmount(() => cleanup?.());
       :id="`section-${index + 1}`"
       class="flex min-h-[100cqh] flex-col justify-center border-t border-white/10 px-4 pt-22 pb-[max(24px,env(safe-area-inset-bottom))] break-keep sm:px-5 sm:pt-26 sm:pb-[max(40px,env(safe-area-inset-bottom))]"
     >
-      <div class="mx-auto w-full max-w-3xl">
+      <PresentationWorkflow v-if="index === 0" />
+      <div v-else class="mx-auto w-full max-w-3xl">
         <h2
           class="text-2xl leading-snug font-semibold tracking-tight sm:text-4xl"
         >

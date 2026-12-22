@@ -1,177 +1,79 @@
+import { useEditorDraft } from './useEditorDraft';
+import { parseAudioDraft } from '~/utils/editor/audioDraft';
+import {
+  requestExport,
+  type ExportOptions
+} from '~/utils/editor/requestExport';
+import { downloadFile } from '~/utils/editor/download';
 import {
   computed,
-  onMounted,
   proxyRefs,
   shallowRef,
   toValue,
-  watch,
   type MaybeRefOrGetter
 } from 'vue';
 import {
   AUDIO_TRACKS,
+  MAX_AUDIO_CLIPS,
   TOTAL_FRAMES,
   canPlace,
   sameAudioEdit,
   type Arrangement,
-  type ExportResolution,
   type AudioClip,
   type AudioMedia,
   type AudioTrack,
   type AudioView
 } from '#shared/studio-audio';
-import { uploadFiles } from '~/utils/mediaUpload';
-import { editorRead } from '~/utils/editorRead';
+import { uploadFiles } from '~/utils/editor/mediaUpload';
+import { useEditorResource } from './useEditorResource';
 
 const empty: Arrangement = { revision: 0, keepOriginal: true, clips: [] };
-const HISTORY_LIMIT = 50;
-const draftKey = (url: string) => 'hype-audio-draft:' + url;
-
-function readDraft(url: string, sources: AudioMedia[]) {
-  try {
-    const item = JSON.parse(
-      sessionStorage.getItem(draftKey(url)) ?? 'null'
-    ) as Arrangement | null;
-    if (
-      !item ||
-      !Number.isSafeInteger(item.revision) ||
-      item.revision < 0 ||
-      typeof item.keepOriginal !== 'boolean' ||
-      !Array.isArray(item.clips) ||
-      item.clips.length > 12 ||
-      !item.clips.every(
-        (clip, index) =>
-          clip &&
-          typeof clip.id === 'string' &&
-          (clip.track == null || AUDIO_TRACKS.includes(clip.track)) &&
-          canPlace(
-            clip,
-            item.clips.slice(0, index),
-            sources.find((source) => source.id === clip.mediaId)
-              ?.durationFrames ?? 0
-          ) &&
-          !item.clips.slice(0, index).some((other) => other.id === clip.id)
-      )
-    )
-      return null;
-    return item;
-  } catch {
-    return null;
-  }
-}
-
-async function getAudioView(
-  endpoint: string,
-  signal: AbortSignal
-): Promise<AudioView | null> {
-  const response = await editorRead(endpoint, signal);
-  if (response.status === 404) return null;
-  if (!response.ok) throw Error('음악 보관함을 불러오지 못했어요.');
-  return response.json();
-}
 
 export function useAudioEditor(url: MaybeRefOrGetter<string>) {
   const endpoint = computed(() => toValue(url) + '/audio-edit');
-  const draft = shallowRef(empty);
-  const saved = shallowRef<Arrangement | null>(null);
-  const past = shallowRef<Arrangement[]>([]);
-  const future = shallowRef<Arrangement[]>([]);
   const media = shallowRef<AudioMedia[]>([]);
   const available = shallowRef(false);
   const operation = shallowRef<'upload' | 'save' | 'export' | null>(null);
-  const conflict = shallowRef(false);
-  const error = shallowRef('');
+  const history = useEditorDraft<Arrangement>(
+    sameAudioEdit,
+    () => !!operation.value,
+    '다른 창에서 음악 편집 내용이 변경됐어요.'
+  );
+  const { saved, conflict, error, dirty, undo, redo, canUndo, canRedo } =
+    history;
+  const draft = computed(() => history.draft.value ?? empty);
   const lastExport = shallowRef<{
     caption: string;
     audioRevision: number;
     version: string | null;
     timelineRevision?: number;
   } | null>(null);
-  const dirty = computed(
-    () => saved.value !== null && !sameAudioEdit(draft.value, saved.value)
-  );
-  const reloadCount = shallowRef(0);
-  let project: AbortSignal;
-
-  function syncDraftStorage() {
-    if (!saved.value) return;
-    try {
-      if (dirty.value)
-        sessionStorage.setItem(
-          draftKey(endpoint.value),
-          JSON.stringify(draft.value)
-        );
-      else sessionStorage.removeItem(draftKey(endpoint.value));
-    } catch {
-      // The saved server edit is still available if browser storage is disabled.
-    }
+  function reset() {
+    history.reset();
+    media.value = [];
+    available.value = false;
+    operation.value = null;
+    lastExport.value = null;
   }
 
-  onMounted(() => {
-    watch(
-      [endpoint, reloadCount],
-      ([current], prior, onCleanup) => {
-        const request = new AbortController();
-        project = request.signal;
-        onCleanup(() => request.abort());
-
-        if (current !== prior?.[0]) {
-          draft.value = empty;
-          saved.value = null;
-          past.value = [];
-          future.value = [];
-          media.value = [];
-          available.value = false;
-          operation.value = null;
-          error.value = '';
-          conflict.value = false;
-          lastExport.value = null;
-        }
-
-        void getAudioView(current, request.signal).then(
-          (data) => {
-            if (request.signal.aborted) return;
-            available.value = data !== null;
-            saved.value = data?.arrangement ?? null;
-            media.value = data?.media ?? [];
-            const local = data && readDraft(current, data.media);
-            const recovered =
-              local && data && !sameAudioEdit(local, data.arrangement)
-                ? local
-                : null;
-            draft.value = recovered ?? data?.arrangement ?? empty;
-            past.value = recovered && data ? [data.arrangement] : [];
-            future.value = [];
-            error.value = '';
-            conflict.value = false;
-            if (recovered && recovered.revision !== data?.arrangement.revision)
-              saveConflict();
-            if (!recovered) syncDraftStorage();
-          },
-          () => {
-            if (request.signal.aborted) return;
-            available.value = true;
-            error.value = '음악 보관함을 불러오지 못했어요.';
-          }
-        );
-      },
-      { immediate: true }
-    );
+  const resource = useEditorResource<AudioView>(() => endpoint.value, {
+    reset,
+    missing: reset,
+    receive(data, current) {
+      available.value = true;
+      media.value = data.media;
+      history.restore('hype-audio-draft:' + current, data.arrangement, (raw) =>
+        parseAudioDraft(raw, data.media)
+      );
+    },
+    failed() {
+      available.value = true;
+      error.value = '음악 보관함을 불러오지 못했어요.';
+    }
   });
 
   function edit(changes: Pick<Arrangement, 'clips' | 'keepOriginal'>) {
-    const next = { ...draft.value, ...changes };
-    if (
-      operation.value ||
-      !saved.value ||
-      conflict.value ||
-      sameAudioEdit(next, draft.value)
-    )
-      return;
-    past.value = [...past.value.slice(1 - HISTORY_LIMIT), draft.value];
-    future.value = [];
-    draft.value = next;
-    error.value = '';
-    syncDraftStorage();
+    history.edit({ ...draft.value, ...changes });
   }
 
   function upsert(clip: AudioClip, keepOriginal = draft.value.keepOriginal) {
@@ -182,7 +84,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     );
     if (
       !asset ||
-      others.length >= 12 ||
+      others.length >= MAX_AUDIO_CLIPS ||
       !canPlace(clip, others, asset.durationFrames)
     ) {
       error.value =
@@ -229,22 +131,9 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     return upsert(clip, mix?.keepOriginal) ? clip.id : null;
   }
 
-  function step(from: typeof past, to: typeof future) {
-    const previous = from.value.at(-1);
-    if (!previous || operation.value || conflict.value) return;
-    to.value = [...to.value.slice(1 - HISTORY_LIMIT), draft.value];
-    from.value = from.value.slice(0, -1);
-    draft.value = {
-      ...previous,
-      revision: saved.value?.revision ?? previous.revision
-    };
-    error.value = '';
-    syncDraftStorage();
-  }
-
   async function upload(files: File[]) {
-    if (operation.value || !saved.value || project.aborted) return;
-    const signal = project;
+    if (operation.value || !saved.value || resource.signal.aborted) return;
+    const signal = resource.signal;
     const added: AudioMedia[] = [];
     operation.value = 'upload';
     error.value = '';
@@ -269,106 +158,35 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     }
   }
 
-  function saveConflict() {
-    conflict.value = true;
-    return Error('다른 창에서 음악 편집 내용이 변경됐어요.');
-  }
-
-  async function persist(current: string, signal: AbortSignal) {
-    if (!dirty.value) return draft.value;
-    const response = await fetch(current, {
-      method: 'PUT',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(draft.value),
-      signal
-    });
-    if (response.status === 409 && !signal.aborted) throw saveConflict();
-    if (!response.ok) throw Error('음악 편집을 저장하지 못했어요.');
-    const next: Arrangement = await response.json();
-    if (!signal.aborted) {
-      saved.value = next;
-      draft.value = next;
-      syncDraftStorage();
-    }
-    return next;
-  }
-
-  async function commit(picture?: {
-    burnCaptions: boolean;
-    resolution: ExportResolution;
-    bundle: boolean;
-    version: string | null;
-    timelineRevision?: number;
-  }) {
+  async function commit(picture?: ExportOptions) {
     if (operation.value || !saved.value || conflict.value) return;
-    const signal = project;
+    const signal = resource.signal;
     const current = endpoint.value;
     operation.value = picture ? 'export' : 'save';
     error.value = '';
     try {
-      const snapshot = await persist(current, signal);
-      if (!picture || signal.aborted) return;
-      const response = await fetch(current + '/exports', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          revision: snapshot.revision,
-          pictureVersion: picture.version,
-          burnCaptions: picture.burnCaptions,
-          resolution: picture.resolution,
-          timelineRevision: picture.timelineRevision
-        }),
+      const snapshot = await history.persist(
+        current,
+        signal,
+        '음악 편집을 저장하지 못했어요.'
+      );
+      if (!snapshot || !picture || signal.aborted) return;
+      const { href, caption } = await requestExport(
+        current,
+        snapshot.revision,
+        picture,
         signal
-      });
-      if (response.status === 409 && !signal.aborted)
-        throw Error(
-          '다른 창에서 작업이 변경됐어요. 새로고침해 최신 편집을 확인해 주세요.'
-        );
-      if (response.status === 429)
-        throw Error(
-          '다른 영상을 처리하고 있어요. 잠시 후 저장을 다시 눌러 주세요.'
-        );
-      if (response.status === 422)
-        throw Error(
-          '영상이나 음악을 합치지 못했어요. 사용한 파일과 길이를 확인해 주세요.'
-        );
-      if (!response.ok)
-        throw Error('편집 영상을 내보내지 못했어요. 다시 시도해 주세요.');
-      const {
-        id,
-        captions,
-        version,
-        resolution
-      }: {
-        id: string;
-        captions?: boolean;
-        version?: string;
-        resolution?: ExportResolution;
-      } = await response.json();
+      );
       if (signal.aborted) return;
-      if ((resolution ?? 'HD') !== picture.resolution)
-        throw Error(
-          '서버가 선택한 해상도를 지원하지 않아요. 작업실을 업데이트하거나 HD를 선택해 주세요.'
-        );
-      const link = document.createElement('a');
-      link.href = current + '/exports/' + encodeURIComponent(id);
-      lastExport.value = captions
+      lastExport.value = caption
         ? {
             audioRevision: snapshot.revision,
-            caption: link.href + '/captions',
+            caption,
             version: picture.version,
             timelineRevision: picture.timelineRevision
           }
         : null;
-      if (picture.bundle && version)
-        link.href =
-          current + '/versions/' + encodeURIComponent(version) + '/bundle';
-      link.download = '';
-      document.body.append(link);
-      link.click();
-      link.remove();
+      downloadFile(href);
       return true;
     } catch (cause) {
       if (!signal.aborted)
@@ -394,26 +212,22 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     conflict,
     operation,
     lastExport,
-    canUndo: computed(() => !conflict.value && past.value.length > 0),
-    canRedo: computed(() => !conflict.value && future.value.length > 0),
+    canUndo,
+    canRedo,
     modifiedSound: computed(
       () => draft.value.clips.length > 0 || !draft.value.keepOriginal
     ),
     upload,
     place,
     upsert,
-    undo: () => step(past, future),
-    redo: () => step(future, past),
+    undo,
+    redo,
     edit,
     commit,
     reload: () => {
       if (operation.value) return;
-      try {
-        if (conflict.value) sessionStorage.removeItem(draftKey(endpoint.value));
-      } catch {
-        // The server remains the source of the saved arrangement.
-      }
-      reloadCount.value++;
+      if (conflict.value) history.discardLocal();
+      resource.reload();
     }
   });
 }

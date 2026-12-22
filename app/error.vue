@@ -12,7 +12,7 @@ useHead({
 <template>
   <SiteFrame>
     <section data-status-page class="m-auto max-w-lg text-center text-white">
-      <p class="text-sm font-medium text-sky-200">{{ error.statusCode }}</p>
+      <p class="text-sm font-medium text-system-blue">{{ error.statusCode }}</p>
       <h1 class="mt-3 text-3xl font-bold">{{ message }}</h1>
       <p class="my-5 leading-relaxed text-slate-300">
         {{

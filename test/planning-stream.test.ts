@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { readPlanningStream } from '~/utils/planningStream';
+import { readPlanningStream } from '~/utils/flow/planningStream';
 
 function stream(text: string) {
   const data = new TextEncoder().encode(text);

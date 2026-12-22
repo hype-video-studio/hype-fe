@@ -13,7 +13,7 @@ import {
   type Tier,
   type VideoJob,
   type VideoMenu
-} from '~/utils/external-video';
+} from '~/utils/generation/external-video';
 
 function interruption(error: unknown) {
   if (error instanceof RequestError) {

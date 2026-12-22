@@ -11,7 +11,7 @@ import {
   usd,
   videoRequest,
   type VideoJob
-} from '~/utils/external-video';
+} from '~/utils/generation/external-video';
 const base = 'http://127.0.0.1:13043';
 const id = '80ec9ead-564a-44ad-a75a-267aea67acba';
 const endpoint = base + '/api/flows/' + id + '/studio';

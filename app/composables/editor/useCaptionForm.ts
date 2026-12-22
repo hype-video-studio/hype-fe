@@ -5,7 +5,7 @@ import {
   replaceCue,
   sameCue,
   type CaptionForm
-} from '~/utils/captionForm';
+} from '~/utils/editor/captionForm';
 
 export function useCaptionForm(
   endpoint: () => string | null,

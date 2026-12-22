@@ -41,7 +41,7 @@ const bubble =
 const primary =
   'inline-flex cursor-pointer items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-semibold text-zinc-950 hover:bg-zinc-200 disabled:cursor-default disabled:opacity-40';
 const input =
-  'w-full resize-y rounded-xl bg-white/5 p-4 text-[15px] leading-7 text-zinc-100 outline-none focus:ring-1 focus:ring-sky-400';
+  'w-full resize-y rounded-xl bg-white/5 p-4 text-[15px] leading-7 text-zinc-100 outline-none focus:ring-1 focus:ring-system-blue';
 function reveal(el?: HTMLElement) {
   void nextTick(() => el?.scrollIntoView({ block: 'start' }));
 }
@@ -95,7 +95,7 @@ async function revise() {
         >
           <header class="mb-3 flex items-center gap-3">
             <span
-              class="shrink-0 text-xs font-medium tracking-wider text-sky-300"
+              class="shrink-0 text-xs font-medium tracking-wider text-system-blue"
               >CUT 0{{ i + 1 }}</span
             >
             <h3 class="min-w-0 flex-1 font-semibold wrap-anywhere">
@@ -284,7 +284,7 @@ async function revise() {
             <button
               v-for="[value, label] in choices"
               :key="value"
-              class="min-h-11 flex-1 cursor-pointer rounded-xl border border-white/10 text-sm aria-pressed:border-sky-400 aria-pressed:bg-sky-400/10"
+              class="min-h-11 flex-1 cursor-pointer rounded-xl border border-white/10 text-sm aria-pressed:border-system-blue aria-pressed:bg-system-blue/10"
               :aria-pressed="mode === value"
               @click="mode = value"
             >

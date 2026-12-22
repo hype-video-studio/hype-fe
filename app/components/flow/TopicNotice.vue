@@ -8,7 +8,7 @@ const emit = defineEmits<{ use: [topic: string] }>();
     <button
       v-if="suggestion"
       type="button"
-      class="mt-1 min-h-10 rounded-lg px-2 text-sky-200 underline underline-offset-4 hover:text-white focus-visible:outline-2 focus-visible:outline-sky-200"
+      class="mt-1 min-h-10 rounded-lg px-2 text-system-blue underline underline-offset-4 hover:text-white focus-visible:outline-2 focus-visible:outline-system-blue"
       @click="emit('use', suggestion)"
     >
       ‘{{ suggestion }}’{{ suggestion.endsWith('골목') ? '으로' : '로' }} 바꾸기

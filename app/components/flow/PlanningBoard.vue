@@ -304,7 +304,7 @@ function pick(idea: Idea) {
       <p
         v-if="pending"
         role="status"
-        class="mt-2 text-center text-sm text-sky-200"
+        class="mt-2 text-center text-sm text-system-blue"
       >
         편집기를 여는 중이에요.
       </p>

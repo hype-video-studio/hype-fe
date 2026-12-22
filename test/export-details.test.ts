@@ -5,7 +5,7 @@ import {
   describeMix,
   projectCredits,
   timeSpan
-} from '../app/utils/exportDetails';
+} from '../app/utils/editor/exportDetails';
 import type { Arrangement, AudioClip } from '../shared/studio-audio';
 const clip: AudioClip = {
   id: 'one',

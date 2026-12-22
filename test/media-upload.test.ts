@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { uploadFiles } from '~/utils/mediaUpload';
+import { uploadFiles } from '~/utils/editor/mediaUpload';
 
 const named = (name: string) => new File(['data'], name);
 const response = (name: string) => Response.json({ name }, { status: 201 });

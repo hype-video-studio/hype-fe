@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { deviceJson, deviceRequest } from '~/utils/device/request';
 import GenerationTime from '~/components/editor/GenerationTime.vue';
-import { photoEstimate } from '~/utils/generation-time';
+import { photoEstimate } from '~/utils/generation/generation-time';
 import { useGenerationTimer } from '~/composables/useGenerationTimer';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Check, LoaderCircle, Play, Pause } from '@lucide/vue';
-import type { VideoResult } from '~/utils/video-result';
+import type { VideoResult } from '~/utils/generation/video-result';
 import {
   frameMoves,
   frameTransform,
@@ -86,18 +87,11 @@ async function read() {
   loading.value = true;
   error.value = '';
   try {
-    const response = await fetch(url, {
-      mode: 'same-origin',
-      redirect: 'error',
-      cache: 'no-store',
-      signal: lifetime.signal
-    });
-    if (!response.ok) throw Error();
-    const data = (await response.json()) as {
+    const data = await deviceJson<{
       revision: string;
       cuts: Scene[];
       csrf: string;
-    };
+    }>(url, lifetime.signal);
     if (data.revision !== props.revision) throw Error();
     choices.value = data.cuts.map((scene) => ({
       ...scene,
@@ -136,17 +130,9 @@ async function save() {
   emit('busy', true);
   emit('top');
   try {
-    const response = await fetch(url + '/framing', {
-      mode: 'same-origin',
-      redirect: 'error',
-      cache: 'no-store',
-      signal: lifetime.signal,
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRF-TOKEN': challenge.value
-      },
-      body: JSON.stringify({ revision: props.revision, views: selected.value })
+    const response = await deviceRequest(url + '/framing', lifetime.signal, {
+      csrf: challenge.value,
+      body: { revision: props.revision, views: selected.value }
     });
     if (response.ok) {
       result.value = await response.json();

@@ -1,5 +1,5 @@
 import { shallowRef, computed } from 'vue';
-import { providerEstimate } from '~/utils/generation-time';
+import { providerEstimate } from '~/utils/generation/generation-time';
 import { type ClipRedo, type StudioView } from '#shared/studio';
 export function useStudioVersions(props: {
   url: string;

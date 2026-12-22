@@ -186,7 +186,7 @@ watch(
           :disabled="disabled || adding"
           :aria-busy="adding"
           aria-label="다른 주제 추천"
-          class="group relative grid w-full cursor-pointer place-items-center rounded-[22px] border border-dashed border-white/25 bg-[#1c1c1e] p-5 text-center transition-colors hover:border-sky-300/70 hover:bg-[#1e252e] disabled:cursor-default"
+          class="group relative grid w-full cursor-pointer place-items-center rounded-[22px] border border-dashed border-white/25 bg-[#1c1c1e] p-5 text-center transition-colors hover:border-system-blue/70 hover:bg-[#1e252e] disabled:cursor-default"
           @click="emit('more')"
         >
           <span

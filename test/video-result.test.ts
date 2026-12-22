@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { videoResultLinks } from '~/utils/video-result';
+import { videoResultLinks } from '~/utils/generation/video-result';
 
 const project = '00000000-0000-4000-8000-000000000071';
 const id = '00000000-0000-4000-8000-000000000072';

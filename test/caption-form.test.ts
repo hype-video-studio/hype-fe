@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { insertionAt, replaceCue, readForm } from '~/utils/captionForm';
+import { insertionAt, replaceCue, readForm } from '~/utils/editor/captionForm';
 const cue = { startFrame: 24, endFrame: 96, text: '처음' };
 const form = { source: cue, start: 1, end: 4, text: ' 바꾼 문장 ' };
 it('edits exactly the original cue and applies the same time validation as import', () => {

@@ -1,3 +1,4 @@
+import { parseAudioDraft } from '~/utils/editor/audioDraft';
 import { describe, expect, it } from 'vitest';
 import {
   canPlace,
@@ -53,5 +54,35 @@ describe('audio timeline', () => {
       fadeInFrames: 12,
       fadeOutFrames: 0
     });
+  });
+});
+
+describe('recovered audio drafts', () => {
+  const restore = (...clips: AudioClip[]) =>
+    parseAudioDraft(
+      JSON.stringify({ revision: 1, keepOriginal: true, clips }),
+      [{ id: 'song', name: 'Song', durationFrames: 120 }]
+    );
+
+  it('checks source lengths, duplicate ids and track overlaps', () => {
+    expect(restore(music)?.clips).toEqual([music]);
+    expect(restore({ ...music, mediaId: 'missing' })).toBeNull();
+    expect(restore(music, { ...music, track: 1 })).toBeNull();
+    expect(restore(music, { ...music, id: 'two' })).toBeNull();
+    expect(
+      restore(music, { ...music, id: 'two', track: 1 })?.clips
+    ).toHaveLength(2);
+  });
+
+  it('rejects broken mix settings before they reach playback', () => {
+    expect(restore({ ...music, volume: 101 })).toBeNull();
+    expect(restore({ ...music, fadeInFrames: -1 })).toBeNull();
+    expect(
+      restore({ ...music, fadeInFrames: 50, fadeOutFrames: 47 })
+    ).toBeNull();
+    expect(
+      restore({ ...music, fadeInFrames: 50, fadeOutFrames: 46 })
+    ).not.toBeNull();
+    expect(parseAudioDraft('{', [])).toBeNull();
   });
 });

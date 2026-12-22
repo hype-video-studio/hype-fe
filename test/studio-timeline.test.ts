@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePictureDraft } from '~/utils/pictureDraft';
+import { parsePictureDraft } from '~/utils/editor/pictureDraft';
 import {
   captionFileName,
   captionsFile,

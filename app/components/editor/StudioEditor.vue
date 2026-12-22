@@ -6,38 +6,42 @@ import { Pause, Play, Sparkle } from '@lucide/vue';
 import Cell from '~/components/grid/Cell.vue';
 import Grid from '~/components/grid/Grid.vue';
 import Gridline from '~/components/grid/Gridline.vue';
-import { TOTAL_SECONDS, timecode, type Script } from '#shared/studio';
+import {
+  TOTAL_SECONDS,
+  timecode,
+  type Script,
+  type ScriptDraft
+} from '#shared/studio';
 import MobileStudioNav, { type MobileTool } from './MobileStudioNav.vue';
-import StudioScript from '~/components/editor/StudioScript.vue';
-import type { ScriptDraft } from '#shared/studio';
-import StudioAudioLane from '~/components/editor/StudioAudioLane.vue';
-import CopyStoryboard from '~/components/editor/CopyStoryboard.vue';
+import StudioScript from '~/components/editor/storyboard/StudioScript.vue';
+import StudioAudioLane from '~/components/editor/timeline/StudioAudioLane.vue';
+import CopyStoryboard from '~/components/editor/storyboard/CopyStoryboard.vue';
 import { useAudioEditor } from '~/composables/editor/useAudioEditor';
 import { useMobileFields } from '~/composables/editor/useMobileFields';
-import StudioExportReview from './StudioExportReview.vue';
+import StudioExportReview from '~/components/editor/export/StudioExportReview.vue';
 import { usePictureTimeline } from '~/composables/editor/usePictureTimeline';
 import { usePictureStills } from '~/composables/editor/usePictureStills';
-import { isAudioFile } from '~/utils/mediaUpload';
+import { isAudioFile } from '~/utils/editor/mediaUpload';
 import { useStoryboardDraft } from '~/composables/editor/useStoryboardDraft';
 import { useEditorShortcuts } from '~/composables/editor/useEditorShortcuts';
 import { useTimelineDrag } from '~/composables/editor/useTimelineDrag';
-import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
-import { timelineScriptSegments } from '#shared/studio-timeline';
+import { EDITOR_FPS as fps } from '#shared/studio-audio';
+import { useEditorPlayhead } from '~/composables/editor/useEditorPlayhead';
 import { frameTimecode } from '~/utils/editor/frameTimecode';
 import { action } from '~/utils/editor/studioStyles';
 import { useStudioVersions } from '~/composables/editor/useStudioVersions';
 import { useStudioPlayback } from '~/composables/editor/useStudioPlayback';
 import { useStudioVisuals } from '~/composables/editor/useStudioVisuals';
 import { useStudioTimeline } from '~/composables/editor/useStudioTimeline';
-import StudioViewer from './StudioViewer.vue';
-import StudioTimelinePane from './StudioTimelinePane.vue';
+import StudioViewer from '~/components/editor/viewer/StudioViewer.vue';
+import StudioTimelinePane from '~/components/editor/timeline/StudioTimelinePane.vue';
 import type { StudioEditorProps, MediaTab } from '~/types/studioEditor';
 import { useStudioGeneration } from '~/composables/editor/useStudioGeneration';
-import StudioGenerationPanel from './StudioGenerationPanel.vue';
-import StudioSourceAudio from './StudioSourceAudio.vue';
-import StudioStoryboardTracks from './StudioStoryboardTracks.vue';
-import StudioMediaPane from './StudioMediaPane.vue';
-import StudioExportActions from './StudioExportActions.vue';
+import StudioGenerationPanel from '~/components/editor/generation/StudioGenerationPanel.vue';
+import StudioSourceAudio from '~/components/editor/timeline/StudioSourceAudio.vue';
+import StudioStoryboardTracks from '~/components/editor/timeline/StudioStoryboardTracks.vue';
+import StudioMediaPane from '~/components/editor/media/StudioMediaPane.vue';
+import StudioExportActions from '~/components/editor/export/StudioExportActions.vue';
 const panel =
   'flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl bg-(--edit-panel)';
 
@@ -66,7 +70,6 @@ const {
   draft,
   storyboardDirty,
   storyboardOrder,
-  sourceTime,
   previewTime,
   conflicts,
   recovered
@@ -132,17 +135,6 @@ const generation = useStudioGeneration(
 const { audioRecoverable, busy, videoPlan, editable, generatedMusic, lyrics } =
   generation;
 
-const storyboardTime = computed(() => sourceTime(time.value));
-const active = computed(() => {
-  return (
-    sourceCutIndex.value ??
-    Math.max(
-      0,
-      cuts.value.findLastIndex((cut) => cut.startSecond <= storyboardTime.value)
-    )
-  );
-});
-
 const pictureTimeline = usePictureTimeline(() => timelineEndpoint.value);
 const scrub = useTimelineDrag();
 const playback = useStudioPlayback(
@@ -160,7 +152,6 @@ const {
   previewScript,
   canPreview,
   recordedSound,
-  currentPicture,
   preparingPicture,
   pictureSignature,
   seek,
@@ -201,14 +192,18 @@ const {
   exporting,
   downloadEdit
 } = timeline;
+const { captionChanged, captionVisible, captionTrack, downloadCaptions } =
+  captions;
+
 const {
-  captionChanged,
-  captionPreview,
-  captionVisible,
-  captionTrack,
-  captionsEnabled,
-  downloadCaptions
-} = captions;
+  storyboardTime,
+  active,
+  scriptSegments,
+  activeSegment,
+  previewPhoto,
+  caption,
+  snapTargets
+} = useEditorPlayhead(props, storyboard, photos, playback, timeline, preparing);
 
 const visuals = useStudioVisuals(timeline, playback, timelineEndpoint, () => {
   mediaTab.value = 'visual';
@@ -268,34 +263,6 @@ function inspectLayoutAt(frame: number) {
   seek(frame / fps);
 }
 
-const sourceCutIndex = computed(() => {
-  const source = currentPicture.value?.sourceFrame;
-  if (source === undefined || !pictureTimeline.view) return undefined;
-  const index = pictureTimeline.view.sourceCuts.findIndex(
-    (cut) => cut.startFrame <= source && source < cut.endFrame
-  );
-  return index >= 0 ? index : undefined;
-});
-const scriptSegments = computed(() => {
-  const clips = pictureTimeline.draft?.clips;
-  const sources = pictureTimeline.view?.sourceCuts;
-  if (
-    !clips?.length ||
-    !sources ||
-    sources.length !== cuts.value.length ||
-    props.view.scriptEditable ||
-    (!pictureTimeline.reordered && clips.length === sources.length)
-  )
-    return undefined;
-  return timelineScriptSegments(clips, sources);
-});
-const activeSegment = computed(() => {
-  const frame = Math.min(audioFrame.value, TOTAL_FRAMES - 1);
-  return scriptSegments.value?.findIndex(
-    (segment) => segment.startFrame <= frame && frame < segment.endFrame
-  );
-});
-
 function openCaptionEditor() {
   mediaTab.value = 'caption';
   historyTrack.value = 'picture';
@@ -319,29 +286,7 @@ function editScriptCaption(index: number) {
   editDraft({ kind: 'cut', values: cut, revision: props.view.scriptRevision });
 }
 
-const caption = computed(() => {
-  if (previewScript.value) {
-    const cut = cuts.value[previewPhoto.value];
-    const edit = draft.value;
-    return edit?.kind === 'cut' && edit.values.startSecond === cut?.startSecond
-      ? edit.values.title
-      : cut?.title;
-  }
-  return (captionsEnabled.value ? captionPreview.value : []).find(
-    (cue) =>
-      cue.startFrame <= audioFrame.value && audioFrame.value < cue.endFrame
-  )?.text;
-});
-
 const draggingTimelineMedia = shallowRef(false);
-
-const snapTargets = computed(() => [
-  ...(pictureTimeline.view
-    ? pictureTimeline.positions.map(({ startFrame }) => startFrame)
-    : cuts.value.map((cut) => Math.round(previewTime(cut.startSecond) * fps))),
-  ...(pictureTimeline.draft?.markers.map((marker) => marker.frame) ?? []),
-  TOTAL_FRAMES
-]);
 
 function switchMobileTool(tool: MobileTool) {
   mobileTool.value = tool;
@@ -381,15 +326,6 @@ watch(pictureSignature, () => {
   chosenMedia.value = null;
   seek(time.value);
 });
-
-const firstReadyPhoto = computed(() =>
-  preparing.value && time.value === 0 && !hasPhoto(active.value)
-    ? cuts.value.findIndex((_, index) => hasPhoto(index))
-    : -1
-);
-const previewPhoto = computed(() =>
-  firstReadyPhoto.value >= 0 ? firstReadyPhoto.value : active.value
-);
 
 async function saveCurrentScript(
   next: Script,

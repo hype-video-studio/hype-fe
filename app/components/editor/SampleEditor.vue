@@ -14,7 +14,7 @@ import {
 } from '@lucide/vue';
 import { TOTAL_SECONDS as duration } from '#shared/studio';
 import { EDITOR_FPS as fps } from '#shared/studio-audio';
-import PlaybackControls from './PlaybackControls.vue';
+import PlaybackControls from '~/components/editor/viewer/PlaybackControls.vue';
 
 const name = 'osaka_30s_wind';
 const mediaFiles = [

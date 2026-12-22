@@ -1,3 +1,4 @@
+import { deviceJson } from '~/utils/device/request';
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import {
   canInstall,
@@ -37,21 +38,12 @@ export function useModelInstall(onInstalled: () => void) {
   let sequence = 0;
   const lifetime = new AbortController();
 
-  async function send<T>(path: string, body?: object): Promise<T> {
-    const res = await fetch(endpoint + path, {
-      method: body ? 'POST' : 'GET',
-      mode: 'same-origin',
-      credentials: 'same-origin',
-      redirect: 'error',
-      cache: 'no-store',
-      signal: AbortSignal.any([lifetime.signal, AbortSignal.timeout(20000)]),
-      headers: body
-        ? { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf }
-        : undefined,
-      body: body ? JSON.stringify(body) : undefined
-    });
-    if (!res.ok) throw res.status;
-    return await res.json();
+  function send<T>(path: string, body?: object) {
+    return deviceJson<T>(
+      endpoint + path,
+      AbortSignal.any([lifetime.signal, AbortSignal.timeout(20000)]),
+      body ? { csrf, body } : undefined
+    );
   }
   function follow(next: InstallJob | null) {
     clearTimeout(timer);

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { deviceJson } from '~/utils/device/request';
 import {
   computed,
   nextTick,
@@ -173,15 +174,10 @@ async function probe() {
   const signal = request.signal;
   probing.value = true;
   try {
-    const response = await fetch('/api/studio/device/wan', {
-      mode: 'same-origin',
-      credentials: 'same-origin',
-      cache: 'no-store',
-      redirect: 'error',
+    const data = await deviceJson<NativeMachine>(
+      '/api/studio/device/wan',
       signal
-    });
-    if (!response.ok) throw response.status;
-    const data = (await response.json()) as NativeMachine;
+    );
     if (!signal.aborted) device.value = data;
   } catch {
     /* Browser models are independent of the optional local video runner. */
