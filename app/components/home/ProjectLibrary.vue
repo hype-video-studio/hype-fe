@@ -20,12 +20,7 @@ import {
   X
 } from '@lucide/vue';
 import type { RecentFlow, RecentResult } from '#shared/types/recent';
-import {
-  studioEditorHref,
-  studioUrl,
-  studioPending,
-  type StudioView
-} from '#shared/studio';
+import { studioEditorHref, studioUrl } from '#shared/studio';
 import HypeCardLogo from './HypeCardLogo.vue';
 import TrashReview from './TrashReview.vue';
 import { useProjectSelection } from '~/composables/home/useProjectSelection';
@@ -43,23 +38,19 @@ const props = withDefaults(
 const {
   public: { apiBaseUrl }
 } = useRuntimeConfig();
-const statusLabels: Record<NonNullable<StudioView['status']>, string> = {
-  SCRIPT_PENDING: '대본 준비 중',
-  SCRIPT_FAILED: '대본 다시 시도',
-  REVIEW: '대본 검토',
-  VIDEO_PENDING: '영상 생성 중',
-  VIDEO_FAILED: '영상 다시 시도',
-  VIDEO_UNCERTAIN: '영상 확인 필요',
-  COMPLETE: '영상 완성'
-};
 const target = (item: RecentFlow) =>
   item.status
     ? studioEditorHref(item.id)
     : '/flow/' + encodeURIComponent(item.id);
-const cover = (item: RecentFlow) =>
-  item.coverCutIndex === null
-    ? null
-    : studioUrl(item.id, apiBaseUrl) + '/photos/' + item.coverCutIndex;
+function fallbackCover(event: Event, item: RecentFlow) {
+  const image = event.currentTarget as HTMLImageElement;
+  if (item.coverCutIndex != null && image.src.endsWith('/video/thumbnail')) {
+    image.src =
+      studioUrl(item.id, apiBaseUrl) + '/photos/' + item.coverCutIndex;
+  } else {
+    image.hidden = true;
+  }
+}
 const trash = ref(props.initialTrash),
   search = ref(''),
   page = ref(props.initialPage),
@@ -75,8 +66,16 @@ function recentHref(number: number, showTrash = trash.value) {
   if (showTrash) query.set('trash', '1');
   return `/${query.size ? '?' + query : ''}#recent-hype-title`;
 }
-const items = computed(() =>
-  data.value.kind === 'ready' ? data.value.items : []
+const items = computed(() => {
+  if (data.value.kind !== 'ready') return [];
+  return trash.value
+    ? data.value.items
+    : data.value.items.filter((item) => item.status === 'COMPLETE');
+});
+const shouldRefresh = computed(
+  () =>
+    data.value.kind === 'error' ||
+    (data.value.kind === 'ready' && data.value.hasPendingVideo === true)
 );
 const review = ref<InstanceType<typeof TrashReview>>();
 const {
@@ -188,21 +187,13 @@ onUnmounted(() => {
 });
 useVisiblePolling(
   () =>
-    !trash.value &&
-    !loading.value &&
-    (data.value.kind === 'error' ||
-      items.value.some((i) => studioPending(i.status)))
-      ? page.value
-      : null,
+    !trash.value && !loading.value && shouldRefresh.value ? page.value : null,
   {
     initialDelay: 3500,
     interval: 5000,
     async poll() {
       await refresh(true);
-      return (
-        data.value.kind === 'error' ||
-        items.value.some((i) => studioPending(i.status))
-      );
+      return shouldRefresh.value;
     }
   }
 );
@@ -450,7 +441,7 @@ onMounted(() => {
               ? item.title + ' #' + item.id.slice(0, 8) + ' 선택'
               : undefined
           "
-          :title="item.title + ' · ' + modified(item)"
+          :title="trash ? item.title + ' · ' + modified(item) : item.title"
           class="group relative isolate flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-2xl bg-black p-4 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3182f6] sm:p-6"
           :class="
             trash
@@ -469,24 +460,22 @@ onMounted(() => {
         >
           <HypeCardLogo />
           <img
-            v-if="!trash && cover(item)"
+            v-if="!trash"
+            :key="item.modifiedAt ?? item.id"
             alt=""
-            :src="cover(item)!"
+            :src="studioUrl(item.id, apiBaseUrl) + '/video/thumbnail'"
             loading="lazy"
             class="absolute inset-0 size-full object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105"
-            @error="($event.currentTarget as HTMLImageElement).hidden = true"
+            @error="fallbackCover($event, item)"
           />
           <div
             class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/95 via-black/75 to-transparent px-3 pt-8 pb-3 text-white sm:px-4"
           >
-            <span class="flex items-center gap-x-2 text-xs text-white/90">
-              <span class="shrink-0">{{
-                trash
-                  ? '복원하기'
-                  : item.status
-                    ? statusLabels[item.status]
-                    : '소재 선택'
-              }}</span>
+            <span
+              v-if="trash"
+              class="mb-1 flex items-center gap-x-2 text-xs text-white/90"
+            >
+              <span class="shrink-0">복원하기</span>
               <span
                 v-if="duplicateTitles.has(item.title)"
                 class="shrink-0 text-white"
@@ -499,7 +488,7 @@ onMounted(() => {
               >
             </span>
             <span
-              class="mt-1 line-clamp-2 text-sm font-semibold break-keep wrap-anywhere"
+              class="line-clamp-2 text-sm font-semibold break-keep wrap-anywhere"
               >{{ item.title }}</span
             >
           </div>
@@ -516,42 +505,22 @@ onMounted(() => {
             <Check v-if="selected.has(item.id)" :size="19" :stroke-width="3" />
           </span>
         </component>
-        <div
+        <button
           v-if="!trash && !selectionMode"
-          class="absolute top-2 right-2 z-10 flex gap-1"
+          type="button"
+          class="absolute top-2 right-2 z-10 inline-grid size-10 place-items-center rounded-lg bg-black/70 text-white shadow-sm hover:bg-black/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3182f6]"
+          :aria-label="
+            item.title +
+            (duplicateTitles.has(item.title)
+              ? ' #' + item.id.slice(0, 4)
+              : '') +
+            ' 작업 관리'
+          "
+          @click="manage(item, 'menu')"
+          aria-haspopup="dialog"
         >
-          <button
-            type="button"
-            class="inline-grid size-10 place-items-center rounded-lg bg-black/70 text-white shadow-sm hover:bg-black/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3182f6]"
-            :aria-label="
-              item.title +
-              (duplicateTitles.has(item.title)
-                ? ' #' + item.id.slice(0, 4)
-                : '') +
-              ' 작업 관리'
-            "
-            @click="manage(item, 'menu')"
-            aria-haspopup="dialog"
-          >
-            <Ellipsis :size="19" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            class="inline-grid size-10 place-items-center rounded-lg bg-black/70 text-white shadow-sm hover:bg-black/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3182f6] disabled:opacity-50"
-            :aria-label="
-              item.title +
-              (duplicateTitles.has(item.title)
-                ? ' #' + item.id.slice(0, 4)
-                : '') +
-              ' 휴지통으로 이동'
-            "
-            :disabled="!canSelect(item)"
-            aria-haspopup="dialog"
-            @click="moveToTrash(item)"
-          >
-            <Trash2 :size="17" aria-hidden="true" />
-          </button>
-        </div>
+          <Ellipsis :size="19" aria-hidden="true" />
+        </button>
       </li>
     </ul>
     <nav
@@ -595,9 +564,10 @@ onMounted(() => {
         </div>
         <div class="mb-4 flex items-center gap-3">
           <img
-            v-if="!trash && cover(current)"
+            v-if="!trash"
             alt=""
-            :src="cover(current)!"
+            :src="studioUrl(current.id, apiBaseUrl) + '/video/thumbnail'"
+            @error="fallbackCover($event, current)"
             class="h-16 w-20 rounded-lg object-cover"
           />
           <div>

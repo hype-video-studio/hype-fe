@@ -64,19 +64,52 @@ function renderLibrary(
 it('keeps selection on recent projects and emptying on the trash page with no approval by default', async () => {
   const initial: RecentResult = {
     kind: 'ready',
-    items: [project],
+    items: [{ ...project, status: 'COMPLETE' }],
     hasMore: false
   };
   const recent = await renderLibrary(initial, false);
+  expect(recent).not.toContain('소재 선택');
+  expect(recent).not.toContain('<time');
+  expect(recent).toContain('title="경주 야경"');
   expect(recent).toContain('여러 개 선택');
   expect(recent).not.toContain('휴지통 비우기');
-  expect(recent).toContain('/flow/' + project.id);
-  expect(recent).toContain('aria-label="경주 야경 휴지통으로 이동"');
+  expect(recent).toContain('/edit?flow=' + project.id);
+  expect(recent).toContain(
+    '/api/flows/' + project.id + '/studio/video/thumbnail'
+  );
+  expect(recent).toContain('aria-label="경주 야경 작업 관리"');
+  expect(recent).not.toContain('aria-label="경주 야경 휴지통으로 이동"');
   const trash = await renderLibrary(initial, true);
   expect(trash).toContain('휴지통 비우기');
   expect(trash).toContain('복원하기');
+  expect(trash).toContain('<time');
   expect(trash).not.toContain('여러 개 선택');
   expect(trash).not.toContain('영구 삭제');
+});
+
+it('shows only completed videos in recent cards', async () => {
+  const html = await renderLibrary(
+    {
+      kind: 'ready',
+      items: [
+        project,
+        { ...project, title: '미완성', status: 'VIDEO_FAILED' },
+        { ...project, title: '생성중', status: 'VIDEO_PENDING' },
+        {
+          ...project,
+          id: '12345678-e252-4628-bddd-cb4de385d003',
+          status: 'COMPLETE'
+        }
+      ],
+      hasMore: false
+    },
+    false
+  );
+  expect(html).not.toContain(project.id);
+  expect(html).toContain('12345678-e252-4628-bddd-cb4de385d003');
+  expect(html).not.toMatch(
+    /미완성|생성중|영상 생성 중|영상 완성|>#54d0<|>#1234<|<time/
+  );
 });
 
 it('shows the signed-out placeholder and skips project actions', async () => {
@@ -90,7 +123,7 @@ it('shows the signed-out placeholder and skips project actions', async () => {
 it('uses shareable page links and keeps trash pagination in the trash', async () => {
   const initial: RecentResult = {
     kind: 'ready',
-    items: [project],
+    items: [{ ...project, status: 'COMPLETE' }],
     hasMore: true
   };
   const first = await renderLibrary(initial, false);

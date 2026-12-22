@@ -9,4 +9,9 @@ export type RecentFlow = {
 
 export type RecentResult =
   | { kind: 'login' | 'error' }
-  | { kind: 'ready'; items: RecentFlow[]; hasMore: boolean };
+  | {
+      kind: 'ready';
+      items: RecentFlow[];
+      hasMore: boolean;
+      hasPendingVideo?: boolean;
+    };
