@@ -196,7 +196,8 @@ export function useEditTools(
       const asset = added?.[0];
       if (!asset)
         throw Error(
-          audio.error || '음성을 추가하지 못했어요. 음악 탭을 확인해 주세요.'
+          audio.error ||
+            '음성을 추가하지 못했어요. 타임라인의 음악 트랙을 확인해 주세요.'
         );
       if (review.value !== editing || !preview) return;
       const next = actions.map((a) =>

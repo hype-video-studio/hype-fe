@@ -144,33 +144,15 @@ const tabs = computed(() => {
   if (pictureTimeline.view || referenceMediaAvailable.value)
     result.push({
       id: 'cut',
-      label: props.storyboardAvailable ? '사진' : '컷'
+      label: detail.value ? '장면' : props.storyboardAvailable ? '사진' : '컷'
     });
-  if (audioEditor.available) result.push({ id: 'audio', label: '음악' });
-  if (props.captionTools) result.push({ id: 'caption', label: '자막 편집' });
+  if (!detail.value && audioEditor.available)
+    result.push({ id: 'audio', label: '음악' });
+  if (!detail.value && props.captionTools)
+    result.push({ id: 'caption', label: '자막 편집' });
   if (pictureTimeline.view) result.push({ id: 'visual', label: '내 미디어' });
-  if (detail.value) {
-    const names = {
-      cut: '장면',
-      audio: '음악',
-      caption: '자막',
-      visual: '내 미디어',
-      video: '영상'
-    };
-    return result
-      .filter((t) =>
-        props.toolsHost
-          ? t.id !== 'cut' && t.id !== 'video'
-          : t.id !== 'video' || mediaSegments.value?.length
-      )
-      .filter(
-        (t) =>
-          props.toolsHost ||
-          props.desktop ||
-          !['caption', 'audio'].includes(t.id)
-      )
-      .map((t) => ({ ...t, label: names[t.id] }));
-  }
+  if (detail.value && !mediaSegments.value?.length)
+    return result.filter((tab) => tab.id !== 'video');
   return result;
 });
 function selectTab(tab: MediaTab) {
@@ -184,7 +166,7 @@ function selectTab(tab: MediaTab) {
 }
 const failedThumbnails = shallowRef<Set<string>>(new Set());
 const showAudioMedia = computed(
-  () => audioEditor.available && mediaTab.value === 'audio'
+  () => !detail.value && audioEditor.available && mediaTab.value === 'audio'
 );
 const showPictureMedia = computed(
   () =>
@@ -331,16 +313,19 @@ function dragVisualMedia(event: DragEvent, index: number) {
 </script>
 <template>
   <Teleport
-    v-if="!detail || !desktop || toolsOpen || mediaTab !== 'cut'"
+    v-if="!detail || !desktop || toolsOpen"
     :to="toolsHost ?? 'body'"
     :disabled="!toolsHost"
   >
     <div
-      v-if="!detail || versions.length"
+      v-if="!detail || toolsHost || versions.length"
       class="flex shrink-0 flex-wrap items-center justify-between gap-x-1 px-4"
     >
-      <h2 class="flex h-11 items-center gap-2 text-xs font-semibold">
-        <FolderOpen :size="15" /> 미디어
+      <h2
+        class="flex items-center gap-2 font-semibold"
+        :class="toolsHost ? 'h-12 text-sm' : 'h-11 text-xs'"
+      >
+        <FolderOpen :size="15" /> {{ toolsHost ? '내 미디어' : '미디어' }}
       </h2>
       <select
         v-if="versions.length > 0"
@@ -371,9 +356,7 @@ function dragVisualMedia(event: DragEvent, index: number) {
       </select>
     </div>
     <div
-      v-if="
-        audioEditor.available || pictureTimeline.view || referenceMediaAvailable
-      "
+      v-if="!toolsHost && tabs.length > 1"
       role="group"
       aria-label="미디어 종류"
       class="mb-2 flex shrink-0 flex-wrap gap-x-1 border-b border-(--edit-separator) px-2 text-xs whitespace-nowrap"
@@ -401,7 +384,7 @@ function dragVisualMedia(event: DragEvent, index: number) {
       </button>
     </div>
     <div
-      v-if="!desktop && mobileTool === 'audio'"
+      v-if="!detail && !desktop && mobileTool === 'audio'"
       data-mobile-music
       class="mx-3 mb-3 max-h-[54%] shrink-0 overflow-auto border-b border-white/10 pb-2"
     >
@@ -435,7 +418,7 @@ function dragVisualMedia(event: DragEvent, index: number) {
       "
     />
     <StudioScriptCaptions
-      v-else-if="mediaTab === 'caption' && scriptCaptions"
+      v-else-if="!detail && mediaTab === 'caption' && scriptCaptions"
       :cuts="cuts"
       :order="storyboardOrder"
       :active="active"
@@ -445,7 +428,7 @@ function dragVisualMedia(event: DragEvent, index: number) {
       @edit="emit('editScriptCaption', $event)"
     />
     <StudioCaptionMedia
-      v-else-if="mediaTab === 'caption' && pictureTimeline.view"
+      v-else-if="!detail && mediaTab === 'caption' && pictureTimeline.view"
       :key="timelineEndpoint ?? ''"
       v-model:draft="captionForm"
       :apply="applyCaption"
@@ -483,11 +466,7 @@ function dragVisualMedia(event: DragEvent, index: number) {
       v-else-if="toolsHost && toolsOpen"
       class="px-4 py-3 text-sm text-(--edit-secondary)"
     >
-      {{
-        pictureTimeline.error ||
-        audioEditor.error ||
-        '편집 도구를 불러오고 있어요.'
-      }}
+      {{ pictureTimeline.error || '미디어를 불러오고 있어요.' }}
     </p>
     <StudioMediaList
       v-else-if="

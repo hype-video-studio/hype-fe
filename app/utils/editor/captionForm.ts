@@ -5,11 +5,13 @@ import {
 } from '#shared/studio-audio';
 import {
   normalizeCaptionTrack,
+  parseCaptionFile,
   type CaptionCue
 } from '#shared/studio-timeline';
 
 export type CaptionForm = {
   source: CaptionCue | null;
+  split?: boolean;
   start: number | '';
   end: number | '';
   text: string;
@@ -26,6 +28,7 @@ export function readForm(raw: string | null): CaptionForm | null {
     if (
       !v ||
       typeof v.text !== 'string' ||
+      (v.split != null && typeof v.split !== 'boolean') ||
       v.text.length > 300 ||
       ![v.start, v.end].every((n) => n === '' || Number.isFinite(n))
     )
@@ -51,6 +54,9 @@ export function replaceCue(
   return normalizeCaptionTrack(
     [
       ...track.filter((cue) => !sameCue(cue, source)),
+      ...(form.split && source
+        ? [{ ...source, endFrame: Math.round(Number(start) * EDITOR_FPS) }]
+        : []),
       {
         startFrame: Math.round(Number(start) * EDITOR_FPS),
         endFrame: Math.round(Number(end) * EDITOR_FPS),
@@ -92,4 +98,10 @@ export function insertionAt(
     start,
     end: Math.min(start + 2 * EDITOR_FPS, next?.startFrame ?? frames)
   };
+}
+
+export async function readCaptionFile(file: File, frames: number) {
+  if (!/\.(vtt|srt)$/i.test(file.name) || file.size > 128_000)
+    throw Error('128KB 이하의 SRT 또는 VTT 파일을 선택해 주세요.');
+  return parseCaptionFile(await file.text(), frames);
 }

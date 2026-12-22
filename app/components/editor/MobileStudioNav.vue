@@ -43,20 +43,22 @@ const items = computed(
         key: 'timeline',
         icon: GalleryHorizontalEnd,
         label: '타임라인',
-        dirty: props.dirtyPicture
+        dirty:
+          props.dirtyPicture ||
+          (props.conversation && (props.dirtyCaption || props.dirtyMusic))
       },
       {
         key: 'caption',
         icon: Captions,
         label: '자막',
-        hide: !props.captions,
+        hide: !props.captions || props.conversation,
         dirty: props.dirtyCaption
       },
       {
         key: 'audio',
         icon: Music2,
         label: '음악',
-        hide: !props.audio,
+        hide: !props.audio || props.conversation,
         dirty: props.dirtyMusic
       },
       { key: 'media', icon: Film, label: '미디어' }

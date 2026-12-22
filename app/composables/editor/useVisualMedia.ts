@@ -33,6 +33,7 @@ export function useVisualMedia(
     const url = endpoint();
     const request = resource.signal;
     if (!url || request.aborted || uploading.value || loading.value) return;
+    let added: VisualAsset | undefined;
     uploading.value = true;
     error.value = '';
     try {
@@ -43,10 +44,14 @@ export function useVisualMedia(
         assets.value.length,
         request,
         (asset) => {
+          added = asset;
           assets.value = [...assets.value, asset];
         }
       );
-      if (!request.aborted) error.value = failure;
+      if (!request.aborted) {
+        error.value = failure;
+        return added;
+      }
     } finally {
       if (!request.aborted) uploading.value = false;
     }

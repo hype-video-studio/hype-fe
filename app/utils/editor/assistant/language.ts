@@ -376,9 +376,7 @@ function clause(
     );
     if (audible) edits.push(...musicEdit(s + '낮춰', ctx, range));
     if (!edits.length)
-      throw Error(
-        '현장음이 켜져 있고 이 구간에서 들리는 배경음악은 없어요. 음악 탭에서 원본 소리를 확인해 주세요.'
-      );
+      throw Error('현장음이 켜져 있고 이 구간에서 들리는 배경음악은 없어요.');
     return edits;
   }
   if (/(?:내|나)레이션|더빙/.test(s)) {

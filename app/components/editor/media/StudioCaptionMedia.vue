@@ -6,13 +6,13 @@ import type { SoundSource } from '~/utils/device/audio';
 import { computed, ref, nextTick, watchPostEffect } from 'vue';
 import {
   insertionAt,
+  readCaptionFile,
   sameCue,
   type CaptionForm
 } from '~/utils/editor/captionForm';
 import { EDITOR_FPS } from '#shared/studio-audio';
 import {
   CAPTION_MEDIA_DRAG,
-  parseCaptionFile,
   type CaptionDrag,
   type CaptionCue
 } from '#shared/studio-timeline';
@@ -126,10 +126,7 @@ async function importFile(event: Event) {
   if (!file || props.busy) return;
   error.value = '';
   try {
-    if (!/\.(vtt|srt)$/i.test(file.name) || file.size > 128_000) {
-      throw Error('128KB 이하의 SRT 또는 VTT 파일을 선택해 주세요.');
-    }
-    emit('change', parseCaptionFile(await file.text(), trackFrames.value));
+    emit('change', await readCaptionFile(file, trackFrames.value));
     showImport.value = false;
   } catch (cause) {
     error.value = (cause as Error).message;

@@ -140,20 +140,16 @@ function toggleTools() {
     folderButton.value?.focus({ preventScroll: true });
     return;
   }
-  if (mediaTab.value === 'cut' || mediaTab.value === 'video')
-    mediaTab.value = audioEditor.available ? 'audio' : 'caption';
+  mediaTab.value = 'visual';
   toolsOpen.value = true;
 }
 function selectMediaTool(tab: MediaTab) {
   mediaTab.value = tab;
-  if (detail.value && desktop.value && tab !== 'cut') toolsOpen.value = true;
+  if (detail.value && desktop.value && tab === 'visual') toolsOpen.value = true;
 }
 
 const showAudioMedia = computed(
-  () =>
-    audioEditor.available &&
-    mediaTab.value === 'audio' &&
-    (!detail.value || !desktop.value || toolsOpen.value)
+  () => !detail.value && audioEditor.available && mediaTab.value === 'audio'
 );
 
 watch(
@@ -399,6 +395,7 @@ function inspectLayoutAt(frame: number) {
 }
 
 function openCaptionEditor() {
+  if (detail.value) return void openTrack('caption');
   selectMediaTool('caption');
   historyTrack.value = 'picture';
   captionVisible.value = true;
@@ -444,21 +441,24 @@ watch(mediaTab, (tab) => {
 const timelinePanel = shallowRef<InstanceType<
   typeof StudioTimelinePane
 > | null>(null);
+async function openTrack(kind: 'music' | 'caption') {
+  if (toolsOpen.value) toggleTools();
+  if (!desktop.value) switchMobileTool('timeline');
+  await nextTick();
+  await timelinePanel.value?.openTrack(kind);
+}
 function chatTool(tool: Control) {
   if (tool === 'script') tool = 'cut';
   switch (tool) {
     case 'audio':
+    case 'caption':
+      void openTrack(tool === 'audio' ? 'music' : 'caption');
+      break;
     case 'cut':
     case 'visual':
-    case 'caption':
-      if (tool === 'caption') openCaptionEditor();
-      else {
-        if (tool !== 'cut' || !desktop.value) selectMediaTool(tool);
-        historyTrack.value = tool === 'audio' ? 'audio' : 'picture';
-        if (!desktop.value)
-          switchMobileTool(tool === 'audio' ? 'audio' : 'media');
-        if (tool === 'audio') void revealAudioTrack();
-      }
+      if (tool !== 'cut' || !desktop.value) selectMediaTool(tool);
+      historyTrack.value = 'picture';
+      if (!desktop.value) switchMobileTool('media');
       break;
     case 'guidesOn':
     case 'guidesOff':
@@ -637,7 +637,12 @@ function keepFileDropInWorkspace(event: DragEvent) {
 }
 
 async function dropMediaFiles(event: DragEvent) {
-  if (!event.dataTransfer?.files.length || timelineBusy.value) return;
+  if (
+    !event.dataTransfer?.files.length ||
+    timelineBusy.value ||
+    reviewing.value
+  )
+    return;
   event.preventDefault();
   const endpoint = props.url;
   const files = Array.from(event.dataTransfer.files);
@@ -651,7 +656,17 @@ async function dropMediaFiles(event: DragEvent) {
     await uploadVisuals(visual);
   }
   if (endpoint !== props.url || !audioEditor.ready) return;
-  const tracks = canImportVisual ? audio : files;
+  const tracks = detail.value || canImportVisual ? audio : files;
+  if (detail.value && tracks.length) {
+    const frame = audioFrame.value;
+    const added = await audioEditor.upload(tracks);
+    if (endpoint !== props.url) return;
+    const clip = added?.length === 1 && audioEditor.place(added[0]!.id, frame);
+    if (!clip) return openTrack('music');
+    selectedAudio.value = clip;
+    historyTrack.value = 'audio';
+    return revealAudioTrack(clip);
+  }
   if (tracks.length) {
     if (!canImportVisual || !visual.length) {
       selectMediaTool('audio');
@@ -825,7 +840,7 @@ async function dropMediaFiles(event: DragEvent) {
             aria-label="편집 도구 폴더"
             aria-controls="editor-media-tools"
             :aria-expanded="toolsOpen"
-            :title="toolsOpen ? '편집 도구 닫기' : '음악, 자막, 내 미디어 열기'"
+            :title="toolsOpen ? '내 미디어 닫기' : '내 미디어 열기'"
             class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-zinc-300 hover:bg-white/10 focus-visible:outline-system-blue aria-expanded:bg-system-blue/15 aria-expanded:text-system-blue-contrast"
             @click="toggleTools"
           >
@@ -1078,6 +1093,7 @@ async function dropMediaFiles(event: DragEvent) {
         :class="rowHandle"
         label="타임라인 높이" /><Cell
         data-pane="timeline"
+        @drop="detail && dropMediaFiles($event)"
         :column="0"
         :columnSpan="columns.length"
         :row="desktop ? 1 : 2"
@@ -1102,7 +1118,6 @@ async function dropMediaFiles(event: DragEvent) {
           :timeline-thumbnail="timelineThumbnail"
           :strip="strip"
           :snap-targets="snapTargets"
-          @open-captions="openCaptionEditor"
           @clear-selection="
             chosenMedia = null;
             redo = null;
@@ -1121,15 +1136,20 @@ async function dropMediaFiles(event: DragEvent) {
               :active="active"
               :timeline-thumbnail="timelineThumbnail"
               @select-cut="selectScriptCut" /></template
-          ><template #audio="{ snap, targets }">
+          ><template #audio="{ snap, targets, add, volumeTools }">
             <Teleport
               v-if="audioEditor.available"
               :to="mobileMusic ?? 'body'"
               :disabled="desktop || mobileTool !== 'audio' || !mobileMusic"
             >
               <StudioAudioLane
+                :quick="
+                  !!pictureTimeline.view && (desktop || mobileTool !== 'audio')
+                "
+                :volume-tools="volumeTools"
+                @add="add()"
                 :preview="reviewing && !before ? proposal?.audio : undefined"
-                :busy="timelineBusy"
+                :busy="timelineBusy || reviewing"
                 :shared-toolbar="Boolean(pictureTimeline.view)"
                 :media-visible="showAudioMedia"
                 :dragging="draggingAudio"

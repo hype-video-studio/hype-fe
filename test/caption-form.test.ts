@@ -53,3 +53,11 @@ it('names the invalid cue and offending interval', () => {
     replaceCue([cue], { ...form, source: null, start: 2, end: 4 })
   ).toThrow(/1번과 2번.+2~4초/);
 });
+
+it('preserves the first half of a split caption through preview and draft recovery', () => {
+  const restored = readForm(JSON.stringify({ ...form, split: true, start: 2 }));
+  expect(replaceCue([cue], restored!)).toEqual([
+    { ...cue, endFrame: 48 },
+    { ...cue, startFrame: 48, text: '바꾼 문장' }
+  ]);
+});

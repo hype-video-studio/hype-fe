@@ -28,7 +28,6 @@ const { enabled } = ai;
 const style = ref(-1);
 const prompt = ref('');
 const percussion = ref(true);
-const keep = ref(true);
 const synthesizing = ref(false);
 const saving = ref(false);
 const error = ref('');
@@ -129,8 +128,6 @@ function open() {
       ? matchedThemes(prompt.value, [])[0]
       : -1;
   percussion.value = true;
-  keep.value =
-    props.originalLabel !== '원본 배경음악' && props.editor.draft.keepOriginal;
   modal.value?.open();
   if (props.localUrl) void local.open();
   if (enabled.value) void ai.check();
@@ -211,9 +208,7 @@ async function add() {
       return;
     }
     if (room.value) {
-      const original = props.originalLabel
-        ? keep.value
-        : props.editor.draft.keepOriginal;
+      const original = props.editor.draft.keepOriginal;
       const id = props.editor.place(asset.id, 0, 0, {
         keepOriginal: original,
         volume:
@@ -398,25 +393,10 @@ async function add() {
       >
         보관함이 가득 찼어요. 곡은 위에서 파일로 저장할 수 있어요.
       </p>
-      <template v-else-if="room">
-        <label
-          v-if="originalLabel"
-          class="inline-flex min-h-8 cursor-pointer items-center gap-2"
-        >
-          <input
-            v-model="keep"
-            type="checkbox"
-            class="size-4 accent-system-blue"
-            :disabled="saving"
-          />{{ originalLabel }} 함께 재생
-        </label>
-        <p class="text-xs leading-relaxed text-zinc-300">
-          {{ stored ? '보관함의 곡을' : '곡을 보관함에 저장하고' }} 0초부터 빈
-          트랙에 배치해요.{{
-            originalLabel && !keep ? ' 원본 소리는 꺼요.' : ''
-          }}
-        </p>
-      </template>
+      <p v-else-if="room" class="text-xs leading-relaxed text-zinc-300">
+        {{ stored ? '보관함의 곡을' : '곡을 보관함에 저장하고' }} 0초부터 빈
+        트랙에 배치해요.
+      </p>
       <p v-else class="text-xs leading-relaxed text-zinc-300">
         빈 트랙이 없어 보관함에만 저장해요. 나중에 원하는 위치에 추가할 수
         있어요.

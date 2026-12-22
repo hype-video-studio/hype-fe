@@ -59,14 +59,14 @@ export function useStudioVisuals(
       return asset ? [{ layer, asset }] : [];
     })
   );
-  function selectVisual(clip: VisualClip) {
+  function selectVisual(clip: VisualClip, inspect = true) {
     historyTrack.value = 'picture';
-    openVisualEditor();
+    if (inspect) openVisualEditor();
     visualSelection.value = clip.id;
     seek(clip.startFrame / fps);
   }
 
-  function updateVisual(clip: VisualClip) {
+  function updateVisual(clip: VisualClip, inspect = true) {
     if (timelineBusy.value || pictureTimeline.conflict) return;
     const asset = visualMedia.assets.find((item) => item.id === clip.assetId);
     if (!asset) return;
@@ -83,10 +83,15 @@ export function useStudioVisuals(
     }
     visualError.value = '';
     pictureTimeline.edit({ visuals: next });
-    selectVisual(clip);
+    selectVisual(clip, inspect);
   }
 
-  function placeVisualAsset(id: string, layer: VisualLayer, frame?: number) {
+  function placeVisualAsset(
+    id: string,
+    layer: VisualLayer,
+    frame?: number,
+    inspect = true
+  ) {
     const asset = visualMedia.assets.find((item) => item.id === id);
     if (!asset) return;
     const anchor = Math.min(
@@ -111,7 +116,8 @@ export function useStudioVisuals(
         start,
         duration,
         pictureTimeline.draft?.durationFrames
-      )
+      ),
+      inspect
     );
   }
 

@@ -5,6 +5,9 @@ import { useEditorClock } from '~/composables/editor/useEditorClock';
 import { nextTick, shallowRef, computed, watch } from 'vue';
 import { ListVideo, Redo2, Undo2 } from '@lucide/vue';
 import { type MobileTool } from '~/components/editor/MobileStudioNav.vue';
+import TrackAction from './TrackAction.vue';
+import TimelineQuickEdit from './TimelineQuickEdit.vue';
+import QuickCaptionLane from './QuickCaptionLane.vue';
 import StudioPictureLane from './StudioPictureLane.vue';
 import StudioVisualLane from './StudioVisualLane.vue';
 import {
@@ -50,7 +53,7 @@ const props = defineProps<{
   timelineThumbnail: (index: number) => string | undefined;
   snapTargets: number[];
 }>();
-const emit = defineEmits<{ openCaptions: []; clearSelection: [] }>();
+const emit = defineEmits<{ clearSelection: [] }>();
 const { timelineEndpoint, versionQuery, complete } = props.versions;
 const {
   timelineHistory,
@@ -71,8 +74,7 @@ const {
   captionsEnabled: baseEnabled,
   toggleCaptions,
   allowCaptionDrop,
-  dropCaption,
-  startCaptionDrag
+  dropCaption
 } = props.timeline.captions;
 const pictureTimeline = computed(() =>
   props.preview
@@ -82,6 +84,11 @@ const pictureTimeline = computed(() =>
         positions: picturePositions(props.preview.picture.clips)
       }
     : sourceTimeline
+);
+const simple = computed(() => !!pictureTimeline.value.view);
+const quick = shallowRef<InstanceType<typeof TimelineQuickEdit>>();
+const locked = computed(
+  () => !!props.reviewing || timelineBusy.value || sourceTimeline.conflict
 );
 const captionTrack = computed(() => {
   const draft = props.preview?.picture;
@@ -132,6 +139,7 @@ watch(
   [() => props.storyboardScope, timelineEndpoint, () => props.mobileTool, zoom],
   cancelScrub
 );
+const volumeTools = shallowRef<HTMLElement | null>(null);
 const timelineToolbar = shallowRef<HTMLDivElement | null>(null);
 const snap = shallowRef(true);
 async function setTimelineZoom(step: number) {
@@ -146,6 +154,17 @@ async function setTimelineZoom(step: number) {
   );
 }
 defineExpose({
+  openTrack(kind: 'music' | 'caption') {
+    if (locked.value) return;
+    const cue =
+      kind === 'caption'
+        ? captionTrack.value.find(
+            (c) =>
+              c.startFrame <= audioFrame.value && audioFrame.value < c.endFrame
+          )
+        : undefined;
+    return quick.value?.open(kind, cue);
+  },
   setTimelineZoom,
   setSnap(enabled: boolean) {
     snap.value = enabled;
@@ -189,7 +208,7 @@ watch(
   audioFrame,
   (frame, previous) => {
     const viewport = timelineViewport.value;
-    const track = viewport?.firstElementChild;
+    const track = timelineRuler.value;
     if (
       !viewport ||
       !track ||
@@ -200,9 +219,12 @@ watch(
     )
       return;
     const bounds = viewport.getBoundingClientRect();
+    const rail =
+      viewport.querySelector<HTMLElement>('[data-track-action]')?.offsetWidth ??
+      0;
     const lane = track.getBoundingClientRect();
     const x = lane.left + lane.width * (frame / trackFrames.value);
-    if (x >= bounds.left + 8 && x <= bounds.right - 8) return;
+    if (x >= bounds.left + rail + 8 && x <= bounds.right - 8) return;
     // Let users inspect another section by scrolling away during playback.
     const from = lane.left + lane.width * (previous / trackFrames.value);
     if (
@@ -211,7 +233,8 @@ watch(
       (from < bounds.left || from > bounds.right)
     )
       return;
-    viewport.scrollLeft += x - bounds.left - viewport.clientWidth * 0.3;
+    viewport.scrollLeft +=
+      x - bounds.left - rail - (viewport.clientWidth - rail) * 0.3;
   },
   { flush: 'post' }
 );
@@ -221,6 +244,15 @@ function timelineFrame(frame: number) {
 }
 </script>
 <template>
+  <TimelineQuickEdit
+    v-if="simple"
+    :key="timelineEndpoint ?? ''"
+    ref="quick"
+    :timeline="timeline"
+    :playback="playback"
+    :visuals="visuals"
+    :url="url"
+  />
   <header
     class="flex min-h-11 shrink-0 flex-wrap items-center gap-x-1 px-2 text-xs sm:gap-x-2 sm:px-4"
   >
@@ -254,12 +286,19 @@ function timelineFrame(frame: number) {
       <button
         type="button"
         class="rounded border border-(--edit-separator) px-1.5 py-0.5 text-[11px] aria-pressed:text-system-blue-contrast"
+        v-if="!production"
         :aria-pressed="snap"
         @click="snap = !snap"
       >
         스냅
       </button>
     </span>
+    <div
+      v-if="simple"
+      ref="volumeTools"
+      class="ml-2 flex empty:hidden"
+      @focusin="historyTrack = 'audio'"
+    />
     <span class="ml-auto hidden font-normal text-(--edit-secondary) sm:block"
       ><span
         v-if="videoPlan && !complete && !localMode"
@@ -270,7 +309,12 @@ function timelineFrame(frame: number) {
             : undefined
         "
         >생성 예정 {{ videoPlan.segments.length }}건</span
-      ><span class="hidden sm:inline">{{
+      ><span v-if="simple" class="hidden tabular-nums lg:inline"
+        ><span class="text-zinc-100">{{
+          frameTimecode(time).slice(3, 8)
+        }}</span>
+        / {{ frameTimecode(trackSeconds).slice(3, 8) }}</span
+      ><span v-else class="hidden sm:inline">{{
         frameTimecode(trackSeconds)
       }}</span></span
     >
@@ -310,7 +354,7 @@ function timelineFrame(frame: number) {
         </button>
         <button
           type="button"
-          class="min-h-8 rounded px-1.5 text-xs font-medium sm:px-2 text-system-blue-contrast hover:bg-white/10 focus-visible:outline-system-blue disabled:text-(--edit-secondary) disabled:opacity-60"
+          class="min-h-8 cursor-pointer rounded-lg bg-system-blue px-2 text-xs font-semibold text-white hover:brightness-110 focus-visible:outline-system-blue disabled:cursor-default disabled:bg-transparent disabled:text-(--edit-secondary) sm:px-3"
           title="타임라인 편집 저장"
           aria-live="polite"
           :disabled="
@@ -340,190 +384,173 @@ function timelineFrame(frame: number) {
         minWidth: desktop ? zoom * 360 + 'px' : undefined
       }"
     >
-      <div class="relative">
-        <div
-          data-time-scale
-          class="relative flex h-7 justify-between border-b border-(--edit-separator) text-[10px] text-(--edit-secondary)"
-        >
-          <span v-for="(s, i) in rulerMarks" :key="i" class="first:pl-2">{{
-            s
-          }}</span><input
-            ref="timelineRuler"
-            aria-label="타임라인 재생 위치"
-            :aria-valuetext="frameTimecode(time)"
-            type="range"
-            :min="0"
-            :max="trackSeconds"
-            :step="1 / fps"
-            :value="Math.min(time, trackSeconds)"
-            @pointerdown="grabPlayhead($event, false)"
-            @input="seekRuler"
-            class="absolute inset-0 size-full cursor-crosshair touch-pan-y opacity-0 focus-visible:opacity-100"
+      <div
+        class="relative"
+        :class="simple ? '[--rail:4.25rem] sm:[--rail:6.5rem]' : '[--rail:0px]'"
+        :data-simple-tracks="simple || undefined"
+      >
+        <div class="ml-(--rail)">
+          <div
+            data-time-scale
+            class="relative flex h-7 justify-between border-b border-(--edit-separator) text-[10px] text-(--edit-secondary)"
+          >
+            <span v-for="(s, i) in rulerMarks" :key="i" class="first:pl-2">{{
+              s
+            }}</span><input
+              ref="timelineRuler"
+              aria-label="타임라인 재생 위치"
+              :aria-valuetext="frameTimecode(time)"
+              type="range"
+              :min="0"
+              :max="trackSeconds"
+              :step="1 / fps"
+              :value="Math.min(time, trackSeconds)"
+              @pointerdown="grabPlayhead($event, false)"
+              @input="seekRuler"
+              class="absolute inset-0 size-full cursor-crosshair touch-pan-y opacity-0 focus-visible:opacity-100"
+            />
+          </div>
+          <StudioVisualLane
+            v-if="pictureTimeline.view && (overlays.length || draggingVisual)"
+            :clips="overlays"
+            :titles="visualTitles"
+            :scope="timelineEndpoint ?? ''"
+            :selected="visualSelection"
+            :busy="timelineBusy || pictureTimeline.conflict"
+            @select="selectVisual"
+            @remove="removeVisual"
+            @place="(event, frame) => dropVisual(event, 'OVERLAY', frame)"
+            @dragging="draggingVisual = $event"
           />
         </div>
-        <StudioVisualLane
-          v-if="pictureTimeline.view && (overlays.length || draggingVisual)"
-          :clips="overlays"
-          :titles="visualTitles"
-          :scope="timelineEndpoint ?? ''"
-          :selected="visualSelection"
-          :busy="timelineBusy || pictureTimeline.conflict"
-          @select="selectVisual"
-          @remove="removeVisual"
-          @place="(event, frame) => dropVisual(event, 'OVERLAY', frame)"
-          @dragging="draggingVisual = $event"
-        />
-        <StudioPictureLane
-          v-if="pictureTimeline.view"
-          :timeline="pictureTimeline"
-          :production="production"
-          v-model:selected="selectedPicture"
-          :busy="!!preview || timelineBusy"
-          :frame="audioFrame"
-          :strip="strip"
-          :thumbnail="timelineThumbnail"
-          :exact-frame="timelineFrame"
-          :scene-analysis-url="url + '/timeline/scene-changes' + versionQuery"
-          :looping-frame="joinLoop?.frame ?? null"
-          :toolbar-target="timelineToolbar"
-          :scope="timelineEndpoint ?? ''"
-          @review-join="reviewJoin"
-          @focusin="historyTrack = 'picture'"
-          @seek="
-            (frame) => {
-              emit('clearSelection');
-              seek(frame / fps);
-            }
-          "
-          @visual-drop="
-            (event, frame) => dropVisual(event, 'REPLACEMENT', frame)
-          "
-        >
-          <template #visuals>
-            <StudioVisualLane
-              v-if="replacements.length"
-              embedded
-              :clips="replacements"
-              :titles="visualTitles"
-              :scope="timelineEndpoint ?? ''"
-              :selected="visualSelection"
-              :busy="timelineBusy || pictureTimeline.conflict"
-              @select="selectVisual"
-              @remove="removeVisual"
-              @dragging="draggingVisual = $event"
-            />
-          </template>
-        </StudioPictureLane>
-        <p
-          v-else-if="pictureTimeline.error"
-          role="alert"
-          class="mt-1 text-xs text-red-300"
-        >
-          {{ pictureTimeline.error }}
-        </p>
+        <div :class="simple ? 'flex' : 'contents'">
+          <TrackAction
+            v-if="simple"
+            data-track-action
+            kind="video"
+            :disabled="locked || timeline.visualMedia.loading"
+            @click="quick?.open('video')"
+          />
+          <StudioPictureLane
+            class="min-w-0 flex-1"
+            v-if="pictureTimeline.view"
+            :timeline="pictureTimeline"
+            :production="production"
+            v-model:selected="selectedPicture"
+            :busy="!!reviewing || !!preview || timelineBusy"
+            :frame="audioFrame"
+            :strip="strip"
+            :thumbnail="timelineThumbnail"
+            :exact-frame="timelineFrame"
+            :scene-analysis-url="url + '/timeline/scene-changes' + versionQuery"
+            :looping-frame="joinLoop?.frame ?? null"
+            :toolbar-target="timelineToolbar"
+            :scope="timelineEndpoint ?? ''"
+            @review-join="reviewJoin"
+            @focusin="historyTrack = 'picture'"
+            @seek="
+              (frame) => {
+                emit('clearSelection');
+                seek(frame / fps);
+              }
+            "
+            @visual-drop="
+              (event, frame) => dropVisual(event, 'REPLACEMENT', frame)
+            "
+          >
+            <template #visuals>
+              <StudioVisualLane
+                v-if="replacements.length"
+                embedded
+                :clips="replacements"
+                :titles="visualTitles"
+                :scope="timelineEndpoint ?? ''"
+                :selected="visualSelection"
+                :busy="timelineBusy || pictureTimeline.conflict"
+                @select="selectVisual"
+                @remove="removeVisual"
+                @dragging="draggingVisual = $event"
+              />
+            </template>
+          </StudioPictureLane>
+          <p
+            v-else-if="pictureTimeline.error"
+            role="alert"
+            class="mt-1 text-xs text-red-300"
+          >
+            {{ pictureTimeline.error }}
+          </p>
+        </div>
         <section
-          v-if="pictureTimeline.view"
+          v-if="simple"
           aria-label="자막 트랙"
-          class="mt-1"
+          class="mt-1.5 flex items-center"
         >
-          <div class="flex items-center gap-2 px-1 text-[10px]">
-            <button
-              type="button"
-              class="cursor-pointer py-1 hover:underline focus-visible:outline-system-blue"
-              aria-label="자막 편집 열기"
-              @click="emit('openCaptions')"
-            >
-              자막
-            </button>
-            <span class="opacity-60">
-              {{
-                preview
-                  ? captionsEnabled
-                    ? '변경 후'
-                    : '변경 후 · 꺼짐'
-                  : !captionsEnabled
-                    ? '꺼짐'
-                    : pictureTimeline.draft?.captions != null
-                      ? '직접 편집'
-                      : production && !captionTrack.length
-                        ? '없음'
-                        : '자동'
-              }}
-            </span>
-            <button
-              type="button"
-              class="cursor-pointer rounded border border-(--edit-separator) px-1.5 py-0.5 hover:bg-white/10 focus-visible:outline-system-blue disabled:opacity-40"
-              :disabled="!!preview || timelineBusy || pictureTimeline.conflict"
-              @click="toggleCaptions"
-            >
-              {{ captionsEnabled ? '자막 끄기' : '자막 켜기' }}
-            </button>
-          </div>
-          <ol
-            data-caption-lane
-            class="relative h-7 rounded-sm border border-(--edit-separator)"
+          <TrackAction
+            kind="caption"
+            :disabled="locked"
+            @click="quick?.open('caption')"
+          />
+          <QuickCaptionLane
             @dragover="allowCaptionDrop"
             @drop="dropCaption"
-          >
-            <li
-              v-if="production && !captionTrack.length && captionsEnabled"
-              class="h-full"
-            >
-              <button
-                type="button"
-                class="flex h-full w-full cursor-pointer items-center rounded px-2 text-[11px] text-[#cfbfe9] hover:bg-violet-400/10"
-                @click="emit('openCaptions')"
-              >
-                ＋ 자막 추가
-              </button>
-            </li>
-            <li
-              v-for="cue in captionTrack"
-              :key="cue.startFrame"
-              class="absolute inset-y-0"
-              :style="{
-                left: (cue.startFrame / trackFrames) * 100 + '%',
-                width:
-                  ((cue.endFrame - cue.startFrame) / trackFrames) * 100 + '%'
-              }"
-            >
-              <button
-                type="button"
-                class="size-full cursor-pointer truncate rounded-sm border border-(--edit-separator) bg-white/10 px-1 text-left text-[10px] focus-visible:outline-system-blue"
-                :draggable="
-                  !preview && !timelineBusy && !pictureTimeline.conflict
-                "
-                :title="cue.text"
-                :class="{
-                  '!bg-system-blue/20 !border-system-blue/40': !!preview
-                }"
-                @click="seek(cue.startFrame / fps)"
-                @dragstart="startCaptionDrag($event, cue)"
-              >
-                {{ cue.text }}
-              </button>
-            </li>
-          </ol>
+            :cues="captionTrack"
+            :frame="audioFrame"
+            :enabled="captionsEnabled"
+            :disabled="locked"
+            @pause="stopPlayback"
+            @open="quick?.open('caption', $event)"
+            @change="timeline.captions.updateCaptions"
+            @enable="toggleCaptions"
+            @seek="seek($event / fps)"
+          />
         </section>
         <slot />
+        <div
+          v-if="simple && timeline.audioEditor.available"
+          class="mt-1.5 flex items-start"
+        >
+          <TrackAction
+            kind="music"
+            :disabled="
+              !!reviewing ||
+              timelineBusy ||
+              !timeline.audioEditor.ready ||
+              timeline.audioEditor.conflict
+            "
+            @click="quick?.open('music')"
+          />
+          <div class="min-w-0 flex-1">
+            <slot
+              :volume-tools="desktop ? volumeTools : null"
+              name="audio"
+              :snap="snap"
+              :targets="snapTargets"
+              :add="() => quick?.open('music')"
+            />
+          </div>
+        </div>
         <div
           data-timeline-playhead
           aria-hidden="true"
           title="끌어서 재생 위치 이동"
           class="absolute top-0 z-20 flex w-4 max-h-full -translate-x-1/2 cursor-ew-resize touch-none justify-center text-white select-none hover:text-system-blue-contrast pointer-coarse:w-5"
           :class="{
-            'pointer-events-none': draggingTimelineMedia,
+            'pointer-events-none':
+              draggingTimelineMedia || (simple && !!production),
             'text-system-blue-contrast': pointerScrub
           }"
           :style="{
-            left: (Math.min(time, trackSeconds) / trackSeconds) * 100 + '%',
+            left: `calc(var(--rail) + (100% - var(--rail)) * ${Math.min(time, trackSeconds) / trackSeconds})`,
             height:
-              84 +
-              (pictureTimeline.draft?.markers.length ? 20 : 0) +
-              (pictureTimeline.view && (overlays.length || draggingVisual)
-                ? 32
-                : 0) +
-              'px'
+              simple && production
+                ? '100%'
+                : 84 +
+                  (pictureTimeline.draft?.markers.length ? 20 : 0) +
+                  (pictureTimeline.view && (overlays.length || draggingVisual)
+                    ? 32
+                    : 0) +
+                  'px'
           }"
           @pointerdown="grabPlayhead($event, true)"
         >
@@ -531,11 +558,19 @@ function timelineFrame(frame: number) {
             class="pointer-events-none h-full w-px bg-current shadow-[0_0_2px_black]"
           />
           <div
-            class="pointer-events-none absolute top-0 h-3.5 w-3 rounded-t-sm bg-current [clip-path:polygon(0_0,100%_0,100%_60%,50%_100%,0_60%)]"
+            :class="{ 'pointer-events-auto': simple && !draggingTimelineMedia }"
+            class="absolute top-0 h-3.5 w-3 rounded-t-sm bg-current [clip-path:polygon(0_0,100%_0,100%_60%,50%_100%,0_60%)]"
           />
         </div>
       </div>
-      <slot name="audio" :snap="snap" :targets="snapTargets" />
+      <slot
+        v-if="!simple"
+        :volume-tools="volumeTools"
+        name="audio"
+        :snap="snap"
+        :targets="snapTargets"
+        :add="() => quick?.open('music')"
+      />
     </div>
     <slot name="source" />
   </div>

@@ -162,7 +162,9 @@ export function ripple(
         )
     )
   )
-    throw Error('음원의 길이와 위치가 맞지 않아요. 음악 탭에서 확인해 주세요.');
+    throw Error(
+      '음원의 길이와 위치가 맞지 않아요. 타임라인에서 확인해 주세요.'
+    );
   const now = map(end) - map(start);
   const title = removing
     ? '구간 삭제'

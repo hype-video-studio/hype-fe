@@ -153,7 +153,7 @@ const examples = computed(() => {
   return [
     ...(audio.draft.clips.length
       ? [{ icon: Music2, text: '이 장면에서 음악을 조금 줄여 줘' }]
-      : [{ icon: Music2, text: '음악 탭 열어 줘' }]),
+      : [{ icon: Music2, text: '음악 추가 열어 줘' }]),
     {
       icon: Film,
       text:
@@ -312,6 +312,20 @@ async function run(command: Control) {
       );
     else feedback('이 프로젝트에 변경 내용을 저장했어요.');
     return;
+  }
+  if (command === 'caption' || command === 'audio') {
+    if (review.value)
+      return feedback('먼저 편집 제안을 적용하거나 취소해 주세요.');
+    if (
+      props.timeline.timelineBusy.value ||
+      !picture.view ||
+      (command === 'audio' && !audio.ready)
+    )
+      return feedback(
+        picture.error ||
+          audio.error ||
+          '타임라인을 준비하고 있어요. 잠시 후 다시 시도해 주세요.'
+      );
   }
   emit('tool', command);
 }
@@ -568,7 +582,7 @@ async function openAi() {
             class="rounded-lg border border-white/15 p-2 text-xs text-system-blue-contrast"
             @click="emit('tool', requiredTool)"
           >
-            {{ requiredTool === 'audio' ? '음악 열기' : '내 미디어 열기' }}
+            {{ requiredTool === 'audio' ? '음악 추가' : '내 미디어 열기' }}
           </button>
           <button
             v-else-if="!confirmAi && !checking"

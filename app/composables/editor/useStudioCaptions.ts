@@ -139,22 +139,6 @@ export function useStudioCaptions(
     if (enabled) captionVisible.value = true;
   }
 
-  function startCaptionDrag(event: DragEvent, cue: CaptionCue) {
-    if (
-      timelineBusy.value ||
-      pictureTimeline.conflict ||
-      !event.dataTransfer ||
-      !timelineEndpoint.value
-    )
-      return;
-    const payload: CaptionDrag = {
-      startFrame: cue.startFrame,
-      scope: timelineEndpoint.value
-    };
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData(CAPTION_MEDIA_DRAG, JSON.stringify(payload));
-  }
-
   function acceptsCaption(event: DragEvent) {
     return (
       !timelineBusy.value &&
@@ -226,7 +210,6 @@ export function useStudioCaptions(
     applyCaption,
     updateCaptions,
     toggleCaptions,
-    startCaptionDrag,
     allowCaptionDrop,
     dropCaption,
     downloadCaptions,

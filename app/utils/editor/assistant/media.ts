@@ -104,7 +104,7 @@ export function mediaRequest(
     if (!asset)
       throw new MediaRequired(
         'audio',
-        '음악 탭에서 쓸 곡을 먼저 올려 주세요. 이미 올린 곡은 목록 번호로 골라 주세요.'
+        '타임라인에서 음악 ＋를 눌러 곡을 먼저 올려 주세요.'
       );
     const clip: AudioClip = {
       id: '',
@@ -257,7 +257,7 @@ export function editMedia(
         ctx.picture.durationFrames
       )
     )
-      throw Error('음악 탭에서 음원 길이와 크기, 빈 트랙을 확인해 주세요.');
+      throw Error('타임라인에서 음원 길이와 크기, 빈 트랙을 확인해 주세요.');
     return {
       picture,
       audio: {

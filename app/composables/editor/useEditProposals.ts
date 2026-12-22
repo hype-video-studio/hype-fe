@@ -33,7 +33,7 @@ export function useEditProposals(
     if (picture.conflict || audio.conflict)
       return '다른 창에서도 편집 중이에요. 타임라인에서 변경 내용을 먼저 확인해 주세요.';
     if (captions.captionChanged.value)
-      return '직접 쓰던 자막이 있어요. 자막 탭에서 입력을 마쳐 주세요.';
+      return '직접 쓰던 자막이 있어요. 타임라인에서 자막 ＋를 눌러 입력을 마쳐 주세요.';
     if (timelineBusy.value || player.preparingPicture.value)
       return '현재 작업을 마친 뒤 다시 요청해 주세요.';
     if (picture.loading || audio.loading)

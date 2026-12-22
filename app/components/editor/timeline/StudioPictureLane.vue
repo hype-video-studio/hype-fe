@@ -2,7 +2,10 @@
 import { useEditorClock } from '~/composables/editor/useEditorClock';
 
 import { hasVisualDrag, visualDropFrame } from '~/utils/editor/visualDrag';
-import { useTimelineCutDrag } from '~/composables/editor/useTimelineDrag';
+import {
+  useTimelineCutDrag,
+  useTimelineDrag
+} from '~/composables/editor/useTimelineDrag';
 import { Bookmark, Scissors, SlidersHorizontal, X } from '@lucide/vue';
 import {
   computed,
@@ -103,6 +106,46 @@ const { slot, grab } = useTimelineCutDrag(
   move
 );
 const clips = computed(() => props.timeline.draft?.clips ?? []);
+const resize = useTimelineDrag();
+const resizing = shallowRef<PictureClip[]>();
+watch([disabled, clips], resize.cancel);
+function canResize(index: number) {
+  const left = clips.value[index],
+    right = clips.value[index + 1];
+  return (
+    !!left &&
+    !!right &&
+    left.playFrames == null &&
+    right.playFrames == null &&
+    left.sourceOutFrame === right.sourceInFrame
+  );
+}
+function resizeCut(event: PointerEvent, index: number) {
+  if (disabled.value || !canResize(index)) return;
+  const lane = (event.currentTarget as HTMLElement).closest('ol')!;
+  const origin = event.clientX - lane.getBoundingClientRect().left;
+  const original = clips.value;
+  selected.value = original[index].id;
+  resize.start(event, {
+    move(x) {
+      const box = lane.getBoundingClientRect();
+      resizing.value = rollPicture(
+        original,
+        index,
+        Math.round(((x - box.left - origin) * trackFrames.value) / box.width)
+      );
+    },
+    drop() {
+      if (!resizing.value || disabled.value || resizing.value === original)
+        return;
+      props.timeline.edit({ clips: resizing.value });
+      emit('seek', props.timeline.positions[index].endFrame);
+    },
+    end() {
+      resizing.value = undefined;
+    }
+  });
+}
 const markers = computed(() => props.timeline.draft?.markers ?? []);
 const selectedIndex = computed(() =>
   clips.value.findIndex((clip) => clip.id === selected.value)
@@ -132,17 +175,7 @@ const canSplit = computed(() =>
     clips.value.length < MAX_PICTURE_CLIPS
   )
 );
-const canRoll = computed(() => {
-  const first = clips.value[selectedIndex.value];
-  const second = clips.value[selectedIndex.value + 1];
-  return Boolean(
-    first &&
-    second &&
-    !first.playFrames &&
-    !second.playFrames &&
-    first.sourceOutFrame === second.sourceInFrame
-  );
-});
+const canRoll = computed(() => canResize(selectedIndex.value));
 const sceneSuggestion = computed(() => {
   const left = selectedPosition.value?.clip;
   const right = clips.value[selectedIndex.value + 1];
@@ -449,8 +482,12 @@ function removeMarker() {
         <li
           v-for="({ clip, startFrame, endFrame }, index) in timeline.positions"
           :key="clip.id"
-          class="min-w-0 basis-0"
-          :style="{ flexGrow: endFrame - startFrame }"
+          class="relative min-w-0 basis-0"
+          :style="{
+            flexGrow: resizing
+              ? clipFrames(resizing[index])
+              : endFrame - startFrame
+          }"
         >
           <button
             type="button"
@@ -481,6 +518,27 @@ function removeMarker() {
               {{ timeline.view?.sourceCuts[clip.cutIndex]?.title }}
             </span>
           </button>
+          <span
+            v-if="canResize(index)"
+            role="separator"
+            aria-orientation="vertical"
+            :aria-label="index + 1 + '번째 컷 길이 조절'"
+            tabindex="0"
+            :aria-valuenow="endFrame"
+            :aria-valuemax="trackFrames"
+            class="absolute inset-y-0 -right-1.5 z-10 grid w-3 cursor-ew-resize touch-none place-items-center rounded hover:bg-white/25 focus-visible:outline-system-blue"
+            @pointerdown.stop="resizeCut($event, index)"
+            @keydown.left.prevent.stop="
+              selected = clip.id;
+              roll(-1);
+            "
+            @keydown.right.prevent.stop="
+              selected = clip.id;
+              roll(1);
+            "
+          >
+            <span class="h-5 w-1 rounded-full bg-white/90 shadow-md" />
+          </span>
         </li>
         <li
           v-if="slot !== null"
@@ -514,6 +572,7 @@ function removeMarker() {
         <button
           type="button"
           :class="toolbarButton"
+          v-if="!production"
           aria-label="마커"
           title="마커"
           :disabled="disabled"
@@ -525,6 +584,7 @@ function removeMarker() {
         <button
           type="button"
           :class="toolbarButton + ' aria-expanded:text-system-blue-contrast'"
+          v-if="!production"
           aria-label="컷 도구"
           title="컷 도구"
           :aria-expanded="showClipTools"

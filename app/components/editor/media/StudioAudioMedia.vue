@@ -100,9 +100,7 @@ function place(id: string) {
       v-if="originalLabel === '원본 배경음악'"
       class="px-1 text-[13px] leading-relaxed break-keep text-(--edit-secondary)"
     >
-      원본에 배경음악이 포함돼 있어요.
-      {{ editor.draft.keepOriginal ? '원본 소리 켜짐' : '원본 소리 꺼짐' }} ·
-      음악 트랙에는 추가한 곡만 표시돼요.
+      원본에 배경음악이 포함돼 있어요. 음악 트랙에는 추가한 곡만 표시돼요.
     </p>
     <p
       v-if="editor.ready && editor.media.length === 0"

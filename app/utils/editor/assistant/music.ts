@@ -30,7 +30,7 @@ export function musicTargets(
     throw Error(
       audio.clips.length
         ? '이 구간에는 음악이 없어요. 음악이 나오는 구간을 알려 주세요.'
-        : '아직 배경음악이 없어요. 음악 탭에서 곡을 먼저 추가해 주세요.'
+        : '아직 배경음악이 없어요. 타임라인에서 음악 ＋를 눌러 곡을 먼저 추가해 주세요.'
     );
   const tracks = new Set(hits.map(audioTrack));
   if (tracks.size === 1) return hits;
@@ -51,7 +51,7 @@ function splitAt(clip: AudioClip, frame: number, id: () => string) {
     clip.durationFrames - offset < (clip.fadeOutFrames ?? 0)
   )
     throw Error(
-      '음악이 점점 커지거나 작아지는 구간과 겹쳐요. 음악 탭에서 길이를 먼저 조정해 주세요.'
+      '음악이 점점 커지거나 작아지는 구간과 겹쳐요. 타임라인에서 길이를 먼저 조정해 주세요.'
     );
   return [
     { ...clip, durationFrames: offset, fadeOutFrames: 0 },
@@ -140,7 +140,9 @@ export function editMusic(
         )
     )
   )
-    throw Error('음악 길이 또는 위치가 바뀌었어요. 음악 탭에서 확인해 주세요.');
+    throw Error(
+      '음악 길이 또는 위치가 바뀌었어요. 타임라인에서 확인해 주세요.'
+    );
   const after = isVolume
     ? value + '%'
     : isMute

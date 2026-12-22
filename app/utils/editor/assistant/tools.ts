@@ -174,7 +174,7 @@ export function voicePlacement(
 ) {
   if (ctx.media.length >= 12 || ctx.audio.clips.length >= 12)
     throw Error(
-      '음원이나 음악 구간이 12개예요. 음악 탭에서 여유 공간을 마련해 주세요.'
+      '음원이나 음악 구간이 12개예요. 타임라인에서 여유 공간을 마련해 주세요.'
     );
   const start = lines[0]!.start,
     end = lines.at(-1)!.end;
