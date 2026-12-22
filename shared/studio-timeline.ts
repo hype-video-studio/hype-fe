@@ -1,4 +1,5 @@
 import { EDITOR_FPS, TOTAL_FRAMES } from './studio-audio';
+import type { Script } from './studio';
 import type { VisualClip } from './studio-visual';
 
 export const MAX_PICTURE_CLIPS = 48;
@@ -26,17 +27,40 @@ export type PictureMediaDrag = { scope: string } & (
 );
 export type StoryboardMediaDrag = { scope: string; indices: number[] };
 
+export type Canvas = 'PORTRAIT' | 'LANDSCAPE' | 'SQUARE';
+export type PictureLook = {
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
+  warmth?: number;
+  stabilize?: boolean;
+  mosaic?: 'FULL' | 'FACES' | 'TOP' | 'CENTER' | 'BOTTOM' | 'LEFT' | 'RIGHT';
+};
+export type CaptionStyle = {
+  color?: string;
+  size?: number;
+  position?: 'TOP' | 'CENTER' | 'BOTTOM';
+  font?: 'SANS' | 'SERIF' | 'BOLD';
+  box?: boolean;
+};
 export type PictureClip = {
   id: string;
   cutIndex: number;
   sourceInFrame: number;
   sourceOutFrame: number;
+  playFrames?: number;
+  look?: PictureLook;
   fadeInFrames?: number | null;
   fadeOutFrames?: number | null;
 };
 
 export type TimelineMarker = { frame: number; label: string };
-export type CaptionCue = { startFrame: number; endFrame: number; text: string };
+export type CaptionCue = {
+  startFrame: number;
+  endFrame: number;
+  text: string;
+  style?: CaptionStyle;
+};
 export type CaptionDrag = { startFrame: number; scope: string };
 
 export type PictureArrangement = {
@@ -46,12 +70,16 @@ export type PictureArrangement = {
   captions?: CaptionCue[] | null;
   captionsEnabled?: boolean;
   visuals?: VisualClip[];
+  durationFrames?: number;
+  canvas?: Canvas;
 };
 
 export type PictureSourceCut = {
   title: string;
   caption: string;
   photo?: boolean;
+  scriptIndex?: number;
+  scene?: string;
   startFrame: number;
   endFrame: number;
 };
@@ -62,6 +90,75 @@ export type PictureTimelineView = {
   arrangement: PictureArrangement;
 };
 
+// The production script still describes two physical videos. Use the server's
+// frame boundaries in both the read-only script and the source thumbnail list.
+export function sceneScript(
+  script: Script | null,
+  sources?: PictureSourceCut[]
+): Script | null {
+  if (
+    !script ||
+    !sources?.length ||
+    sources.some(
+      (cut) => cut.scriptIndex == null || !script.cuts[cut.scriptIndex]
+    )
+  )
+    return script;
+  return {
+    ...script,
+    cuts: sources.map((source) => {
+      const original = script.cuts[source.scriptIndex!];
+      return {
+        ...original,
+        scene: source.scene || original.scene,
+        title: source.title,
+        startSecond: source.startFrame / EDITOR_FPS,
+        endSecond: source.endFrame / EDITOR_FPS
+      };
+    })
+  };
+}
+
+// Older drafts and saves refer to generation parts 0 and 1. Preserve manual
+// boundaries and fades, expanding only intact parts, in their playback order.
+export function restoreSceneCuts(
+  view: PictureTimelineView,
+  edit: PictureArrangement
+) {
+  const { sourceCuts, original } = view;
+  if (
+    edit.durationFrames != null ||
+    sourceCuts[0]?.scriptIndex == null ||
+    edit.clips.some((c) => c.cutIndex > 1)
+  )
+    return edit;
+  const clips = edit.clips.flatMap((clip) => {
+    const parts = original.clips.filter(
+      (c) => sourceCuts[c.cutIndex].scriptIndex === clip.cutIndex
+    );
+    const first = parts[0],
+      last = parts.at(-1);
+    if (
+      first &&
+      last &&
+      first.sourceInFrame === clip.sourceInFrame &&
+      last.sourceOutFrame === clip.sourceOutFrame &&
+      (clip.fadeInFrames ?? 0) < first.sourceOutFrame - first.sourceInFrame &&
+      (clip.fadeOutFrames ?? 0) < last.sourceOutFrame - last.sourceInFrame
+    ) {
+      return parts.map((part) => ({
+        ...part,
+        fadeInFrames: part === first ? clip.fadeInFrames : null,
+        fadeOutFrames: part === last ? clip.fadeOutFrames : null
+      }));
+    }
+    const index = sourceCuts.findIndex((c) => clip.sourceInFrame < c.endFrame);
+    return [{ ...clip, cutIndex: index < 0 ? clip.cutIndex : index }];
+  });
+  if (clips.length > MAX_PICTURE_CLIPS) return edit;
+  return { ...edit, clips };
+}
+
 export function samePictureEdit(
   left: PictureArrangement | null,
   right: PictureArrangement | null
@@ -70,6 +167,8 @@ export function samePictureEdit(
   if (
     !left ||
     !right ||
+    left.durationFrames !== right.durationFrames ||
+    (left.canvas ?? 'PORTRAIT') !== (right.canvas ?? 'PORTRAIT') ||
     left.clips.length !== right.clips.length ||
     left.markers.length !== right.markers.length
   )
@@ -81,6 +180,9 @@ export function samePictureEdit(
       clip.cutIndex === other.cutIndex &&
       clip.sourceInFrame === other.sourceInFrame &&
       clip.sourceOutFrame === other.sourceOutFrame &&
+      clipFrames(clip) === clipFrames(other) &&
+      JSON.stringify(clip.look ?? null) ===
+        JSON.stringify(other.look ?? null) &&
       (clip.fadeInFrames ?? 0) === (other.fadeInFrames ?? 0) &&
       (clip.fadeOutFrames ?? 0) === (other.fadeOutFrames ?? 0)
     );
@@ -99,11 +201,39 @@ export function samePictureEdit(
   );
 }
 
+export function clipFrames(clip: PictureClip) {
+  return clip.playFrames ?? clip.sourceOutFrame - clip.sourceInFrame;
+}
+export function pictureDuration(clips: PictureClip[]) {
+  return clips.reduce((sum, clip) => sum + clipFrames(clip), 0);
+}
+export function playbackOffset(clip: PictureClip, sourceFrame: number) {
+  return Math.round(
+    ((sourceFrame - clip.sourceInFrame) * clipFrames(clip)) /
+      (clip.sourceOutFrame - clip.sourceInFrame)
+  );
+}
+export function clipSourceAt(clip: PictureClip, offset: number) {
+  return (
+    clip.sourceInFrame +
+    Math.floor(
+      (offset * (clip.sourceOutFrame - clip.sourceInFrame)) / clipFrames(clip)
+    )
+  );
+}
+export function usesServerPreview(edit: PictureArrangement | null | undefined) {
+  return (
+    !!edit &&
+    ((edit.canvas ?? 'PORTRAIT') !== 'PORTRAIT' ||
+      edit.durationFrames != null ||
+      edit.clips.some((c) => c.look || c.playFrames != null))
+  );
+}
 export function picturePositions(clips: PictureClip[]) {
   let endFrame = 0;
   return clips.map((clip) => {
     const startFrame = endFrame;
-    endFrame += clip.sourceOutFrame - clip.sourceInFrame;
+    endFrame += clipFrames(clip);
     return { clip, startFrame, endFrame };
   });
 }
@@ -112,14 +242,14 @@ export function pictureAt(
   positions: ReturnType<typeof picturePositions>,
   at: number
 ) {
-  const frame = Math.min(at, TOTAL_FRAMES - 1);
+  const frame = Math.min(at, (positions.at(-1)?.endFrame ?? TOTAL_FRAMES) - 1);
   const item = positions.find(
     ({ startFrame, endFrame }) => startFrame <= frame && frame < endFrame
   );
   return (
     item && {
       ...item,
-      sourceFrame: item.clip.sourceInFrame + frame - item.startFrame
+      sourceFrame: clipSourceAt(item.clip, frame - item.startFrame)
     }
   );
 }
@@ -133,27 +263,33 @@ export function pictureOpacity(active: ReturnType<typeof pictureAt>) {
     0,
     Math.min(
       1,
-      start ? (sourceFrame - clip.sourceInFrame) / start : 1,
-      end ? (clip.sourceOutFrame - 1 - sourceFrame) / end : 1
+      start ? playbackOffset(clip, sourceFrame) / start : 1,
+      end ? (clipFrames(clip) - 1 - playbackOffset(clip, sourceFrame)) / end : 1
     )
   );
 }
 
 export function followsSource(clips: PictureClip[]) {
-  return picturePositions(clips).every(
-    ({ clip, startFrame }) => clip.sourceInFrame === startFrame
+  return (
+    pictureDuration(clips) === TOTAL_FRAMES &&
+    picturePositions(clips).every(
+      ({ clip, startFrame, endFrame }) =>
+        clip.sourceInFrame === startFrame && clip.sourceOutFrame === endFrame
+    )
   );
 }
 
 export function pictureNeedsRender(clips: PictureClip[]) {
   return (
     !followsSource(clips) ||
-    clips.some((clip) => Boolean(clip.fadeInFrames || clip.fadeOutFrames))
+    clips.some((clip) =>
+      Boolean(clip.fadeInFrames || clip.fadeOutFrames || clip.look)
+    )
   );
 }
-function fitPictureFades(clip: PictureClip) {
+export function fitPictureFades(clip: PictureClip) {
   if (!clip.fadeInFrames && !clip.fadeOutFrames) return clip;
-  const available = clip.sourceOutFrame - clip.sourceInFrame - 1;
+  const available = clipFrames(clip) - 1;
   const fadeInFrames = Math.min(clip.fadeInFrames ?? 0, available);
   return {
     ...clip,
@@ -194,18 +330,26 @@ export function splitPicture(
   )
     return clips;
   const { clip, sourceFrame } = found;
+  if (sourceFrame <= clip.sourceInFrame || sourceFrame >= clip.sourceOutFrame)
+    return clips;
   return clips.flatMap((item) =>
     item.id === clip.id
       ? [
           fitPictureFades({
             ...item,
             sourceOutFrame: sourceFrame,
+            ...(clip.playFrames != null && {
+              playFrames: frame - found.startFrame
+            }),
             fadeOutFrames: 0
           }),
           fitPictureFades({
             ...item,
             id: newId,
             sourceInFrame: sourceFrame,
+            ...(clip.playFrames != null && {
+              playFrames: found.endFrame - frame
+            }),
             fadeInFrames: 0
           })
         ]
@@ -241,7 +385,7 @@ export function movePictureRange(
       if (partition.length >= MAX_PICTURE_CLIPS) return clips;
       partition = splitPicture(
         partition,
-        overlap.startFrame + boundary - overlap.clip.sourceInFrame,
+        overlap.startFrame + playbackOffset(overlap.clip, boundary),
         newId()
       );
     }
@@ -267,6 +411,8 @@ export function rollPicture(
   if (
     !left ||
     !right ||
+    left.playFrames != null ||
+    right.playFrames != null ||
     left.sourceOutFrame !== right.sourceInFrame ||
     !Number.isInteger(frames)
   )
@@ -320,11 +466,14 @@ export function timelineScriptSegments(
       const first = Math.max(clip.sourceInFrame, source.startFrame);
       const end = Math.min(clip.sourceOutFrame, source.endFrame);
       if (first >= end) continue;
+      const startFrame = timelineStart + playbackOffset(clip, first);
+      const endFrame = timelineStart + playbackOffset(clip, end);
+      if (endFrame <= startFrame) continue;
       segments.push({
         index,
         sourceInFrame: first,
-        startFrame: timelineStart + first - clip.sourceInFrame,
-        endFrame: timelineStart + end - clip.sourceInFrame
+        startFrame,
+        endFrame
       });
     }
   }
@@ -352,7 +501,7 @@ export function timelineCaptions(
 
 function cueTimestamp(frame: number) {
   const milliseconds = Math.round((frame * 1000) / EDITOR_FPS);
-  return `00:00:${String(Math.floor(milliseconds / 1000)).padStart(2, '0')}.${String(milliseconds % 1000).padStart(3, '0')}`;
+  return `00:${String(Math.floor(milliseconds / 60000)).padStart(2, '0')}:${String(Math.floor(milliseconds / 1000) % 60).padStart(2, '0')}.${String(milliseconds % 1000).padStart(3, '0')}`;
 }
 
 export function captionFileName(title: string, version: string | null) {
@@ -376,7 +525,10 @@ export function captionsFile(captions: CaptionCue[]) {
   return 'WEBVTT\n\n' + cues.join('\n');
 }
 
-export function normalizeCaptionTrack(captions: CaptionCue[]) {
+export function normalizeCaptionTrack(
+  captions: CaptionCue[],
+  frames = TOTAL_FRAMES
+) {
   const ordered = captions
     .map((cue) => ({
       ...cue,
@@ -399,9 +551,11 @@ export function normalizeCaptionTrack(captions: CaptionCue[]) {
       !Number.isInteger(cue.startFrame) ||
       !Number.isInteger(cue.endFrame) ||
       cue.startFrame < 0 ||
-      cue.endFrame > TOTAL_FRAMES
+      cue.endFrame > frames
     )
-      throw Error(`${label} 시간을 0~30초 안에서 설정해 주세요.`);
+      throw Error(
+        `${label} 시간을 0~${Number((frames / EDITOR_FPS).toFixed(3))}초 안에서 설정해 주세요.`
+      );
     if (cue.startFrame >= cue.endFrame)
       throw Error(`${label} 끝 시간을 시작 시간보다 늦게 설정해 주세요.`);
     const prev = ordered[i - 1];
@@ -413,7 +567,7 @@ export function normalizeCaptionTrack(captions: CaptionCue[]) {
   return ordered;
 }
 
-export function parseCaptionFile(source: string) {
+export function parseCaptionFile(source: string, frames = TOTAL_FRAMES) {
   function frame(timestamp: string) {
     const match = /^(?:(\d+):)?([0-5]\d):([0-5]\d)[.,](\d{3})$/.exec(timestamp);
     if (!match) throw Error('SRT 또는 VTT 자막의 시간 형식을 확인해 주세요.');
@@ -449,5 +603,5 @@ export function parseCaptionFile(source: string) {
     cues.push({ startFrame: frame(match[1]), endFrame: frame(match[2]), text });
   }
   if (!cues.length) throw Error('파일에 불러올 자막이 없어요.');
-  return normalizeCaptionTrack(cues);
+  return normalizeCaptionTrack(cues, frames);
 }

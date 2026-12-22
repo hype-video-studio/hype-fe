@@ -1,6 +1,8 @@
-import { TOTAL_FRAMES } from '#shared/studio-audio';
+import { TOTAL_FRAMES, MAX_EDIT_FRAMES } from '#shared/studio-audio';
 import {
   MAX_PICTURE_CLIPS,
+  clipFrames,
+  pictureDuration,
   MAX_PICTURE_FADE_FRAMES,
   MAX_TIMELINE_MARKERS,
   normalizeCaptionTrack,
@@ -36,7 +38,17 @@ export function parsePictureDraft(
     )
       return null;
 
-    // A valid edit covers every source frame exactly once, in any playback order.
+    const frames = edit.durationFrames ?? TOTAL_FRAMES;
+    if (
+      !Number.isSafeInteger(frames) ||
+      frames < 1 ||
+      frames > MAX_EDIT_FRAMES ||
+      pictureDuration(clips) !== frames ||
+      (edit.canvas != null &&
+        !['PORTRAIT', 'LANDSCAPE', 'SQUARE'].includes(edit.canvas))
+    )
+      return null;
+    // Only edits with a declared output length can omit source frames.
     let end = 0;
     const ids = new Set<string>();
     for (const clip of clips.toSorted(
@@ -49,27 +61,41 @@ export function parsePictureDraft(
         typeof id !== 'string' ||
         !id ||
         ids.has(id) ||
-        ![cutIndex, sourceOutFrame, fadeIn, fadeOut].every(Number.isInteger) ||
+        ![
+          cutIndex,
+          sourceInFrame,
+          sourceOutFrame,
+          clipFrames(clip),
+          fadeIn,
+          fadeOut
+        ].every(Number.isInteger) ||
         cutIndex < 0 ||
         cutIndex >= cutCount ||
-        sourceInFrame !== end ||
+        (edit.durationFrames == null &&
+          (sourceInFrame !== end ||
+            clipFrames(clip) !== sourceOutFrame - sourceInFrame)) ||
+        sourceInFrame < end ||
+        sourceOutFrame > TOTAL_FRAMES ||
+        sourceOutFrame <= sourceInFrame ||
+        clipFrames(clip) > (sourceOutFrame - sourceInFrame) * 4 ||
+        sourceOutFrame - sourceInFrame > clipFrames(clip) * 4 + 2 ||
         fadeIn < 0 ||
         fadeIn > MAX_PICTURE_FADE_FRAMES ||
         fadeOut < 0 ||
         fadeOut > MAX_PICTURE_FADE_FRAMES ||
-        sourceOutFrame - end <= fadeIn + fadeOut
+        clipFrames(clip) <= fadeIn + fadeOut
       )
         return null;
       end = sourceOutFrame;
       ids.add(id);
     }
-    if (end !== TOTAL_FRAMES) return null;
+    if (edit.durationFrames == null && end !== TOTAL_FRAMES) return null;
     if (
       markers.some(
         ({ frame, label }) =>
           !Number.isInteger(frame) ||
           frame < 0 ||
-          frame > TOTAL_FRAMES ||
+          frame > frames ||
           typeof label !== 'string' ||
           !label.trim() ||
           label.length > 50
@@ -89,11 +115,11 @@ export function parsePictureDraft(
           startFrame < 0 ||
           sourceInFrame < 0 ||
           durationFrames < 1 ||
-          startFrame + durationFrames > TOTAL_FRAMES
+          startFrame + durationFrames > frames
       )
     )
       return null;
-    if (captions != null) normalizeCaptionTrack(captions);
+    if (captions != null) normalizeCaptionTrack(captions, frames);
     return edit;
   } catch {
     return null;

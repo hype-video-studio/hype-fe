@@ -6,19 +6,28 @@ import {
   computed,
   watch
 } from 'vue';
-import { TOTAL_SECONDS, type Script, type StudioView } from '#shared/studio';
+import { type Script, type StudioView } from '#shared/studio';
 import { useMappedPlayback } from '~/composables/editor/useMappedPlayback';
 import { usePicturePreview } from '~/composables/editor/usePicturePreview';
 import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
-import { frameAtTime, mediaSeekTime, pictureAt } from '#shared/studio-timeline';
+import {
+  playbackOffset,
+  usesServerPreview,
+  frameAtTime,
+  mediaSeekTime,
+  pictureAt
+} from '#shared/studio-timeline';
 import type { AudioEditor } from '~/composables/editor/useAudioEditor';
 import type { PictureTimeline } from '~/composables/editor/usePictureTimeline';
 import type { StudioVersions } from '~/composables/editor/useStudioVersions';
 export function useStudioPlayback(
   props: { url: string; script: Script | null; view: StudioView },
   versions: StudioVersions,
-  pictureTimeline: PictureTimeline,
-  audioEditor: AudioEditor,
+  pictureTimeline: Pick<
+    PictureTimeline,
+    'draft' | 'positions' | 'reordered' | 'needsRender'
+  >,
+  audioEditor: Pick<AudioEditor, 'draft'>,
   previewTime: (seconds: number) => number,
   pointerScrub: Ref<boolean>
 ) {
@@ -27,10 +36,15 @@ export function useStudioPlayback(
   const time = shallowRef(0);
   const playing = shallowRef(false);
   const joinLoop = shallowRef<{
-    frame: number;
+    frame: number | null;
     start: number;
     end: number;
   } | null>(null);
+  const durationFrames = computed(
+    () => pictureTimeline.draft?.durationFrames ?? TOTAL_FRAMES
+  );
+  const durationSeconds = computed(() => durationFrames.value / fps);
+  const canvas = computed(() => pictureTimeline.draft?.canvas ?? 'PORTRAIT');
   const audioFrame = computed(() => frameAtTime(time.value));
   const getVideo = () => (mappedLive.value ? null : video.value);
   const getTime = () => time.value;
@@ -69,6 +83,9 @@ export function useStudioPlayback(
   );
   const needsPictureRender = computed(
     () => pictureTimeline.needsRender && !renderedPicture.value
+  );
+  const serverPreview = computed(
+    () => needsPictureRender.value && usesServerPreview(pictureTimeline.draft)
   );
   const recordedSound = computed(
     () => props.script?.cuts.some((c) => c.sourceSound) ?? false
@@ -111,7 +128,7 @@ export function useStudioPlayback(
     { flush: 'post' }
   );
   function seek(seconds: number) {
-    const next = Math.min(TOTAL_SECONDS, Math.max(0, seconds));
+    const next = Math.min(durationSeconds.value, Math.max(0, seconds));
     time.value = next;
     const player = video.value;
     if (!player?.readyState) return;
@@ -143,7 +160,7 @@ export function useStudioPlayback(
     );
     seek(
       entry
-        ? (entry.startFrame + frame - entry.clip.sourceInFrame) / fps
+        ? (entry.startFrame + playbackOffset(entry.clip, frame)) / fps
         : previewTime(seconds)
     );
   }
@@ -199,7 +216,9 @@ export function useStudioPlayback(
   function metadataLoaded() {
     seek(time.value);
   }
+  let playIntent = 0;
   function stopPlayback() {
+    playIntent++;
     joinLoop.value = null;
     video.value?.pause();
     cancelAnimationFrame(previewFrame);
@@ -210,12 +229,26 @@ export function useStudioPlayback(
     if (playing.value) stopPlayback();
     else startPlayback();
   }
+  function loopScene(first: number, last: number) {
+    stopPlayback();
+    joinLoop.value = { frame: null, start: first / fps, end: last / fps };
+    seek(first / fps);
+    startPlayback();
+  }
+  function playbackEnded() {
+    if (mappedLive.value) return;
+    // The final native frame arrives before the video's exclusive end time.
+    if (joinLoop.value) {
+      seek(joinLoop.value.start);
+      startPlayback();
+    } else playing.value = false;
+  }
   function reviewJoin(frame: number) {
     const stop = joinLoop.value?.frame === frame;
     stopPlayback();
     if (stop) return;
     const start = Math.max(0, frame - fps / 2) / fps;
-    const end = Math.min(TOTAL_FRAMES, frame + fps / 2) / fps;
+    const end = Math.min(durationFrames.value, frame + fps / 2) / fps;
     joinLoop.value = { frame, start, end };
     seek(start);
     startPlayback();
@@ -231,9 +264,18 @@ export function useStudioPlayback(
     await nextTick();
     if (video.value && pictureUrl.value === source) video.value.load();
   }
-  function startPlayback() {
+  async function startPlayback() {
+    const intent = ++playIntent;
+    if (serverPreview.value) {
+      const source = await preparePicture();
+      if (!source || intent !== playIntent) return;
+      await nextTick();
+      if (!video.value || pictureUrl.value !== source || intent !== playIntent)
+        return;
+      video.value.load();
+    }
     const player = video.value;
-    if (time.value >= TOTAL_SECONDS) seek(0);
+    if (time.value >= durationSeconds.value) seek(0);
     if (player) {
       if (mappedLive.value) playing.value = true;
       else void player.play().catch(() => (playing.value = false));
@@ -242,10 +284,13 @@ export function useStudioPlayback(
     playing.value = true;
     let last = performance.now();
     function advance(now: number) {
-      const next = Math.min(TOTAL_SECONDS, time.value + (now - last) / 1000);
+      const next = Math.min(
+        durationSeconds.value,
+        time.value + (now - last) / 1000
+      );
       time.value = next;
       last = now;
-      if (next === TOTAL_SECONDS) stopPlayback();
+      if (next === durationSeconds.value) stopPlayback();
       else previewFrame = requestAnimationFrame(advance);
     }
     previewFrame = requestAnimationFrame(advance);
@@ -267,11 +312,17 @@ export function useStudioPlayback(
     getVideo,
     joinLoop,
     reviewJoin,
+    loopScene,
+    playbackEnded,
     audioFrame,
     previewScript,
     canPreview,
     pictureUrl,
     needsPictureRender,
+    serverPreview,
+    canvas,
+    durationFrames,
+    durationSeconds,
     recordedSound,
     mappedLive,
     clockAudio,
@@ -279,6 +330,7 @@ export function useStudioPlayback(
     currentPicture,
     seekingPicture,
     renderedPicture,
+    preparePicture,
     preparingPicture,
     pictureError,
     pictureSignature,

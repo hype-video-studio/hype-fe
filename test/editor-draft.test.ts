@@ -30,6 +30,25 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('shared picture and audio draft history', () => {
+  it('keeps the paired edit group through undo and redo but never stores it', () => {
+    const picture = history();
+    const audio = history();
+    audio.restore('audio', initial, JSON.parse);
+    const group = Symbol('proposal');
+    for (const track of [picture, audio]) {
+      track.edit(edited, group);
+      expect(track.historyGroup('undo')).toBe(group);
+      track.undo();
+      expect(track.historyGroup('redo')).toBe(group);
+      track.redo();
+      expect(track.historyGroup('undo')).toBe(group);
+    }
+    expect(history().historyGroup('undo')).toBeUndefined();
+    audio.edit({ ...edited, frame: 20 });
+    expect(audio.historyGroup('undo')).toBeUndefined();
+    expect(picture.historyGroup('undo')).toBe(group);
+  });
+
   it('restores the local edit, saves once and undoes using the next server revision', async () => {
     history().edit(edited);
     const state = history();

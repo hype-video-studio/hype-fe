@@ -13,6 +13,7 @@ import {
 
 const props = defineProps<{
   url: string;
+  voicePreview?: { id: string; url: string } | null;
   clips: AudioClip[];
   getVideo: () => HTMLVideoElement | null;
   getTime: () => number;
@@ -98,7 +99,9 @@ onMounted(() => {
     v-for="[id, media] in mediaPlayers"
     :key="id"
     :ref="(element) => register(id, element)"
-    :src="audioMediaUrl(url, media)"
+    :src="
+      voicePreview?.id === media ? voicePreview.url : audioMediaUrl(url, media)
+    "
     preload="metadata"
     crossorigin="use-credentials"
     hidden

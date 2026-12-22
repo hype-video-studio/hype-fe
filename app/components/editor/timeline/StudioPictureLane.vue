@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useEditorClock } from '~/composables/editor/useEditorClock';
+
 import { hasVisualDrag, visualDropFrame } from '#shared/studio-visual';
 import { useTimelineCutDrag } from '~/composables/editor/useTimelineDrag';
 import { Bookmark, Scissors, SlidersHorizontal, X } from '@lucide/vue';
@@ -11,10 +13,14 @@ import {
   watch
 } from 'vue';
 import type { PictureTimeline } from '~/composables/editor/usePictureTimeline';
-import { EDITOR_FPS, TOTAL_FRAMES } from '#shared/studio-audio';
+import {
+  EDITOR_FPS,
+  TOTAL_FRAMES as ORIGINAL_LENGTH
+} from '#shared/studio-audio';
 import {
   MAX_PICTURE_CLIPS,
   MAX_PICTURE_FADE_FRAMES,
+  clipFrames,
   type PictureClip,
   MAX_TIMELINE_MARKERS,
   movePicture,
@@ -27,10 +33,13 @@ import {
   splitPicture
 } from '#shared/studio-timeline';
 
+const { frames: trackFrames } = useEditorClock();
 const props = defineProps<{
   timeline: PictureTimeline;
+  production?: boolean;
   frame: number;
   busy: boolean;
+  strip?: string;
   thumbnail: (cutIndex: number) => string | undefined;
   exactFrame: (sourceFrame: number) => string;
   sceneAnalysisUrl: string;
@@ -44,6 +53,23 @@ const emit = defineEmits<{
   reviewJoin: [frame: number];
 }>();
 const selected = defineModel<string | null>('selected', { required: true });
+
+function backdrop(clip: PictureClip) {
+  if (!props.strip) {
+    const still = props.thumbnail(clip.cutIndex);
+    return still ? { backgroundImage: `url(${still})` } : undefined;
+  }
+  // CSS positions are relative to the unused width of the sheet. Cropping by
+  // source frames keeps thumbnails aligned after cuts, trims and reordering.
+  const length = clip.sourceOutFrame - clip.sourceInFrame;
+  const unused = ORIGINAL_LENGTH - length;
+  return {
+    backgroundImage: `url(${props.strip})`,
+    backgroundSize: `${(ORIGINAL_LENGTH / length) * 100}% 100%`,
+    backgroundPosition: `${unused > 0 ? (clip.sourceInFrame / unused) * 100 : 0}% 50%`,
+    backgroundRepeat: 'no-repeat'
+  };
+}
 const movementAnnouncement = shallowRef('');
 const markerText = shallowRef<string | null>(null);
 const markerFrame = shallowRef(0);
@@ -110,7 +136,11 @@ const canRoll = computed(() => {
   const first = clips.value[selectedIndex.value];
   const second = clips.value[selectedIndex.value + 1];
   return Boolean(
-    first && second && first.sourceOutFrame === second.sourceInFrame
+    first &&
+    second &&
+    !first.playFrames &&
+    !second.playFrames &&
+    first.sourceOutFrame === second.sourceInFrame
   );
 });
 const sceneSuggestion = computed(() => {
@@ -201,7 +231,7 @@ function locateSlot(event: DragEvent) {
     event.currentTarget as HTMLElement
   ).getBoundingClientRect();
   if (width <= 0) return;
-  const at = ((event.clientX - left) * TOTAL_FRAMES) / width;
+  const at = ((event.clientX - left) * trackFrames.value) / width;
   const before = props.timeline.positions.findIndex(
     ({ startFrame, endFrame }) => at < (startFrame + endFrame) / 2
   );
@@ -213,7 +243,7 @@ function allowVisualDrop(event: DragEvent) {
 }
 function dropVisual(event: DragEvent) {
   if (disabled.value || !hasVisualDrag(event)) return;
-  const frame = visualDropFrame(event);
+  const frame = visualDropFrame(event, trackFrames.value);
   if (frame === null) return;
   event.preventDefault();
   emit('visualDrop', event, frame);
@@ -292,7 +322,7 @@ function fadeCapacity(
     direction === 'fadeInFrames' ? clip.fadeOutFrames : clip.fadeInFrames;
   return Math.min(
     MAX_PICTURE_FADE_FRAMES,
-    clip.sourceOutFrame - clip.sourceInFrame - 1 - (opposite ?? 0)
+    clipFrames(clip) - 1 - (opposite ?? 0)
   );
 }
 function changeFade(
@@ -402,7 +432,7 @@ function removeMarker() {
         :aria-label="`${displayFrame(marker.frame)} 마커 · ${marker.label}`"
         :title="marker.label"
         class="absolute top-0 grid h-5 -translate-x-1/2 place-items-center px-1 text-(--edit-accent) focus-visible:outline-(--edit-accent)"
-        :style="{ left: `${(marker.frame / TOTAL_FRAMES) * 100}%` }"
+        :style="{ left: `${(marker.frame / trackFrames) * 100}%` }"
         @click="emit('seek', marker.frame)"
       >
         <Bookmark :size="12" fill="currentColor" aria-hidden="true" />
@@ -425,6 +455,7 @@ function removeMarker() {
           <button
             type="button"
             :draggable="!disabled"
+            :data-picture-clip="production ? clip.id : undefined"
             :aria-pressed="selected === clip.id"
             :aria-current="
               currentPosition?.clip.id === clip.id ? 'true' : undefined
@@ -433,11 +464,7 @@ function removeMarker() {
             :title="`${timeline.view?.sourceCuts[clip.cutIndex]?.title ?? '컷'} · 끌어서 순서 변경 (Alt + ←/→)`"
             aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
             class="relative flex h-full w-full cursor-grab touch-pan-y select-none items-end overflow-hidden rounded-sm border border-(--edit-separator) bg-[#34343a] bg-cover bg-center text-left aria-current:border-(--edit-accent)/70 aria-pressed:border-(--edit-accent) aria-pressed:ring-1 aria-pressed:ring-(--edit-accent) focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
-            :style="
-              thumbnail(clip.cutIndex)
-                ? { backgroundImage: `url(${thumbnail(clip.cutIndex)})` }
-                : undefined
-            "
+            :style="backdrop(clip)"
             @click="
               selected = clip.id;
               emit('seek', startFrame);
@@ -460,7 +487,7 @@ function removeMarker() {
           aria-hidden="true"
           class="pointer-events-none absolute -inset-y-0.5 z-10 w-0.5 -translate-x-1/2 bg-(--edit-accent)"
           :style="{
-            left: `${((timeline.positions[slot]?.startFrame ?? TOTAL_FRAMES) / TOTAL_FRAMES) * 100}%`
+            left: `${((timeline.positions[slot]?.startFrame ?? trackFrames) / trackFrames) * 100}%`
           }"
         />
       </ol>

@@ -37,6 +37,7 @@ type Props = {
   lyrics: boolean;
   music: boolean;
   local?: boolean;
+  production?: boolean;
   studioUrl: string;
   photoSource: (index: number) => string | null;
   onPhotoError: (index: number) => void;
@@ -164,6 +165,8 @@ function finishEdit() {
   void props.onSave(next, draft.revision);
 }
 function displayTime(frame: number) {
+  if (props.segments && !props.editable)
+    return Number((frame / EDITOR_FPS).toFixed(2)) + '초';
   const code = timecode(Math.floor(frame / EDITOR_FPS));
   return frame % EDITOR_FPS
     ? code + ':' + String(frame % EDITOR_FPS).padStart(2, '0')
@@ -376,8 +379,14 @@ function checkPhoto(image: unknown, index: number) {
             ><img
               v-if="source"
               :src="source"
-              :alt="`${saved.place} ${isTextCard(saved.photo?.url) ? '기존 글자 카드' : saved.photo?.origin === 'AI' ? 'AI 생성 이미지' : '참조 사진'}`"
-              :title="local ? '장면 사진' : '영상 생성용 참조 사진'"
+              :alt="`${saved.place} ${production ? '영상 장면' : isTextCard(saved.photo?.url) ? '기존 글자 카드' : saved.photo?.origin === 'AI' ? 'AI 생성 이미지' : '참조 사진'}`"
+              :title="
+                production
+                  ? '영상 장면'
+                  : local
+                    ? '장면 사진'
+                    : '영상 생성용 참조 사진'
+              "
               :width="80"
               :height="45"
               loading="lazy"

@@ -1,5 +1,6 @@
 import type { Script, Selection, StudioView } from '#shared/studio';
 export type StudioEditorProps = {
+  flowId: string;
   url: string;
   view: StudioView;
   script: Script | null;

@@ -127,3 +127,15 @@ test('the classic carousel keeps a draft, navigates with a keyboard, and closes 
     .toBe(true);
   expect(starts).toEqual([]);
 });
+
+test('presentation header shows the QR code without project tools', async ({
+  page
+}) => {
+  await page.goto('/발표', { waitUntil: 'domcontentloaded' });
+  const qr = page.locator('header').getByAltText('발표 QR 코드');
+  await expect(qr).toBeVisible();
+  await expect
+    .poll(() => qr.evaluate((image: HTMLImageElement) => image.naturalWidth))
+    .toBeGreaterThan(0);
+  await expect(page.locator('#editor-heading')).toBeHidden();
+});

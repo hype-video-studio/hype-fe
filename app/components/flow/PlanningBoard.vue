@@ -296,7 +296,7 @@ function pick(idea: Idea) {
       </details>
       <p
         v-if="needsPhotoLookup"
-        class="mx-auto mt-2 max-w-[824px] text-center text-sm leading-relaxed break-keep wrap-anywhere text-zinc-300"
+        class="mx-auto mt-2 max-w-[940px] text-center text-sm leading-relaxed break-keep wrap-anywhere text-zinc-300"
       >
         저장된 사진이 없으면 실제 장소 사진을 검색해요. 사용할 사진을 찾지 못한
         컷만 OpenAI로 이미지를 생성하며 API 비용이 발생할 수 있어요.

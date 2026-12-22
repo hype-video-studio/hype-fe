@@ -1,6 +1,6 @@
 import { computed, shallowRef } from 'vue';
 
-const HISTORY_LIMIT = 50;
+import { useTrackHistory } from './useTrackHistory';
 
 // Snapshots are immutable. Undo changes the edit, never the server revision.
 export function useEditorDraft<T extends { revision: number }>(
@@ -12,8 +12,7 @@ export function useEditorDraft<T extends { revision: number }>(
   const draft = shallowRef<T | null>(null);
   const conflict = shallowRef(false);
   const error = shallowRef('');
-  const past = shallowRef<T[]>([]);
-  const future = shallowRef<T[]>([]);
+  const history = useTrackHistory<T>();
   const dirty = computed(
     () => !!draft.value && !!saved.value && !sameEdit(draft.value, saved.value)
   );
@@ -46,8 +45,7 @@ export function useEditorDraft<T extends { revision: number }>(
   function reset() {
     storageKey = null;
     saved.value = draft.value = null;
-    past.value = [];
-    future.value = [];
+    history.reset();
     conflict.value = false;
     error.value = '';
   }
@@ -71,7 +69,7 @@ export function useEditorDraft<T extends { revision: number }>(
     if (!local || sameEdit(local, arrangement)) return discardLocal();
     draft.value = local;
     if (local.revision !== arrangement.revision) markConflict();
-    else past.value = [arrangement];
+    else history.reset(arrangement);
   }
 
   async function persist(url: string, signal: AbortSignal, failure: string) {
@@ -94,22 +92,19 @@ export function useEditorDraft<T extends { revision: number }>(
     return next;
   }
 
-  function edit(next: T) {
+  function edit(next: T, group?: symbol) {
     if (!draft.value || busy() || conflict.value || sameEdit(next, draft.value))
       return;
-    past.value = [...past.value.slice(1 - HISTORY_LIMIT), draft.value];
-    future.value = [];
+    history.record(draft.value, group);
     draft.value = next;
     error.value = '';
     syncStorage();
   }
 
-  function step(from: typeof past, to: typeof future) {
-    const previous = from.value.at(-1);
-    if (!previous || !draft.value || !saved.value || busy() || conflict.value)
-      return;
-    to.value = [...to.value, draft.value];
-    from.value = from.value.slice(0, -1);
+  function step(direction: 'undo' | 'redo') {
+    if (!draft.value || !saved.value || busy() || conflict.value) return;
+    const previous = history.step(direction, draft.value);
+    if (!previous) return;
     draft.value = { ...previous, revision: saved.value.revision };
     error.value = '';
     syncStorage();
@@ -126,9 +121,10 @@ export function useEditorDraft<T extends { revision: number }>(
     persist,
     discardLocal,
     edit,
-    canUndo: computed(() => !conflict.value && past.value.length > 0),
-    canRedo: computed(() => !conflict.value && future.value.length > 0),
-    undo: () => step(past, future),
-    redo: () => step(future, past)
+    canUndo: computed(() => !conflict.value && !!history.top('undo')),
+    canRedo: computed(() => !conflict.value && !!history.top('redo')),
+    historyGroup: (direction: 'undo' | 'redo') => history.top(direction)?.group,
+    undo: () => step('undo'),
+    redo: () => step('redo')
   };
 }

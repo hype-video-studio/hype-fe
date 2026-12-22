@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import { useEditorClock } from '~/composables/editor/useEditorClock';
+
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
-import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
+import { EDITOR_FPS as fps } from '#shared/studio-audio';
 import {
   visualStyle,
   visualThumbnail,
   type VisualAsset,
   type VisualClip
 } from '#shared/studio-visual';
+const { frames: trackFrames } = useEditorClock();
 const props = defineProps<{
   asset: VisualAsset;
   layer: VisualClip;
@@ -20,7 +23,7 @@ const url = computed(
   () => props.url + '/' + encodeURIComponent(props.asset.id) + '/content'
 );
 const offset = computed(
-  () => Math.min(TOTAL_FRAMES - 1, props.frame) - props.layer.startFrame
+  () => Math.min(trackFrames.value - 1, props.frame) - props.layer.startFrame
 );
 const active = computed(
   () => offset.value >= 0 && offset.value < props.layer.durationFrames

@@ -1,17 +1,30 @@
 <script setup lang="ts">
-import { useEditorLayout } from '~/composables/editor/useEditorLayout';
+import { provideEditorClock } from '~/composables/editor/useEditorClock';
+
+import { useEditPreview } from '~/composables/editor/useEditPreview';
+import type { Control } from '~/utils/editor/assistant/language';
+import StudioEditChat from './assistant/StudioEditChat.vue';
+import {
+  conversationRows,
+  conversationColumns,
+  focusedColumns,
+  useEditorLayout
+} from '~/composables/editor/useEditorLayout';
 import { useStudioPhotos } from '~/composables/editor/useStudioPhotos';
-import { nextTick, shallowRef, computed, watch } from 'vue';
-import { Pause, Play, Sparkle } from '@lucide/vue';
+import { nextTick, onMounted, shallowRef, computed, watch } from 'vue';
+import {
+  Pause,
+  Play,
+  Sparkle,
+  MessageCircleMore,
+  ScrollText,
+  ChevronLeft,
+  PanelRightClose
+} from '@lucide/vue';
 import Cell from '~/components/grid/Cell.vue';
 import Grid from '~/components/grid/Grid.vue';
 import Gridline from '~/components/grid/Gridline.vue';
-import {
-  TOTAL_SECONDS,
-  timecode,
-  type Script,
-  type ScriptDraft
-} from '#shared/studio';
+import { timecode, type Script, type ScriptDraft } from '#shared/studio';
 import MobileStudioNav, { type MobileTool } from './MobileStudioNav.vue';
 import StudioScript from '~/components/editor/storyboard/StudioScript.vue';
 import StudioAudioLane from '~/components/editor/timeline/StudioAudioLane.vue';
@@ -27,6 +40,7 @@ import { useEditorShortcuts } from '~/composables/editor/useEditorShortcuts';
 import { useTimelineDrag } from '~/composables/editor/useTimelineDrag';
 import { EDITOR_FPS as fps } from '#shared/studio-audio';
 import { useEditorPlayhead } from '~/composables/editor/useEditorPlayhead';
+import { sceneScript } from '#shared/studio-timeline';
 import { frameTimecode } from '~/utils/editor/frameTimecode';
 import { action } from '~/utils/editor/studioStyles';
 import { useStudioVersions } from '~/composables/editor/useStudioVersions';
@@ -42,6 +56,8 @@ import StudioSourceAudio from '~/components/editor/timeline/StudioSourceAudio.vu
 import StudioStoryboardTracks from '~/components/editor/timeline/StudioStoryboardTracks.vue';
 import StudioMediaPane from '~/components/editor/media/StudioMediaPane.vue';
 import StudioExportActions from '~/components/editor/export/StudioExportActions.vue';
+const props = defineProps<StudioEditorProps & { initialSourceTime?: number }>();
+const emit = defineEmits<{ historyReady: [target: HTMLElement] }>();
 const panel =
   'flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl bg-(--edit-panel)';
 
@@ -52,14 +68,17 @@ const {
   desktopRows,
   columnHandle,
   rowHandle
-} = useEditorLayout('(min-width: 960px) and (min-height: 540px)');
+} = useEditorLayout(
+  props.view.production
+    ? '(min-width: 960px) and (min-height: 600px)'
+    : '(min-width: 960px) and (min-height: 540px)'
+);
 const mobileRows = [
   { defaultSize: 248, minSize: 100 },
   { minSize: 260 },
   { defaultSize: '35%', minSize: 210 }
 ];
 
-const props = defineProps<StudioEditorProps>();
 useMobileFields();
 
 const mobileJobs = shallowRef<HTMLDivElement | null>(null);
@@ -79,8 +98,28 @@ const saveError = shallowRef('');
 
 const notice = shallowRef('');
 
-const audioEditor = useAudioEditor(() => props.url);
-const mediaTab = shallowRef<MediaTab>('video');
+const audioEditor = useAudioEditor(
+  () => props.url,
+  () => trackFrames.value
+);
+const detail = computed(
+  () => props.view.production === true && props.view.status === 'COMPLETE'
+);
+const heading = shallowRef<HTMLElement | null>(null);
+onMounted(() => {
+  heading.value = document.getElementById('editor-heading');
+});
+const collapsed = shallowRef(false);
+const rightPane = shallowRef<'chat' | 'script'>('chat');
+const focused = computed(
+  () => detail.value && desktop.value && collapsed.value
+);
+const columns = computed(() => {
+  if (!desktop.value) return mobileColumns;
+  if (!detail.value) return desktopColumns;
+  return focused.value ? focusedColumns : conversationColumns;
+});
+const mediaTab = shallowRef<MediaTab>(detail.value ? 'cut' : 'video');
 
 const showAudioMedia = computed(
   () => audioEditor.available && mediaTab.value === 'audio'
@@ -90,7 +129,9 @@ watch(
   () => props.url,
   () => {
     stopPlayback();
-    mediaTab.value = 'video';
+    mediaTab.value = detail.value ? 'cut' : 'video';
+    rightPane.value = 'chat';
+    collapsed.value = false;
     selectedAudio.value = null;
     draggingAudio.value = false;
     selectedPicture.value = null;
@@ -136,12 +177,43 @@ const { audioRecoverable, busy, videoPlan, editable, generatedMusic, lyrics } =
   generation;
 
 const pictureTimeline = usePictureTimeline(() => timelineEndpoint.value);
+
+const displayScript = computed(() =>
+  sceneScript(props.script, pictureTimeline.view?.sourceCuts)
+);
+const showChat = computed(
+  () =>
+    detail.value &&
+    (desktop.value
+      ? !focused.value && rightPane.value === 'chat'
+      : mobileTool.value === 'chat')
+);
+const showReview = computed(
+  () =>
+    showChat.value ||
+    (detail.value && !desktop.value && mobileTool.value === 'viewer')
+);
+const {
+  proposal,
+  before,
+  captions: proposedCaptions,
+  playbackPicture,
+  playbackAudio
+} = useEditPreview(pictureTimeline, audioEditor, showReview);
+const { frames: trackFrames, seconds: trackSeconds } = provideEditorClock(
+  () => playbackPicture.draft
+);
+const reviewing = computed(() => showReview.value && !!proposal.value);
+watch([timelineEndpoint, detail], () => {
+  proposal.value = null;
+  before.value = false;
+});
 const scrub = useTimelineDrag();
 const playback = useStudioPlayback(
   props,
   versionState,
-  pictureTimeline,
-  audioEditor,
+  playbackPicture,
+  playbackAudio,
   previewTime,
   scrub.dragging
 );
@@ -161,9 +233,24 @@ const {
   togglePlayback
 } = playback;
 
-const sourceStill = usePictureStills(
+// Keep the watched source frame, including when a saved edit changes its position.
+const entryTime = props.initialSourceTime;
+if (entryTime && detail.value) {
+  seek(entryTime);
+  watch(
+    () => pictureTimeline.view,
+    () => {
+      if (!playing.value && Math.abs(time.value - entryTime) < 1 / fps)
+        seekSource(entryTime);
+    },
+    { once: true, flush: 'post' }
+  );
+}
+
+const { sourceStill, strip } = usePictureStills(
   () => timelineEndpoint.value,
-  () => pictureTimeline.view?.sourceCuts
+  () => pictureTimeline.view?.sourceCuts,
+  () => detail.value
 );
 const timeline = useStudioTimeline(
   props,
@@ -201,14 +288,31 @@ const {
   scriptSegments,
   activeSegment,
   previewPhoto,
+  currentCue,
   caption,
   snapTargets
-} = useEditorPlayhead(props, storyboard, photos, playback, timeline, preparing);
+} = useEditorPlayhead(
+  props,
+  storyboard,
+  photos,
+  playback,
+  timeline,
+  preparing,
+  trackFrames,
+  proposedCaptions,
+  () => displayScript.value?.cuts.length
+);
 
-const visuals = useStudioVisuals(timeline, playback, timelineEndpoint, () => {
-  mediaTab.value = 'visual';
-  if (!desktop.value) mobileTool.value = 'media';
-});
+const visuals = useStudioVisuals(
+  timeline,
+  playback,
+  timelineEndpoint,
+  () => {
+    mediaTab.value = 'visual';
+    if (!desktop.value) mobileTool.value = 'media';
+  },
+  () => playbackPicture.draft?.visuals
+);
 const { overlays, replacements, uploadVisuals } = visuals;
 watch(timelineEndpoint, (endpoint) => {
   if (
@@ -305,6 +409,56 @@ watch(mediaTab, (tab) => {
   if (desktop.value || mobileCell.value !== 'media') return;
   mobileTool.value = tab === 'caption' || tab === 'audio' ? tab : 'media';
 });
+const timelinePanel = shallowRef<InstanceType<
+  typeof StudioTimelinePane
+> | null>(null);
+function toggleConversation() {
+  if (desktop.value) {
+    collapsed.value = showChat.value;
+    rightPane.value = 'chat';
+  } else switchMobileTool(mobileTool.value === 'chat' ? 'viewer' : 'chat');
+}
+function showScript() {
+  if (desktop.value) rightPane.value = showChat.value ? 'script' : 'chat';
+  else switchMobileTool(showChat.value ? 'script' : 'chat');
+}
+function chatTool(tool: Control) {
+  switch (tool) {
+    case 'script':
+      showScript();
+      break;
+    case 'audio':
+    case 'cut':
+    case 'visual':
+    case 'caption':
+      if (tool === 'caption') openCaptionEditor();
+      else {
+        mediaTab.value = tool;
+        historyTrack.value = tool === 'audio' ? 'audio' : 'picture';
+        if (!desktop.value)
+          switchMobileTool(tool === 'audio' ? 'audio' : 'media');
+        if (tool === 'audio') void revealAudioTrack();
+      }
+      break;
+    case 'guidesOn':
+    case 'guidesOff':
+    case 'viewer':
+      if (tool !== 'viewer') guides.value = tool === 'guidesOn';
+      if (!desktop.value) switchMobileTool('viewer');
+      break;
+    case 'snapOn':
+    case 'snapOff':
+    case 'zoomIn':
+    case 'zoomOut':
+    case 'timeline':
+      if (!desktop.value) switchMobileTool('timeline');
+      if (tool === 'zoomIn' || tool === 'zoomOut')
+        void timelinePanel.value?.setTimelineZoom(tool === 'zoomIn' ? 1 : -1);
+      if (tool === 'snapOn' || tool === 'snapOff')
+        timelinePanel.value?.setSnap(tool === 'snapOn');
+      break;
+  }
+}
 watch(desktop, (wide) => {
   if (!wide) switchMobileTool(mobileTool.value);
 });
@@ -316,9 +470,11 @@ watch(captionTools, (available) => {
   mediaTab.value = 'video';
 });
 const mobileCell = computed(() =>
-  ['audio', 'caption', 'media'].includes(mobileTool.value)
-    ? 'media'
-    : mobileTool.value
+  mobileTool.value === 'chat'
+    ? 'script'
+    : ['audio', 'caption', 'media'].includes(mobileTool.value)
+      ? 'media'
+      : mobileTool.value
 );
 
 watch(pictureSignature, () => {
@@ -386,7 +542,8 @@ async function inspectGenerationCut(index: number) {
 
 useEditorShortcuts(fps, {
   save(form) {
-    if (props.saving || busy.value || timelineBusy.value) return;
+    if (props.saving || busy.value || timelineBusy.value || reviewing.value)
+      return;
     if (form) {
       if (
         form.querySelector('button[type="submit"]:disabled') ||
@@ -409,7 +566,7 @@ useEditorShortcuts(fps, {
   move: stepFrames,
   jump(end) {
     stopPlayback();
-    seek(end ? TOTAL_SECONDS : 0);
+    seek(end ? trackSeconds.value : 0);
   },
   history(redo) {
     if (timelineBusy.value) return;
@@ -487,6 +644,9 @@ async function dropMediaFiles(event: DragEvent) {
 <template>
   <section
     data-edit-workspace
+    :data-production-studio="detail ? '' : undefined"
+    :data-filmstrip="strip"
+    :style="strip ? { '--filmstrip': 'url(' + strip + ')' } : undefined"
     :data-mobile-tool="desktop ? undefined : mobileTool"
     :data-mobile-cell="desktop ? undefined : mobileCell"
     :data-script-edit="draft?.kind"
@@ -498,6 +658,51 @@ async function dropMediaFiles(event: DragEvent) {
     @drop="keepFileDropInWorkspace"
     class="relative flex min-h-[680px] flex-1 flex-col overflow-hidden text-[CanvasText] [--edit-panel:#2c2c2e] [--edit-accent:#0a84ff] [--edit-secondary:color-mix(in_srgb,CanvasText_68%,transparent)] [--edit-separator:color-mix(in_srgb,CanvasText_18%,transparent)] supports-[color:AccentColor]:[--edit-accent:AccentColor] contrast-more:[--edit-panel:#3a3a3c] contrast-more:[--edit-secondary:CanvasText] contrast-more:[--edit-separator:GrayText] md:min-h-[560px]"
   >
+    <Teleport v-if="detail && heading" :to="heading">
+      <div
+        class="flex min-w-0 items-center gap-1.5 sm:gap-3"
+        aria-label="프로젝트 도구"
+        role="group"
+      >
+        <NuxtLink
+          :to="'/flow/' + encodeURIComponent(flowId)"
+          class="inline-flex shrink-0 items-center gap-0.5 rounded-lg px-1 py-2 text-xs text-zinc-300 hover:bg-white/10"
+          title="제작 대화로 돌아가기"
+          aria-label="제작 대화로 돌아가기"
+        >
+          <ChevronLeft :size="15" aria-hidden="true" /><span
+            class="hidden sm:inline"
+            >제작 대화</span
+          >
+        </NuxtLink>
+        <h1
+          class="me-auto min-w-0 truncate border-l border-white/15 pl-2 text-[13px] font-semibold text-zinc-100 sm:pl-4 sm:text-[15px]"
+        >
+          {{ script?.title || selection.title }}
+        </h1>
+        <button
+          type="button"
+          :aria-pressed="showChat"
+          aria-label="편집 대화"
+          @click="toggleConversation"
+          class="inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 px-2 text-xs font-semibold text-zinc-200 hover:bg-white/10 aria-pressed:border-blue-400/50 aria-pressed:bg-blue-400/15 aria-pressed:text-[#a4d3ff] sm:px-3"
+        >
+          <MessageCircleMore :size="16" aria-hidden="true" /><span
+            class="hidden sm:inline"
+            >편집 대화</span
+          >
+        </button>
+        <StudioExportActions
+          :timeline="timeline"
+          :versions="versionState"
+          :desktop="desktop"
+          :mobile-exports="mobileExports"
+          :url="url"
+          :reviewing="reviewing"
+          production
+        />
+      </div>
+    </Teleport>
     <div
       v-if="!desktop"
       class="mobile-studio-top flex min-h-11 shrink-0 items-center gap-2 border-t border-white/10 px-2 text-[13px]"
@@ -518,7 +723,7 @@ async function dropMediaFiles(event: DragEvent) {
       <input
         type="range"
         min="0"
-        :max="TOTAL_SECONDS"
+        :max="trackSeconds"
         :step="1 / fps"
         :value="time"
         :disabled="!canPreview"
@@ -527,9 +732,14 @@ async function dropMediaFiles(event: DragEvent) {
         @input="seek(($event.currentTarget as HTMLInputElement).valueAsNumber)"
         class="h-8 min-w-10 flex-1 accent-blue-400"
       />
-      <span class="text-zinc-300 tabular-nums">00:30</span>
+      <span
+        class="text-zinc-300 tabular-nums"
+        :title="frameTimecode(trackSeconds)"
+        >{{ timecode(Math.floor(trackSeconds)) }}</span
+      >
       <button
         v-if="
+          !reviewing &&
           (pictureTimeline.view || audioEditor.ready) &&
           !draft &&
           mobileTool !== 'timeline'
@@ -569,8 +779,8 @@ async function dropMediaFiles(event: DragEvent) {
     </p>
     <Grid
       class="absolute inset-0"
-      :columns="desktop ? desktopColumns : mobileColumns"
-      :rows="desktop ? desktopRows : mobileRows"
+      :columns="columns"
+      :rows="desktop ? (detail ? conversationRows : desktopRows) : mobileRows"
       ><Cell
         data-pane="media"
         :column="0"
@@ -579,6 +789,7 @@ async function dropMediaFiles(event: DragEvent) {
         @drop="dropMediaFiles"
         ><StudioMediaPane
           :project="props"
+          :scene-script="displayScript"
           :generation="generation"
           :timeline="timeline"
           :playback="playback"
@@ -607,10 +818,62 @@ async function dropMediaFiles(event: DragEvent) {
         :class="columnHandle"
         label="미디어 너비" /><Cell
         data-pane="script"
-        :column="1"
+        v-show="!focused"
+        :column="desktop && detail && !focused ? 2 : 1"
         :row="0"
         :class="panel"
-        ><header
+      >
+        <header
+          v-if="detail"
+          class="flex h-12 shrink-0 items-center gap-2 border-b border-white/10 px-3 sm:px-4"
+        >
+          <h2 class="flex flex-1 items-center gap-2 text-sm font-semibold">
+            <MessageCircleMore
+              v-if="showChat"
+              :size="18"
+              aria-hidden="true"
+              class="text-[#90cbff]"
+            />
+            <ScrollText v-else :size="17" aria-hidden="true" />
+            {{ showChat ? '편집 대화' : '영상 대본' }}
+          </h2>
+          <button
+            type="button"
+            class="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 px-2.5 text-xs text-zinc-200 hover:bg-white/5"
+            @click="showScript"
+          >
+            <ScrollText v-if="showChat" :size="14" aria-hidden="true" />
+            <MessageCircleMore v-else :size="14" aria-hidden="true" />
+            {{ showChat ? '대본' : '편집 대화' }}
+          </button>
+          <button
+            v-if="desktop"
+            type="button"
+            class="grid size-8 cursor-pointer place-items-center rounded-lg text-zinc-300 hover:bg-white/10"
+            @click="collapsed = true"
+            aria-label="오른쪽 패널 접기"
+            title="오른쪽 패널 접기"
+          >
+            <PanelRightClose :size="16" aria-hidden="true" />
+          </button>
+        </header>
+        <StudioEditChat
+          v-if="detail"
+          v-show="showChat"
+          :visible="showChat"
+          :key="timelineEndpoint ?? url"
+          :url="url"
+          :title="script?.title || selection.title"
+          :timeline="timeline"
+          :playback="playback"
+          :desktop="desktop"
+          @history-ready="emit('historyReady', $event)"
+          v-model:proposal="proposal"
+          v-model:before="before"
+          @tool="chatTool"
+          @watch-video="!desktop && switchMobileTool('viewer')" />
+        <header
+          v-if="!detail"
           class="flex h-11 shrink-0 items-center justify-between gap-1 px-3 sm:gap-2 sm:px-4"
         >
           <h2
@@ -640,6 +903,7 @@ async function dropMediaFiles(event: DragEvent) {
           />
         </header>
         <div
+          v-show="!showChat"
           class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-3"
           data-script-scroll
         >
@@ -699,11 +963,11 @@ async function dropMediaFiles(event: DragEvent) {
             변경한 순서로 미리 보는 중이에요.
           </p>
           <StudioScript
-            v-if="script && !conflicts.length"
+            v-if="displayScript && !conflicts.length"
             :order="storyboardDirty ? storyboardOrder : undefined"
             ref="scriptPanel"
             :studio-url="url"
-            :script="script"
+            :script="displayScript"
             :direction="view.selection?.direction"
             :segments="scriptSegments"
             :active="activeSegment ?? active"
@@ -720,7 +984,15 @@ async function dropMediaFiles(event: DragEvent) {
               (!view.localMode || !complete || !!script?.musicStyle)
             "
             :lyrics="lyrics"
-            :photoSource="(index) => (hasPhoto(index) ? photoSrc(index) : null)"
+            :production="detail"
+            :photoSource="
+              (index) =>
+                detail
+                  ? (timelineThumbnail(index) ?? null)
+                  : hasPhoto(index)
+                    ? photoSrc(index)
+                    : null
+            "
             :onPhotoError="markPhotoFailed"
             :optionsUrl="view.videoRevision ? url : undefined"
             :onChoosePhoto="
@@ -757,6 +1029,7 @@ async function dropMediaFiles(event: DragEvent) {
           ></template>
         </div>
         <StudioGenerationPanel
+          v-if="!detail"
           :project="props"
           :generation="generation"
           :versions="versionState"
@@ -780,21 +1053,21 @@ async function dropMediaFiles(event: DragEvent) {
             :url="url"
           /> </StudioGenerationPanel></Cell
       ><Gridline
-        v-if="desktop"
+        v-if="desktop && !focused"
         key="viewer-column"
         type="column"
         :column="2"
         :rowSpan="1"
         :class="columnHandle"
-        label="뷰어 너비" /><Gridline
-        v-else
+        :label="detail ? '편집 패널 너비' : '뷰어 너비'" /><Gridline
+        v-else-if="!desktop"
         key="viewer-row"
         type="row"
         :row="1"
         :class="rowHandle"
         label="뷰어 높이" /><Cell
         data-pane="viewer"
-        :column="desktop ? 2 : 0"
+        :column="desktop ? (detail ? 1 : 2) : 0"
         :row="desktop ? 0 : 1"
         :columnSpan="desktop ? 1 : 2"
         :class="panel"
@@ -803,7 +1076,10 @@ async function dropMediaFiles(event: DragEvent) {
           :photos="photos"
           :versions="versionState"
           :visuals="visuals"
-          :audio-editor="audioEditor"
+          :audio-editor="playbackAudio"
+          :reviewing="reviewing"
+          v-model:before="before"
+          @return-to-chat="switchMobileTool('chat')"
           :picture-timeline="pictureTimeline"
           :url="url"
           :view="view"
@@ -814,6 +1090,7 @@ async function dropMediaFiles(event: DragEvent) {
           :preparing="preparing"
           :caption-tools="captionTools"
           :caption="caption"
+          :caption-style="currentCue?.style"
           :has-captions="captionTrack.length > 0"
           v-model:caption-visible="captionVisible"
           v-model:guides="guides"
@@ -826,10 +1103,14 @@ async function dropMediaFiles(event: DragEvent) {
         label="타임라인 높이" /><Cell
         data-pane="timeline"
         :column="0"
-        :columnSpan="desktop ? 3 : 2"
+        :columnSpan="columns.length"
         :row="desktop ? 1 : 2"
         :class="panel"
         ><StudioTimelinePane
+          ref="timelinePanel"
+          :preview="reviewing && !before ? proposal : null"
+          :production="detail"
+          :reviewing="reviewing"
           :timeline="timeline"
           :visuals="visuals"
           :playback="playback"
@@ -843,6 +1124,7 @@ async function dropMediaFiles(event: DragEvent) {
           :storyboard-scope="storyboardScope"
           :mobile-tool="mobileTool"
           :timeline-thumbnail="timelineThumbnail"
+          :strip="strip"
           :snap-targets="snapTargets"
           @open-captions="openCaptionEditor"
           @clear-selection="
@@ -865,17 +1147,19 @@ async function dropMediaFiles(event: DragEvent) {
               @select-cut="selectScriptCut" /></template
           ><template #audio="{ snap, targets }">
             <Teleport
+              v-if="audioEditor.available"
               :to="mobileMusic ?? 'body'"
               :disabled="desktop || mobileTool !== 'audio' || !mobileMusic"
             >
               <StudioAudioLane
+                :preview="reviewing && !before ? proposal?.audio : undefined"
                 :busy="timelineBusy"
                 :shared-toolbar="Boolean(pictureTimeline.view)"
                 :media-visible="showAudioMedia"
                 :dragging="draggingAudio"
                 :snap="snap"
                 :snap-targets="targets"
-                v-if="audioEditor.available"
+                :production="detail"
                 :class="desktop ? 'min-w-[360px]' : 'min-w-0'"
                 :url="url"
                 :editor="audioEditor"
@@ -935,6 +1219,7 @@ async function dropMediaFiles(event: DragEvent) {
     <MobileStudioNav
       v-if="!desktop"
       :current="mobileTool"
+      :conversation="detail"
       :captions="captionTools"
       :audio="audioEditor.available"
       :dirty-caption="captionChanged"

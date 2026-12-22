@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { downloadBlob } from '~/utils/editor/download';
+import { useEditorClock } from '~/composables/editor/useEditorClock';
+
 import {
   ArrowDownToLine,
   Clapperboard,
@@ -29,6 +31,7 @@ import {
   timeSpan
 } from '~/utils/editor/exportDetails';
 
+const { frames: trackFrames, seconds: trackSeconds, canvas } = useEditorClock();
 const props = defineProps<{
   script: Script | null;
   studio?: string;
@@ -62,21 +65,34 @@ const mix = computed(() =>
     Boolean(props.original),
     props.script?.cuts.some((c) => c.sourceSound)
       ? locationRanges(props.script.cuts, props.clips)
-      : undefined
+      : undefined,
+    trackFrames.value
   )
 );
 const credits = computed(() => projectCredits(props.script));
 const burn = ref(true);
-const resolution = ref<ExportResolution>('FHD');
+const resolution = ref<ExportResolution>(props.studio ? 'FHD' : 'HD');
+const hasTimeline = computed(() => props.clips.length > 0);
 const output = computed<ExportResolution>(() =>
-  props.studio ? resolution.value : 'HD'
+  hasTimeline.value ? resolution.value : 'HD'
 );
-const sizes = [
-  { id: 'FHD', pixels: '1080 × 1920' },
-  { id: 'HD', pixels: '720 × 1280' }
-] as const;
+function dimensions(short: number, long: number) {
+  return canvas.value === 'LANDSCAPE'
+    ? long + ' × ' + short
+    : short + ' × ' + (canvas.value === 'SQUARE' ? short : long);
+}
+const sizes = computed(
+  () =>
+    [
+      { id: 'FHD', pixels: dimensions(1080, 1920) },
+      { id: 'HD', pixels: dimensions(720, 1280) }
+    ] as const
+);
 const captions = computed(() => props.cues.length);
 const overlays = computed(() => props.layers.length);
+const masksFaces = computed(() =>
+  props.clips.some((c) => c.look?.mosaic === 'FACES')
+);
 const notes = computed(() =>
   inspectLayout(
     burn.value ? props.cues : [],
@@ -157,8 +173,10 @@ function saveCredits() {
             <p
               class="flex flex-wrap items-center gap-x-2 text-[15px] font-medium text-[#8bc7ff] tabular-nums"
             >
-              <span>MP4 · 30초 · 24 fps</span>
-              <span v-if="!studio">720 × 1280</span>
+              <span
+                >MP4 · {{ Number(trackSeconds.toFixed(2)) }}초 · 24 fps</span
+              >
+              <span v-if="!hasTimeline">{{ dimensions(720, 1280) }}</span>
             </p>
             <p class="mt-1 flex items-center gap-2">
               <Clapperboard :size="16" />장면 {{ shots }}개<span
@@ -167,7 +185,14 @@ function saveCredits() {
               ><span v-if="overlays">겹치기 {{ overlays }}개</span>
             </p>
           </div>
-          <fieldset v-if="studio" :disabled="busy" class="min-w-0">
+          <p
+            v-if="masksFaces"
+            class="rounded-lg border border-amber-200/20 bg-amber-100/5 px-3 py-2 text-amber-100"
+          >
+            멀거나 가려진 얼굴은 모자이크에서 빠질 수 있어요. 내보내기 전 해당
+            장면을 재생해 확인해 주세요.
+          </p>
+          <fieldset v-if="hasTimeline" :disabled="busy" class="min-w-0">
             <legend class="mb-2 font-semibold text-white">저장 해상도</legend>
             <div class="grid grid-cols-2 gap-2">
               <label
@@ -339,7 +364,7 @@ function saveCredits() {
         <div class="shrink-0 border-t border-white/10 bg-[#1c1c1e] p-4">
           <GenerationTime
             class="mb-2"
-            :estimate="exportEstimate(output === 'FHD')"
+            :estimate="exportEstimate(output === 'FHD', trackSeconds)"
             :elapsed="seconds"
             label="영상 저장 예상"
           />

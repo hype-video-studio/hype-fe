@@ -37,11 +37,41 @@ export function useStudioTimeline(
         historyTrack.value = 'audio';
     }
   );
-  const timelineHistory = computed(() =>
+  const activeHistory = computed(() =>
     historyTrack.value === 'audio' && audioEditor.ready
       ? audioEditor
       : pictureTimeline
   );
+  function pairedHistory(direction: 'undo' | 'redo') {
+    const group = pictureTimeline.historyGroup(direction);
+    return group !== undefined && group === audioEditor.historyGroup(direction);
+  }
+  function stepHistory(direction: 'undo' | 'redo') {
+    if (timelineBusy.value) return;
+    if (!pairedHistory(direction)) {
+      activeHistory.value[direction]();
+      return;
+    }
+    const allowed = direction === 'undo' ? 'canUndo' : 'canRedo';
+    if (
+      !pictureTimeline[allowed] ||
+      !audioEditor[allowed] ||
+      pictureTimeline.loading
+    )
+      return;
+    pictureTimeline[direction]();
+    audioEditor[direction]();
+  }
+  const timelineHistory = computed(() => ({
+    canUndo: pairedHistory('undo')
+      ? pictureTimeline.canUndo && audioEditor.canUndo
+      : activeHistory.value.canUndo,
+    canRedo: pairedHistory('redo')
+      ? pictureTimeline.canRedo && audioEditor.canRedo
+      : activeHistory.value.canRedo,
+    undo: () => stepHistory('undo'),
+    redo: () => stepHistory('redo')
+  }));
   const timelineBusy = computed(
     () =>
       exporting.value ||
@@ -142,6 +172,7 @@ export function useStudioTimeline(
     timelineViewport,
     historyTrack,
     timelineHistory,
+    pairedHistory,
     canSavePicture,
     canSaveAudio,
     timelineBusy,

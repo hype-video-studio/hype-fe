@@ -13,8 +13,27 @@ import { useProduction } from '~/composables/flow/useProduction';
 import { studioEditorHref, type AudioMode } from '#shared/studio';
 import type { Idea } from '#shared/types/idea';
 
-const props = defineProps<{ id: string; idea: Idea; resume: boolean }>();
-defineEmits<{ back: [] }>();
+const props = defineProps<{
+  id: string;
+  idea: Idea;
+  resume: boolean;
+  compact?: boolean;
+  opening?: boolean;
+  openError?: string;
+}>();
+const emit = defineEmits<{ back: []; openEditor: []; complete: [] }>();
+function openEditor(event: MouseEvent) {
+  if (
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey ||
+    event.button !== 0
+  )
+    return;
+  event.preventDefault();
+  if (!props.opening) emit('openEditor');
+}
 const { url, state, prompts, notice, saving, running, send, load } =
   useProduction(props.id, props.idea.id, props.resume);
 const request = ref('');
@@ -43,10 +62,12 @@ const primary =
 const input =
   'w-full resize-y rounded-xl bg-white/5 p-4 text-[15px] leading-7 text-zinc-100 outline-none focus:ring-1 focus:ring-system-blue';
 function reveal(el?: HTMLElement) {
-  void nextTick(() => el?.scrollIntoView({ block: 'start' }));
+  if (!props.compact)
+    void nextTick(() => el?.scrollIntoView({ block: 'start' }));
 }
 onMounted(() => reveal(header.value));
 watch(phase, async (value, previous) => {
+  if (value === 'COMPLETE' && !props.compact) emit('complete');
   await nextTick();
   if (!previous && props.resume)
     reveal(final.value ?? score.value ?? videos.value ?? header.value);
@@ -76,8 +97,14 @@ async function revise() {
 <template>
   <section
     ref="header"
+    data-production-chat
     aria-label="영상 제작 대화"
-    class="mx-auto mt-8 w-full max-w-3xl min-w-0 scroll-mt-8 space-y-7 pb-16 leading-7 text-zinc-100"
+    class="mx-auto w-full max-w-3xl min-w-0 scroll-mt-8 text-zinc-100"
+    :class="
+      compact
+        ? 'mt-4 space-y-4 text-sm leading-relaxed'
+        : 'mt-8 space-y-7 pb-16 leading-7'
+    "
   >
     <p :class="bubble">{{ idea.title }} 선택</p>
     <template v-if="state">
@@ -86,12 +113,21 @@ async function revise() {
         <p :class="bubble">{{ turn.message }}</p>
         <p>{{ turn.reply }}</p>
       </template>
-      <p v-if="state.instruction" :class="bubble">{{ state.instruction }}</p>
+      <p
+        v-if="
+          state.instruction &&
+          state.instruction !== state.history.at(-1)?.message
+        "
+        :class="bubble"
+      >
+        {{ state.instruction }}
+      </p>
       <div v-if="state.cuts.length" class="space-y-4">
         <article
           v-for="(cut, i) in state.cuts"
           :key="i"
-          class="rounded-2xl border border-white/10 bg-white/[0.025] p-4 sm:p-5"
+          class="rounded-2xl border border-white/10 bg-white/[0.025]"
+          :class="compact ? 'p-3' : 'p-4 sm:p-5'"
         >
           <header class="mb-3 flex items-center gap-3">
             <span
@@ -107,7 +143,7 @@ async function revise() {
           </header>
           <div class="flex flex-col gap-4 sm:flex-row">
             <figure
-              v-if="cut.credit"
+              v-if="cut.credit && !compact"
               :key="cut.hash ?? i"
               class="max-w-36 shrink-0"
             >
@@ -134,7 +170,7 @@ async function revise() {
                 >
               </figcaption>
             </figure>
-            <label v-if="phase === 'REVIEW'" class="min-w-0 flex-1">
+            <label v-if="phase === 'REVIEW' && !compact" class="min-w-0 flex-1">
               <span class="mb-2 flex items-center gap-1.5 text-sm text-zinc-400"
                 ><PencilLine :size="14" />컷 {{ i + 1 }} 영상 프롬프트</span
               >
@@ -151,6 +187,14 @@ async function revise() {
               <p class="mt-2 whitespace-pre-wrap wrap-anywhere">
                 {{ cut.prompt }}
               </p>
+              <a
+                v-if="compact && cut.credit"
+                :href="url + '/reference-' + i"
+                class="text-sky-300 underline"
+                target="_blank"
+                rel="noopener"
+                >{{ cut.credit }} 참고 이미지</a
+              >
             </details>
           </div>
           <p v-if="cut.missingReference" class="mt-2 text-sm text-zinc-400">
@@ -158,7 +202,7 @@ async function revise() {
           </p>
         </article>
       </div>
-      <template v-if="phase === 'REVIEW'">
+      <template v-if="phase === 'REVIEW' && !compact">
         <form
           class="flex items-end gap-2 rounded-2xl border border-white/15 bg-[#252525] p-3"
           @submit.prevent="revise"
@@ -221,7 +265,18 @@ async function revise() {
                 : '승인한 프롬프트 순서대로 두 장면을 제작하고 있어요.'
           }}
         </p>
-        <div class="grid grid-cols-2 gap-3 sm:gap-5">
+        <div v-if="compact" class="flex flex-wrap gap-x-5 gap-y-1">
+          <a
+            v-for="(_, i) in state.cuts"
+            :key="i"
+            :href="url + '/cut-' + i"
+            class="text-[13px] text-sky-300 hover:underline"
+            target="_blank"
+            rel="noopener"
+            >원본 {{ i + 1 }} · 15초 ↗</a
+          >
+        </div>
+        <div v-else class="grid grid-cols-2 gap-3 sm:gap-5">
           <article
             v-for="(cut, i) in state.cuts"
             :key="i"
@@ -279,7 +334,7 @@ async function revise() {
       </section>
       <section v-if="state.music" ref="score" class="scroll-mt-8 space-y-4">
         <p>{{ state.music.reason }}</p>
-        <template v-if="phase === 'MUSIC'">
+        <template v-if="phase === 'MUSIC' && !compact">
           <div class="flex gap-2">
             <button
               v-for="[value, label] in choices"
@@ -318,8 +373,16 @@ async function revise() {
         <p v-else :class="bubble">
           {{ state.direction || '현장음만 사용해 주세요.' }}
         </p>
+        <a
+          v-if="compact && state.scored"
+          class="block text-[13px] text-sky-300 hover:underline"
+          target="_blank"
+          rel="noopener"
+          :href="url + '/score'"
+          >음악 원본 듣기 ↗</a
+        >
         <div
-          v-if="state.scored"
+          v-else-if="state.scored"
           class="space-y-3 rounded-2xl border border-white/10 p-4"
         >
           <p class="flex items-center gap-2 text-sm">
@@ -340,20 +403,37 @@ async function revise() {
         class="scroll-mt-8 space-y-5"
       >
         <p>30초 홍보 영상이 완성됐어요.</p>
-        <video
-          controls
-          playsinline
-          preload="metadata"
-          aria-label="완성 영상"
-          class="mx-auto aspect-[9/16] w-full max-w-80 rounded-2xl bg-black"
-          :src="url + '/final'"
-        />
-        <p>편집 화면에서 장면 전환과 자막, 음량을 세밀하게 다듬어 보세요.</p>
-        <NuxtLink :to="studioEditorHref(id)" :class="primary"
-          >편집 화면으로 이동 <ArrowRight :size="16"
-        /></NuxtLink>
+        <template v-if="!compact">
+          <video
+            data-final-video
+            controls
+            playsinline
+            preload="metadata"
+            aria-label="완성 영상"
+            class="mx-auto aspect-[9/16] w-full max-w-80 rounded-2xl bg-black"
+            :src="url + '/final'"
+          />
+          <p>편집 화면에서 장면 전환과 자막, 음량을 세밀하게 다듬어 보세요.</p>
+          <a
+            :href="studioEditorHref(id)"
+            :class="primary"
+            :aria-busy="opening"
+            @click="openEditor"
+          >
+            {{ opening ? '편집기 준비 중' : '편집 화면으로 이동' }}
+            <LoaderCircle
+              v-if="opening"
+              :size="16"
+              class="motion-safe:animate-spin"
+            />
+            <ArrowRight v-else :size="16" />
+          </a>
+          <p v-if="openError" role="alert" class="text-sm text-rose-200">
+            {{ openError }}
+          </p>
+        </template>
       </section>
-      <div v-if="state.error" role="alert" class="space-y-3">
+      <div v-if="state.error && !compact" role="alert" class="space-y-3">
         <p>
           {{
             state.error === 'UNCERTAIN'

@@ -84,3 +84,15 @@ it.each([
     expect(fetcher).toHaveBeenCalledTimes(1);
   }
 );
+
+it('distinguishes missing faces from other export failures', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValue(Response.json({ reason: 'NO_FACES' }, { status: 422 }))
+  );
+  await expect(
+    requestExport(endpoint, 3, options, new AbortController().signal)
+  ).rejects.toThrow('얼굴을 찾지 못했어요');
+});

@@ -29,7 +29,10 @@ import { useEditorResource } from './useEditorResource';
 
 const empty: Arrangement = { revision: 0, keepOriginal: true, clips: [] };
 
-export function useAudioEditor(url: MaybeRefOrGetter<string>) {
+export function useAudioEditor(
+  url: MaybeRefOrGetter<string>,
+  frames: () => number = () => TOTAL_FRAMES
+) {
   const endpoint = computed(() => toValue(url) + '/audio-edit');
   const media = shallowRef<AudioMedia[]>([]);
   const available = shallowRef(false);
@@ -41,6 +44,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
   );
   const { saved, conflict, error, dirty, undo, redo, canUndo, canRedo } =
     history;
+  const voicePreview = shallowRef<{ id: string; url: string } | null>(null);
   const draft = computed(() => history.draft.value ?? empty);
   const lastExport = shallowRef<{
     caption: string;
@@ -72,8 +76,11 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     }
   });
 
-  function edit(changes: Pick<Arrangement, 'clips' | 'keepOriginal'>) {
-    history.edit({ ...draft.value, ...changes });
+  function edit(
+    changes: Pick<Arrangement, 'clips' | 'keepOriginal'>,
+    group?: symbol
+  ) {
+    history.edit({ ...draft.value, ...changes }, group);
   }
 
   function upsert(clip: AudioClip, keepOriginal = draft.value.keepOriginal) {
@@ -85,7 +92,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     if (
       !asset ||
       others.length >= MAX_AUDIO_CLIPS ||
-      !canPlace(clip, others, asset.durationFrames)
+      !canPlace(clip, others, asset.durationFrames, frames())
     ) {
       error.value =
         '같은 트랙의 다른 음악과 겹치거나 영상·음원 길이를 벗어나는 위치에는 놓을 수 없어요.';
@@ -111,12 +118,12 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
       mediaId: id,
       startFrame: frame,
       sourceInFrame: 0,
-      durationFrames: Math.min(asset.durationFrames, TOTAL_FRAMES - frame),
+      durationFrames: Math.min(asset.durationFrames, frames() - frame),
       track,
       volume: mix?.volume ?? 70,
       muted: false
     };
-    if (!canPlace(clip, draft.value.clips, asset.durationFrames)) {
+    if (!canPlace(clip, draft.value.clips, asset.durationFrames, frames())) {
       clip.track =
         AUDIO_TRACKS.find(
           (candidate) =>
@@ -124,7 +131,8 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
             canPlace(
               { ...clip, track: candidate },
               draft.value.clips,
-              asset.durationFrames
+              asset.durationFrames,
+              frames()
             )
         ) ?? track;
     }
@@ -200,6 +208,8 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
   }
 
   return proxyRefs({
+    voicePreview,
+    loading: resource.loading,
     audibleClipCount: computed(
       () => draft.value.clips.filter((c) => !c.muted && c.volume > 0).length
     ),
@@ -212,6 +222,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     conflict,
     operation,
     lastExport,
+    historyGroup: history.historyGroup,
     canUndo,
     canRedo,
     modifiedSound: computed(

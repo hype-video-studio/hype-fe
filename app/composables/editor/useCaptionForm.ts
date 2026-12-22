@@ -9,7 +9,8 @@ import {
 
 export function useCaptionForm(
   endpoint: () => string | null,
-  cues: () => CaptionCue[]
+  cues: () => CaptionCue[],
+  frames: () => number | undefined = () => undefined
 ) {
   const form = ref<CaptionForm | null>(null);
   const error = ref('');
@@ -45,7 +46,7 @@ export function useCaptionForm(
     const f = form.value;
     if (!f) return false;
     try {
-      const track = replaceCue(cues(), f);
+      const track = replaceCue(cues(), f, frames());
       return (
         track.length !== cues().length ||
         track.some((cue, i) => !sameCue(cue, cues()[i]))
@@ -56,7 +57,7 @@ export function useCaptionForm(
   });
   const preview = computed(() => {
     try {
-      return form.value ? replaceCue(cues(), form.value) : cues();
+      return form.value ? replaceCue(cues(), form.value, frames()) : cues();
     } catch {
       return cues();
     }
@@ -64,7 +65,7 @@ export function useCaptionForm(
   function flush(update: (track: CaptionCue[]) => void) {
     if (!form.value) return true;
     try {
-      if (changed.value) update(replaceCue(cues(), form.value));
+      if (changed.value) update(replaceCue(cues(), form.value, frames()));
       form.value = null;
       return true;
     } catch (e) {

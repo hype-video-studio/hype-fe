@@ -26,6 +26,7 @@ import type { StudioVisuals } from '~/composables/editor/useStudioVisuals';
 import type { StudioPhotos } from '~/composables/editor/useStudioPhotos';
 import type { StudioGeneration } from '~/composables/editor/useStudioGeneration';
 const props = defineProps<{
+  sceneScript: StudioEditorProps['script'];
   project: Pick<
     StudioEditorProps,
     | 'url'
@@ -131,6 +132,9 @@ const { draft, storyboardOrder, storyboardDirty, conflicts, sourceTime } =
   props.storyboard;
 const { mediaSegments, progress, videoPlan, busy, editable, preparing } =
   props.generation;
+const detail = computed(
+  () => view.value.production === true && view.value.status === 'COMPLETE'
+);
 const tabs = computed(() => {
   const result: { id: MediaTab; label: string }[] = [
     { id: 'video', label: '영상' }
@@ -143,6 +147,19 @@ const tabs = computed(() => {
   if (audioEditor.available) result.push({ id: 'audio', label: '음악' });
   if (props.captionTools) result.push({ id: 'caption', label: '자막 편집' });
   if (pictureTimeline.view) result.push({ id: 'visual', label: '내 미디어' });
+  if (detail.value) {
+    const names = {
+      cut: '장면',
+      audio: '음악',
+      caption: '자막',
+      visual: '내 미디어',
+      video: '영상'
+    };
+    return result
+      .filter((t) => t.id !== 'video' || mediaSegments.value?.length)
+      .filter((t) => props.desktop || !['caption', 'audio'].includes(t.id))
+      .map((t) => ({ ...t, label: names[t.id] }));
+  }
   return result;
 });
 function selectTab(tab: MediaTab) {
@@ -301,6 +318,7 @@ function dragVisualMedia(event: DragEvent, index: number) {
 </script>
 <template>
   <div
+    v-if="!detail || versions.length"
     class="flex shrink-0 flex-wrap items-center justify-between gap-x-1 px-4"
   >
     <h2 class="flex h-11 items-center gap-2 text-xs font-semibold">
@@ -345,6 +363,11 @@ function dragVisualMedia(event: DragEvent, index: number) {
       :key="tab.id"
       type="button"
       :aria-pressed="mediaTab === tab.id"
+      :class="
+        detail
+          ? 'flex-1 !min-h-12 text-[13px] font-semibold text-zinc-300 hover:text-white aria-pressed:text-[#97cfff]'
+          : ''
+      "
       @click="selectTab(tab.id)"
       class="min-h-8 cursor-pointer border-b-2 border-transparent px-1 aria-pressed:border-(--edit-accent) focus-visible:outline-(--edit-accent)"
     >
@@ -436,8 +459,16 @@ function dragVisualMedia(event: DragEvent, index: number) {
     @remove="removeVisual"
     @dragging="draggingVisual = $event"
   />
+  <p
+    v-else-if="detail && mediaTab === 'cut' && !pictureTimeline.view"
+    class="px-4 py-3 text-sm text-(--edit-secondary)"
+  >
+    {{ pictureTimeline.error || '장면을 불러오고 있어요.' }}
+  </p>
   <StudioPictureMedia
     v-else-if="showPictureMedia"
+    :script="detail ? sceneScript : undefined"
+    :frame="audioFrame"
     :timeline="pictureTimeline"
     :thumbnail="timelineThumbnail"
     :selected="selectedPicture"
@@ -445,6 +476,7 @@ function dragVisualMedia(event: DragEvent, index: number) {
     :busy="timelineBusy || pictureTimeline.conflict"
     @select="
       (id, frame) => {
+        if (detail) stopPlayback();
         selectedPicture = id;
         historyTrack = 'picture';
         seek(frame / fps);

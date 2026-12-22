@@ -2,7 +2,11 @@ import { isTextCard } from '#shared/studio';
 import type { CaptionCue } from '#shared/studio-timeline';
 import type { VisualClip } from '#shared/studio-visual';
 import type { Script, ScriptCut } from '#shared/studio';
-import { picturePositions, type PictureClip } from '#shared/studio-timeline';
+import {
+  picturePositions,
+  playbackOffset,
+  type PictureClip
+} from '#shared/studio-timeline';
 import {
   EDITOR_FPS,
   TOTAL_FRAMES,
@@ -34,8 +38,8 @@ export function locationRanges(
       const begin = Math.max(clip.sourceInFrame, sound.start);
       const until = Math.min(clip.sourceOutFrame, sound.end);
       if (begin >= until) continue;
-      const start = startFrame + begin - clip.sourceInFrame;
-      const end = start + until - begin;
+      const start = startFrame + playbackOffset(clip, begin);
+      const end = startFrame + playbackOffset(clip, until);
       const last = ranges.at(-1);
       if (last?.end === start) last.end = end;
       else ranges.push({ start, end });
@@ -48,11 +52,12 @@ export function describeMix(
   edit: Arrangement,
   assets: AudioMedia[],
   sourceHasMusic: boolean,
-  recorded?: Range[]
+  recorded?: Range[],
+  frames = TOTAL_FRAMES
 ) {
   const source =
     sourceHasMusic && edit.keepOriginal
-      ? (recorded ?? [{ start: 0, end: TOTAL_FRAMES }])
+      ? (recorded ?? [{ start: 0, end: frames }])
       : [];
   const original = source.length > 0;
   const tracks = [...edit.clips]
@@ -68,7 +73,7 @@ export function describeMix(
   const audible = tracks.filter((t) => t.volume > 0);
   const playing = [...audible, ...source];
   const edges = [
-    ...new Set([0, TOTAL_FRAMES, ...playing.flatMap((t) => [t.start, t.end])])
+    ...new Set([0, frames, ...playing.flatMap((t) => [t.start, t.end])])
   ].sort((a, b) => a - b);
   // Boundaries are exclusive on the right, so adjacent fade points never create spurious gaps.
   function regions(match: (count: number) => boolean) {

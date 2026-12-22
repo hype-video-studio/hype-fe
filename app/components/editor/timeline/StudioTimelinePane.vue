@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { picturePositions, timelineCaptions } from '#shared/studio-timeline';
+import { useEditorClock } from '~/composables/editor/useEditorClock';
+
 import { nextTick, shallowRef, computed, watch } from 'vue';
 import { ListVideo, Redo2, Undo2 } from '@lucide/vue';
-import { TOTAL_SECONDS, timecode } from '#shared/studio';
 import { type MobileTool } from '~/components/editor/MobileStudioNav.vue';
 import StudioPictureLane from './StudioPictureLane.vue';
 import StudioVisualLane from './StudioVisualLane.vue';
@@ -9,7 +11,7 @@ import {
   timelineFrameAt,
   useTimelineDrag
 } from '~/composables/editor/useTimelineDrag';
-import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
+import { EDITOR_FPS as fps } from '#shared/studio-audio';
 import type { StudioVersions } from '~/composables/editor/useStudioVersions';
 import type { StudioPlayback } from '~/composables/editor/useStudioPlayback';
 import type { StudioTimeline } from '~/composables/editor/useStudioTimeline';
@@ -17,6 +19,17 @@ import type { StudioVisuals } from '~/composables/editor/useStudioVisuals';
 import { frameTimecode } from '~/utils/editor/frameTimecode';
 import { tool } from '~/utils/editor/studioStyles';
 import type { VideoPlan } from '#shared/studio';
+const { frames: trackFrames, seconds: trackSeconds } = useEditorClock();
+const rulerMarks = computed(() =>
+  Array.from({ length: 7 }, (_, i) => {
+    const at = Math.floor((trackSeconds.value * i) / 6);
+    return (
+      String(Math.floor(at / 60)).padStart(2, '0') +
+      ':' +
+      String(at % 60).padStart(2, '0')
+    );
+  })
+);
 const props = defineProps<{
   timeline: StudioTimeline;
   visuals: StudioVisuals;
@@ -26,10 +39,14 @@ const props = defineProps<{
   url: string;
   desktop: boolean;
   localMode?: boolean;
+  reviewing?: boolean;
+  preview?: import('~/utils/editor/assistant/plan').EditPlan | null;
+  production?: boolean;
   videoPlan?: VideoPlan | null;
   draggingTimelineMedia: boolean;
   storyboardScope: string;
   mobileTool: MobileTool;
+  strip?: string;
   timelineThumbnail: (index: number) => string | undefined;
   snapTargets: number[];
 }>();
@@ -39,7 +56,7 @@ const {
   timelineHistory,
   historyTrack,
   timelineBusy,
-  pictureTimeline,
+  pictureTimeline: sourceTimeline,
   savingTimeline,
   canSavePicture,
   canSaveAudio,
@@ -50,13 +67,34 @@ const {
 } = props.timeline;
 const {
   captionChanged,
-  captionTrack,
-  captionsEnabled,
+  captionTrack: baseCaptions,
+  captionsEnabled: baseEnabled,
   toggleCaptions,
   allowCaptionDrop,
   dropCaption,
   startCaptionDrag
 } = props.timeline.captions;
+const pictureTimeline = computed(() =>
+  props.preview
+    ? {
+        ...sourceTimeline,
+        draft: props.preview.picture,
+        positions: picturePositions(props.preview.picture.clips)
+      }
+    : sourceTimeline
+);
+const captionTrack = computed(() => {
+  const draft = props.preview?.picture;
+  return draft
+    ? (draft.captions ??
+        timelineCaptions(draft.clips, sourceTimeline.view?.sourceCuts ?? []))
+    : baseCaptions.value;
+});
+const captionsEnabled = computed(() =>
+  props.preview
+    ? props.preview.picture.captionsEnabled !== false
+    : baseEnabled.value
+);
 const { audioFrame, time, playing, stopPlayback, seek, reviewJoin, joinLoop } =
   props.playback;
 const {
@@ -70,10 +108,18 @@ const {
   removeVisual
 } = props.visuals;
 const undoLabel = computed(() =>
-  historyTrack.value === 'audio' ? '음악 편집 실행 취소' : '영상 편집 실행 취소'
+  props.timeline.pairedHistory('undo')
+    ? '영상과 음악 편집 실행 취소'
+    : historyTrack.value === 'audio'
+      ? '음악 편집 실행 취소'
+      : '영상 편집 실행 취소'
 );
 const redoLabel = computed(() =>
-  historyTrack.value === 'audio' ? '음악 편집 다시 실행' : '영상 편집 다시 실행'
+  props.timeline.pairedHistory('redo')
+    ? '영상과 음악 편집 다시 실행'
+    : historyTrack.value === 'audio'
+      ? '음악 편집 다시 실행'
+      : '영상 편집 다시 실행'
 );
 const zoom = shallowRef(1);
 const timelineRuler = shallowRef<HTMLInputElement | null>(null);
@@ -95,10 +141,16 @@ async function setTimelineZoom(step: number) {
   if (!viewport) return;
   viewport.scrollLeft = Math.max(
     0,
-    (audioFrame.value / TOTAL_FRAMES) * viewport.scrollWidth -
+    (audioFrame.value / trackFrames.value) * viewport.scrollWidth -
       viewport.clientWidth / 2
   );
 }
+defineExpose({
+  setTimelineZoom,
+  setSnap(enabled: boolean) {
+    snap.value = enabled;
+  }
+});
 function seekRuler(event: Event) {
   // Native range keyboard events must advance one frame even near a snap point.
   if (pointerScrub.value) return;
@@ -114,13 +166,16 @@ function grabPlayhead(event: PointerEvent, handle: boolean) {
   if (!ruler) return;
   const bounds = ruler.getBoundingClientRect();
   const offset = handle
-    ? event.clientX - bounds.left - (time.value / TOTAL_SECONDS) * bounds.width
+    ? event.clientX -
+      bounds.left -
+      (time.value / trackSeconds.value) * bounds.width
     : 0;
   const move = (x: number) => {
     const frame = timelineFrameAt(
       x - offset,
       ruler.getBoundingClientRect(),
-      snap.value ? props.snapTargets : []
+      snap.value ? props.snapTargets : [],
+      trackFrames.value
     );
     if (frame !== null && frame / fps !== time.value) seek(frame / fps);
   };
@@ -146,10 +201,10 @@ watch(
       return;
     const bounds = viewport.getBoundingClientRect();
     const lane = track.getBoundingClientRect();
-    const x = lane.left + lane.width * (frame / TOTAL_FRAMES);
+    const x = lane.left + lane.width * (frame / trackFrames.value);
     if (x >= bounds.left + 8 && x <= bounds.right - 8) return;
     // Let users inspect another section by scrolling away during playback.
-    const from = lane.left + lane.width * (previous / TOTAL_FRAMES);
+    const from = lane.left + lane.width * (previous / trackFrames.value);
     if (
       playing.value &&
       Math.abs(frame - previous) < fps / 2 &&
@@ -216,7 +271,7 @@ function timelineFrame(frame: number) {
         "
         >생성 예정 {{ videoPlan.segments.length }}건</span
       ><span class="hidden sm:inline">{{
-        frameTimecode(TOTAL_SECONDS)
+        frameTimecode(trackSeconds)
       }}</span></span
     >
     <div
@@ -258,7 +313,9 @@ function timelineFrame(frame: number) {
           class="min-h-8 rounded px-1.5 text-xs font-medium sm:px-2 text-(--edit-accent) hover:bg-white/10 focus-visible:outline-(--edit-accent) disabled:text-(--edit-secondary) disabled:opacity-60"
           title="타임라인 편집 저장"
           aria-live="polite"
-          :disabled="timelineBusy || (!canSavePicture && !canSaveAudio)"
+          :disabled="
+            reviewing || timelineBusy || (!canSavePicture && !canSaveAudio)
+          "
           @click="saveTimeline"
         >
           {{
@@ -285,21 +342,20 @@ function timelineFrame(frame: number) {
     >
       <div class="relative">
         <div
+          data-time-scale
           class="relative flex h-7 justify-between border-b border-(--edit-separator) text-[10px] text-(--edit-secondary)"
         >
-          <span
-            v-for="s in [0, 5, 10, 15, 20, 25, 30]"
-            :key="s"
-            class="first:pl-2"
-            >{{ timecode(s) }}</span><input
+          <span v-for="(s, i) in rulerMarks" :key="i" class="first:pl-2">{{
+            s
+          }}</span><input
             ref="timelineRuler"
             aria-label="타임라인 재생 위치"
             :aria-valuetext="frameTimecode(time)"
             type="range"
             :min="0"
-            :max="TOTAL_SECONDS"
+            :max="trackSeconds"
             :step="1 / fps"
-            :value="Math.min(time, TOTAL_SECONDS)"
+            :value="Math.min(time, trackSeconds)"
             @pointerdown="grabPlayhead($event, false)"
             @input="seekRuler"
             class="absolute inset-0 size-full cursor-crosshair touch-pan-y opacity-0 focus-visible:opacity-100"
@@ -320,9 +376,11 @@ function timelineFrame(frame: number) {
         <StudioPictureLane
           v-if="pictureTimeline.view"
           :timeline="pictureTimeline"
+          :production="production"
           v-model:selected="selectedPicture"
-          :busy="timelineBusy"
+          :busy="!!preview || timelineBusy"
           :frame="audioFrame"
+          :strip="strip"
           :thumbnail="timelineThumbnail"
           :exact-frame="timelineFrame"
           :scene-analysis-url="url + '/timeline/scene-changes' + versionQuery"
@@ -379,42 +437,64 @@ function timelineFrame(frame: number) {
             </button>
             <span class="opacity-60">
               {{
-                !captionsEnabled
-                  ? '꺼짐'
-                  : pictureTimeline.draft?.captions != null
-                    ? '직접 편집'
-                    : '자동'
+                preview
+                  ? captionsEnabled
+                    ? '변경 후'
+                    : '변경 후 · 꺼짐'
+                  : !captionsEnabled
+                    ? '꺼짐'
+                    : pictureTimeline.draft?.captions != null
+                      ? '직접 편집'
+                      : production && !captionTrack.length
+                        ? '없음'
+                        : '자동'
               }}
             </span>
             <button
               type="button"
               class="cursor-pointer rounded border border-(--edit-separator) px-1.5 py-0.5 hover:bg-white/10 focus-visible:outline-(--edit-accent) disabled:opacity-40"
-              :disabled="timelineBusy || pictureTimeline.conflict"
+              :disabled="!!preview || timelineBusy || pictureTimeline.conflict"
               @click="toggleCaptions"
             >
               {{ captionsEnabled ? '자막 끄기' : '자막 켜기' }}
             </button>
           </div>
           <ol
+            data-caption-lane
             class="relative h-7 rounded-sm border border-(--edit-separator)"
             @dragover="allowCaptionDrop"
             @drop="dropCaption"
           >
             <li
+              v-if="production && !captionTrack.length && captionsEnabled"
+              class="h-full"
+            >
+              <button
+                type="button"
+                class="flex h-full w-full cursor-pointer items-center rounded px-2 text-[11px] text-[#cfbfe9] hover:bg-violet-400/10"
+                @click="emit('openCaptions')"
+              >
+                ＋ 자막 추가
+              </button>
+            </li>
+            <li
               v-for="cue in captionTrack"
               :key="cue.startFrame"
               class="absolute inset-y-0"
               :style="{
-                left: (cue.startFrame / TOTAL_FRAMES) * 100 + '%',
+                left: (cue.startFrame / trackFrames) * 100 + '%',
                 width:
-                  ((cue.endFrame - cue.startFrame) / TOTAL_FRAMES) * 100 + '%'
+                  ((cue.endFrame - cue.startFrame) / trackFrames) * 100 + '%'
               }"
             >
               <button
                 type="button"
                 class="size-full cursor-pointer truncate rounded-sm border border-(--edit-separator) bg-white/10 px-1 text-left text-[10px] focus-visible:outline-(--edit-accent)"
-                :draggable="!timelineBusy && !pictureTimeline.conflict"
+                :draggable="
+                  !preview && !timelineBusy && !pictureTimeline.conflict
+                "
                 :title="cue.text"
+                :class="{ '!bg-sky-400/20 !border-sky-400/40': !!preview }"
                 @click="seek(cue.startFrame / fps)"
                 @dragstart="startCaptionDrag($event, cue)"
               >
@@ -434,7 +514,7 @@ function timelineFrame(frame: number) {
             'text-(--edit-accent)': pointerScrub
           }"
           :style="{
-            left: (Math.min(time, TOTAL_SECONDS) / TOTAL_SECONDS) * 100 + '%',
+            left: (Math.min(time, trackSeconds) / trackSeconds) * 100 + '%',
             height:
               84 +
               (pictureTimeline.draft?.markers.length ? 20 : 0) +

@@ -1,6 +1,9 @@
 import { computed, type Ref } from 'vue';
-import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
-import { timelineScriptSegments } from '#shared/studio-timeline';
+import { EDITOR_FPS as fps } from '#shared/studio-audio';
+import {
+  timelineScriptSegments,
+  type CaptionCue
+} from '#shared/studio-timeline';
 import type { StudioEditorProps } from '~/types/studioEditor';
 import type { useStoryboardDraft } from './useStoryboardDraft';
 import type { StudioPhotos } from './useStudioPhotos';
@@ -14,7 +17,10 @@ export function useEditorPlayhead(
   photos: StudioPhotos,
   playback: StudioPlayback,
   timeline: StudioTimeline,
-  preparing: Ref<boolean>
+  preparing: Ref<boolean>,
+  trackFrames: Ref<number>,
+  proposedCaptions: Ref<readonly CaptionCue[] | null | undefined>,
+  displayCount: () => number | undefined
 ) {
   const { sourceTime, previewTime, draft } = storyboard;
   const { cuts, hasPhoto } = photos;
@@ -38,15 +44,17 @@ export function useEditorPlayhead(
     if (
       !clips?.length ||
       !sources ||
-      sources.length !== cuts.value.length ||
+      sources.length !== displayCount() ||
       props.view.scriptEditable ||
-      (!pictureTimeline.reordered && clips.length === sources.length)
+      (!pictureTimeline.reordered &&
+        clips.length === sources.length &&
+        sources[0]?.scriptIndex == null)
     )
       return undefined;
     return timelineScriptSegments(clips, sources);
   });
   const activeSegment = computed(() => {
-    const frame = Math.min(audioFrame.value, TOTAL_FRAMES - 1);
+    const frame = Math.min(audioFrame.value, trackFrames.value - 1);
     return scriptSegments.value?.findIndex(
       (segment) => segment.startFrame <= frame && frame < segment.endFrame
     );
@@ -74,6 +82,15 @@ export function useEditorPlayhead(
     firstReadyPhoto.value >= 0 ? firstReadyPhoto.value : active.value
   );
 
+  const currentCue = computed(() =>
+    (
+      proposedCaptions.value ??
+      (captionsEnabled.value ? captionPreview.value : [])
+    ).find(
+      (cue) =>
+        cue.startFrame <= audioFrame.value && audioFrame.value < cue.endFrame
+    )
+  );
   const caption = computed(() => {
     if (previewScript.value) {
       const cut = cuts.value[previewPhoto.value];
@@ -83,10 +100,7 @@ export function useEditorPlayhead(
         ? edit.values.title
         : cut?.title;
     }
-    return (captionsEnabled.value ? captionPreview.value : []).find(
-      (cue) =>
-        cue.startFrame <= audioFrame.value && audioFrame.value < cue.endFrame
-    )?.text;
+    return currentCue.value?.text;
   });
 
   const snapTargets = computed(() => [
@@ -96,7 +110,7 @@ export function useEditorPlayhead(
           Math.round(previewTime(cut.startSecond) * fps)
         )),
     ...(pictureTimeline.draft?.markers.map((marker) => marker.frame) ?? []),
-    TOTAL_FRAMES
+    trackFrames.value
   ]);
 
   return {
@@ -105,6 +119,7 @@ export function useEditorPlayhead(
     scriptSegments,
     activeSegment,
     previewPhoto,
+    currentCue,
     caption,
     snapTargets
   };

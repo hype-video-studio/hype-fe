@@ -3,6 +3,7 @@ import { computed, proxyRefs, shallowRef } from 'vue';
 import { useEditorResource } from './useEditorResource';
 import { parsePictureDraft } from '~/utils/editor/pictureDraft';
 import {
+  restoreSceneCuts,
   followsSource,
   picturePositions,
   pictureNeedsRender,
@@ -28,7 +29,9 @@ export function usePictureTimeline(endpoint: () => string | null) {
   const needsRender = computed(() =>
     Boolean(
       draft.value &&
-      (draft.value.visuals?.length || pictureNeedsRender(draft.value.clips))
+      (draft.value.visuals?.length ||
+        (draft.value.canvas && draft.value.canvas !== 'PORTRAIT') ||
+        pictureNeedsRender(draft.value.clips))
     )
   );
   function reset() {
@@ -42,8 +45,13 @@ export function usePictureTimeline(endpoint: () => string | null) {
     missing: reset,
     receive(data, url) {
       view.value = data;
-      history.restore('hype-picture-draft:' + url, data.arrangement, (raw) =>
-        parsePictureDraft(raw, data.sourceCuts.length)
+      history.restore(
+        'hype-picture-draft:' + url,
+        restoreSceneCuts(data, data.arrangement),
+        (raw) => {
+          const local = parsePictureDraft(raw, data.sourceCuts.length);
+          return local && restoreSceneCuts(data, local);
+        }
       );
     },
     failed() {
@@ -56,11 +64,18 @@ export function usePictureTimeline(endpoint: () => string | null) {
     changes: Partial<
       Pick<
         PictureArrangement,
-        'clips' | 'markers' | 'captions' | 'captionsEnabled' | 'visuals'
+        | 'clips'
+        | 'markers'
+        | 'captions'
+        | 'captionsEnabled'
+        | 'visuals'
+        | 'canvas'
+        | 'durationFrames'
       >
-    >
+    >,
+    group?: symbol
   ) {
-    if (draft.value) history.edit({ ...draft.value, ...changes });
+    if (draft.value) history.edit({ ...draft.value, ...changes }, group);
   }
 
   async function persist() {
@@ -107,6 +122,7 @@ export function usePictureTimeline(endpoint: () => string | null) {
     loading,
     saving,
     dirty,
+    historyGroup: history.historyGroup,
     canUndo,
     canRedo,
     edit,

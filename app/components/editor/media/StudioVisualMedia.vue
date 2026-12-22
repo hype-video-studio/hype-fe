@@ -2,6 +2,7 @@
 import { computed, ref, watch, nextTick } from 'vue';
 import { Upload } from '@lucide/vue';
 import { EDITOR_FPS } from '#shared/studio-audio';
+import { useEditorClock } from '~/composables/editor/useEditorClock';
 import {
   visualThumbnail,
   VISUAL_ASSET_DRAG,
@@ -13,6 +14,7 @@ import {
   type VisualLayer
 } from '#shared/studio-visual';
 
+const { seconds: trackSeconds } = useEditorClock();
 const props = defineProps<{
   assets: VisualAsset[];
   selected: VisualClip | null;
@@ -242,7 +244,7 @@ function patch(item = props.selected) {
             v-model.number="details.start"
             type="number"
             min="0"
-            max="30"
+            :max="trackSeconds"
             step="any"
             required
             class="w-17 rounded border border-(--edit-separator) bg-black/20 p-1"

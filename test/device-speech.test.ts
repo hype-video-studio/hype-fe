@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { conformAudio, waveFile, SPEECH_RATE } from '~/utils/device/audio';
 import {
   timedCaptions,
+  transcribeWindows,
   voiceWindow,
   placeCorrections
 } from '~/utils/device/transcript';
@@ -23,6 +24,34 @@ describe('speech editing on the local 24 fps timeline', () => {
     expect(track[SPEECH_RATE * 3]).toBe(0);
     expect(track.at(-1)).toBeCloseTo(0.92);
     expect(conformAudio([samples], [])).toHaveLength(SPEECH_RATE * 30);
+  });
+  it('places audio on the edited clock and preserves phrases after 30 seconds', async () => {
+    const source = new Float32Array(SPEECH_RATE * 2).fill(0.25);
+    const late = conformAudio(
+      [source],
+      [{ startFrame: 31 * 24, sourceInFrame: 0, durationFrames: 48 }],
+      32 * 24
+    );
+    expect(late).toHaveLength(SPEECH_RATE * 32);
+    expect(late[31 * SPEECH_RATE - 1]).toBe(0);
+    expect(late[31 * SPEECH_RATE]).toBeCloseTo(0.92);
+    expect(conformAudio([source], [], 24)).toHaveLength(SPEECH_RATE);
+    let consumed = 0;
+    const data = await transcribeWindows(late, async (part) => {
+      const offset = consumed / SPEECH_RATE;
+      expect(part.length).toBeLessThanOrEqual(SPEECH_RATE * 30);
+      consumed += part.length;
+      return offset === 0
+        ? { text: '첫 구간' }
+        : {
+            text: '끝',
+            chunks: [{ text: '끝', timestamp: [31 - offset, null] }]
+          };
+    });
+    expect(consumed).toBe(late.length);
+    const cues = timedCaptions(data, 0, 32, 32 * 24);
+    expect(cues.at(-1)).toEqual({ text: '끝', startFrame: 744, endFrame: 768 });
+    expect(cues[0]!.endFrame).toBeLessThan(720);
   });
   it('does not invoke recognition for silence or a single transient', () => {
     expect(() => conformAudio([new Float32Array(16000)], [])).toThrow(

@@ -1,4 +1,8 @@
-import { EDITOR_FPS, TOTAL_FRAMES } from '#shared/studio-audio';
+import {
+  EDITOR_FPS,
+  MAX_EDIT_FRAMES,
+  TOTAL_FRAMES
+} from '#shared/studio-audio';
 import {
   normalizeCaptionTrack,
   type CaptionCue
@@ -26,13 +30,17 @@ export function readForm(raw: string | null): CaptionForm | null {
       ![v.start, v.end].every((n) => n === '' || Number.isFinite(n))
     )
       return null;
-    if (v.source !== null) normalizeCaptionTrack([v.source]);
+    if (v.source !== null) normalizeCaptionTrack([v.source], MAX_EDIT_FRAMES);
     return v;
   } catch {
     return null;
   }
 }
-export function replaceCue(track: CaptionCue[], form: CaptionForm) {
+export function replaceCue(
+  track: CaptionCue[],
+  form: CaptionForm,
+  frames = TOTAL_FRAMES
+) {
   const { start, end, source, text } = form;
   if (!Number.isFinite(start) || !Number.isFinite(end))
     throw Error('시작과 끝 시간을 입력해 주세요.');
@@ -40,19 +48,27 @@ export function replaceCue(track: CaptionCue[], form: CaptionForm) {
     throw Error(
       '원래 자막이 변경됐어요. 입력한 문장을 새 자막으로 추가하거나 취소해 주세요.'
     );
-  return normalizeCaptionTrack([
-    ...track.filter((cue) => !sameCue(cue, source)),
-    {
-      startFrame: Math.round(Number(start) * EDITOR_FPS),
-      endFrame: Math.round(Number(end) * EDITOR_FPS),
-      text
-    }
-  ]);
+  return normalizeCaptionTrack(
+    [
+      ...track.filter((cue) => !sameCue(cue, source)),
+      {
+        startFrame: Math.round(Number(start) * EDITOR_FPS),
+        endFrame: Math.round(Number(end) * EDITOR_FPS),
+        text,
+        ...(source?.style && { style: source.style })
+      }
+    ],
+    frames
+  );
 }
 
 // A fully captioned film has no blank space for a new cue. Offer a split in place.
-export function insertionAt(track: CaptionCue[], frame: number) {
-  if (track.length >= 80 || frame < 0 || frame >= TOTAL_FRAMES) return null;
+export function insertionAt(
+  track: CaptionCue[],
+  frame: number,
+  frames = TOTAL_FRAMES
+) {
+  if (track.length >= 80 || frame < 0 || frame >= frames) return null;
   const current = track.find(
     (c) => c.startFrame <= frame && frame < c.endFrame
   );
@@ -69,11 +85,11 @@ export function insertionAt(track: CaptionCue[], frame: number) {
     if (cue.startFrame > start) break;
     start = cue.endFrame;
   }
-  if (start >= TOTAL_FRAMES) return null;
+  if (start >= frames) return null;
   const next = track.find((c) => c.startFrame > start);
   return {
     kind: 'add' as const,
     start,
-    end: Math.min(start + 2 * EDITOR_FPS, next?.startFrame ?? TOTAL_FRAMES)
+    end: Math.min(start + 2 * EDITOR_FPS, next?.startFrame ?? frames)
   };
 }

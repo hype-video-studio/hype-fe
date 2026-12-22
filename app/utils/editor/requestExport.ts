@@ -36,6 +36,13 @@ export async function requestExport(
     throw Error(
       '다른 영상을 처리하고 있어요. 잠시 후 저장을 다시 눌러 주세요.'
     );
+  if (
+    response.status === 422 &&
+    (await response.json().catch(() => null))?.reason === 'NO_FACES'
+  )
+    throw Error(
+      '지정한 구간에서 얼굴을 찾지 못했어요. 화면 영역을 직접 골라 모자이크해 주세요.'
+    );
   if (response.status === 422)
     throw Error(
       '영상이나 음악을 합치지 못했어요. 사용한 파일과 길이를 확인해 주세요.'

@@ -30,6 +30,7 @@ defineProps<{ email: string | null }>();
         ></NuxtLink
       >
     </div>
+    <div id="editor-heading" class="min-w-0 flex-1 mx-2 empty:hidden sm:mx-5" />
     <img
       v-if="route.meta.showPresentationQr"
       src="/images/presentation-qr.webp"

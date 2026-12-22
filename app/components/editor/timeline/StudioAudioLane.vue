@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useEditorClock } from '~/composables/editor/useEditorClock';
+
 import { Music2, VolumeX } from '@lucide/vue';
 import { computed, onMounted, shallowRef, watch } from 'vue';
 import type { AudioEditor } from '~/composables/editor/useAudioEditor';
@@ -10,7 +12,6 @@ import {
   audioTrack,
   fitAudioFades,
   EDITOR_FPS,
-  TOTAL_FRAMES,
   endFrame,
   type AudioClip,
   type AudioTrack
@@ -18,8 +19,11 @@ import {
 
 import { snapPictureFrame } from '#shared/studio-timeline';
 
+const { frames: trackFrames } = useEditorClock();
 const props = defineProps<{
   editor: AudioEditor;
+  preview?: import('#shared/studio-audio').Arrangement;
+  production?: boolean;
   url: string;
   frame: number;
   busy?: boolean;
@@ -38,7 +42,11 @@ const smallButton =
   'inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-(--edit-accent) disabled:cursor-default disabled:opacity-40';
 const gripOffset = 'application/x-hype-audio-offset';
 const disabled = computed(
-  () => props.busy || !props.editor.ready || Boolean(props.editor.operation)
+  () =>
+    !!props.preview ||
+    props.busy ||
+    !props.editor.ready ||
+    Boolean(props.editor.operation)
 );
 const active = computed(() =>
   props.editor.draft.clips.find((item) => item.id === props.selected)
@@ -86,11 +94,31 @@ onMounted(() => {
   );
 });
 
+function waveformStyle(clip: AudioClip) {
+  const original = props.editor.draft.clips.find(
+    (c) =>
+      c.mediaId === clip.mediaId &&
+      audioTrack(c) === audioTrack(clip) &&
+      c.startFrame <= clip.startFrame &&
+      endFrame(c) > clip.startFrame
+  );
+  const scale = (volume: number) => Math.min(1.2, Math.sqrt(volume / 40));
+  return {
+    '--level': scale(clip.volume),
+    '--previous-level': scale(original?.volume ?? clip.volume)
+  };
+}
+
 function waveformBars(clip: AudioClip) {
   const peaks = waveforms.value[clip.mediaId];
   const duration = mediaById.value.get(clip.mediaId)?.durationFrames;
   if (!peaks?.length || !duration) return [];
-  const bars = Math.min(32, clip.durationFrames);
+  const bars = Math.min(
+    props.production
+      ? Math.ceil((peaks.length * clip.durationFrames) / duration)
+      : 32,
+    clip.durationFrames
+  );
   return Array.from({ length: bars }, (_, index) => {
     const inFrame = clip.sourceInFrame + (index * clip.durationFrames) / bars;
     const bucket = Math.min(
@@ -101,9 +129,11 @@ function waveformBars(clip: AudioClip) {
   });
 }
 const clipRows = computed(() =>
-  props.editor.draft.clips.map((clip) => ({
+  (props.preview ?? props.editor.draft).clips.map((clip) => ({
     clip,
-    name: mediaById.value.get(clip.mediaId)?.name ?? '음악',
+    name:
+      mediaById.value.get(clip.mediaId)?.name ??
+      (clip.mediaId.startsWith('voice-preview-') ? '내레이션' : '음악'),
     waveform: waveformBars(clip)
   }))
 );
@@ -155,7 +185,7 @@ const fields = computed(() => {
       key: 'startFrame',
       label: '시작 프레임',
       min: 0,
-      max: TOTAL_FRAMES - clip.durationFrames
+      max: trackFrames.value - clip.durationFrames
     },
     {
       key: 'sourceInFrame',
@@ -168,7 +198,7 @@ const fields = computed(() => {
       label: '길이(프레임)',
       min: 1,
       max: Math.min(
-        TOTAL_FRAMES - clip.startFrame,
+        trackFrames.value - clip.startFrame,
         asset.durationFrames - clip.sourceInFrame
       )
     },
@@ -226,10 +256,7 @@ function drop(event: DragEvent, track: AudioTrack) {
   if (width <= 0) return;
   const at = Math.max(
     0,
-    Math.min(
-      TOTAL_FRAMES,
-      Math.round(((event.clientX - left) * TOTAL_FRAMES) / width)
-    )
+    Math.min(Math.round(((event.clientX - left) * trackFrames.value) / width))
   );
   const moved = props.editor.draft.clips.find(
     (item) => item.id === data.getData(AUDIO_CLIP_DRAG)
@@ -249,14 +276,14 @@ function drop(event: DragEvent, track: AudioTrack) {
   const candidates = boundaries
     .flatMap((boundary) => [boundary, boundary - duration])
     .filter(
-      (candidate) => candidate >= 0 && candidate + duration <= TOTAL_FRAMES
+      (candidate) => candidate >= 0 && candidate + duration <= trackFrames.value
     );
   const snapped =
     props.snap && !event.altKey
       ? snapPictureFrame(
           start,
           candidates,
-          Math.ceil((7 * TOTAL_FRAMES) / width)
+          Math.ceil((7 * trackFrames.value) / width)
         )
       : start;
   if (moved) {
@@ -337,7 +364,10 @@ function remove(clip: AudioClip) {
 
 <template>
   <section class="mt-2" aria-label="음악 트랙">
-    <div class="mb-1 flex flex-wrap items-center gap-1.5 text-xs">
+    <div
+      data-sound-tools
+      class="mb-1 flex flex-wrap items-center gap-1.5 text-xs"
+    >
       <span
         class="mr-1 inline-flex items-center gap-1.5 font-medium text-(--edit-secondary)"
       >
@@ -387,7 +417,8 @@ function remove(clip: AudioClip) {
         type="checkbox"
         class="accent-(--edit-accent)"
         :disabled="disabled"
-        :checked="editor.draft.keepOriginal"
+        data-original-sound
+        :checked="(preview ?? editor.draft).keepOriginal"
         @change="
           editor.edit({
             clips: editor.draft.clips,
@@ -445,20 +476,30 @@ function remove(clip: AudioClip) {
         @keydown.right.prevent="nudge($event, clip, 1)"
         class="absolute inset-y-0.5 flex min-w-px cursor-grab items-center gap-1 overflow-hidden rounded border border-(--edit-accent)/50 bg-(--edit-accent)/20 px-1 text-left text-[10px] aria-pressed:border-(--edit-accent) aria-pressed:bg-(--edit-accent)/35 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-(--edit-accent)"
         :style="{
-          left: (clip.startFrame / TOTAL_FRAMES) * 100 + '%',
-          width: (clip.durationFrames / TOTAL_FRAMES) * 100 + '%'
+          left: (clip.startFrame / trackFrames) * 100 + '%',
+          width: (clip.durationFrames / trackFrames) * 100 + '%'
         }"
       >
         <span
           v-if="waveform.length"
           aria-hidden="true"
-          class="pointer-events-none absolute inset-x-0.5 inset-y-0 flex items-center justify-between gap-px opacity-30"
+          :style="waveformStyle(clip)"
+          class="guide-waveform pointer-events-none absolute inset-x-0.5 inset-y-0 flex items-center justify-between gap-px opacity-30"
+          :class="
+            production
+              ? clip.muted
+                ? '!opacity-10'
+                : '!opacity-80 text-[#55d9c6]'
+              : ''
+          "
         >
           <span
             v-for="(peak, index) in waveform"
             :key="index"
             class="min-w-0 flex-1 bg-current"
-            :style="{ height: Math.max(8, Math.sqrt(peak) * 9) + '%' }"
+            :style="{
+              height: Math.max(8, Math.sqrt(peak) * (production ? 15 : 9)) + '%'
+            }"
           />
         </span>
         <VolumeX
@@ -467,7 +508,16 @@ function remove(clip: AudioClip) {
           class="shrink-0"
           aria-hidden="true"
         />
-        <span class="relative truncate">{{ name }}</span>
+        <span
+          class="relative truncate"
+          :class="
+            production ? 'rounded-sm bg-[#103536]/90 px-1.5 text-[11px]' : ''
+          "
+          >{{ name
+          }}<template v-if="production">
+            · {{ clip.muted ? '음소거' : clip.volume + '%' }}</template
+          ></span
+        >
       </button>
     </div>
     <div

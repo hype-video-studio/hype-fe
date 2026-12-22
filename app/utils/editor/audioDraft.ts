@@ -1,5 +1,6 @@
 import {
   AUDIO_TRACKS,
+  MAX_EDIT_FRAMES,
   MAX_AUDIO_CLIPS,
   canPlace,
   type Arrangement,
@@ -46,7 +47,12 @@ export function parseAudioDraft(raw: string, sources: AudioMedia[]) {
         typeof clip.id !== 'string' ||
         !validMix(clip) ||
         placed.some((other) => other.id === clip.id) ||
-        !canPlace(clip, placed, durations.get(clip.mediaId) ?? 0)
+        !canPlace(
+          clip,
+          placed,
+          durations.get(clip.mediaId) ?? 0,
+          MAX_EDIT_FRAMES
+        )
       )
         return null;
       placed.push(clip);

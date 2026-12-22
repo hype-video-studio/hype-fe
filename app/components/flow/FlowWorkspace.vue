@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useStudioMutations } from '~/composables/flow/useStudioMutations';
+import { useConversationDock } from '~/composables/flow/useConversationDock';
+import { useProductionStrip } from '~/composables/editor/usePictureStills';
 import { useRouter } from 'vue-router';
 import {
   shallowRef,
@@ -71,11 +73,61 @@ const props = defineProps<{
 }>();
 const router = useRouter();
 const view = shallowRef(props.initial);
+const { conversation, destination, flying, attach, sourceTime } =
+  useConversationDock(() => !!props.editing && !!view.value.production);
+const prepareStrip = useProductionStrip();
+function prepareEditor() {
+  if (props.editing) return;
+  void loadEditor().catch(() => {});
+  const version = view.value.renders?.published;
+  prepareStrip(
+    url.value +
+      '/timeline' +
+      (version ? '?version=' + encodeURIComponent(version) : '')
+  );
+}
+const opening = shallowRef(false);
+const openError = shallowRef('');
+async function openEditor() {
+  if (opening.value || props.editing) return;
+  opening.value = true;
+  openError.value = '';
+  const id = props.id;
+  try {
+    // A production that just finished still has the planning view in its parent.
+    const [workspace] = await Promise.all([
+      view.value.production && view.value.status === 'COMPLETE'
+        ? { view: view.value }
+        : $fetch<{ view?: StudioView }>('/api/workspace', {
+            query: { id, editing: true },
+            cache: 'no-store',
+            retry: 0
+          }),
+      loadEditor()
+    ]);
+    if (!conversation.value?.isConnected || id !== props.id) return;
+    const next = workspace.view;
+    if (
+      !next?.production ||
+      next.status !== 'COMPLETE' ||
+      next.selection?.ideaId !== idea.value?.id
+    )
+      throw new Error();
+    view.value = next;
+    await router.push(studioEditorHref(id));
+  } catch {
+    openError.value =
+      '편집기를 열지 못했어요. 제작한 영상은 그대로 있어요. 다시 시도해 주세요.';
+  } finally {
+    opening.value = false;
+  }
+}
+const savedSelection = props.initial.selection;
 const idea = shallowRef<Idea | null>(
-  props.initial.production
+  props.initial.production && savedSelection
     ? (props.initialIdeas?.find(
-        (card) => card.id === props.initial.selection?.ideaId
-      ) ?? null)
+        (card) => card.id === savedSelection.ideaId
+      ) ?? { ...savedSelection, id: savedSelection.ideaId })
     : null
 );
 const inChat = computed(
@@ -490,6 +542,10 @@ function showVersion(version: string) {
     ><output v-if="!editing">편집 화면을 여는 중이에요.</output
     ><StudioEditor
       v-else
+      :data-docking="flying ? '' : undefined"
+      @history-ready="attach"
+      :initial-source-time="sourceTime"
+      :flow-id="id"
       :url="url"
       :view="view"
       :script="view.script"
@@ -543,26 +599,49 @@ function showVersion(version: string) {
       attemptState++;
     "
   />
-  <PlanningChat
-    v-if="inChat"
-    :key="id"
-    :id="id"
-    :prompt="view.prompt"
-    :ideas="initialIdeas"
-    :thread="thread ?? null"
-    :selected="idea"
-    :disabled="pending || waiting"
-    @pick="idea = $event"
-    @updated="view = { ...view, prompt: $event }"
-  />
-  <ProductionChat
-    v-if="inChat && idea"
-    :key="idea.id"
-    :id="id"
-    :idea="idea"
-    :resume="!!initial.production"
-    @back="idea = null"
-  />
+  <Teleport
+    v-if="inChat || (editing && view.production && idea)"
+    :to="destination ?? 'body'"
+    :disabled="!destination"
+  >
+    <div
+      ref="conversation"
+      data-project-chat
+      :data-docked="destination ? '' : undefined"
+      v-show="!editing || flying || !!destination"
+      :inert="flying"
+    >
+      <div data-chat-viewport>
+        <div data-chat-content>
+          <PlanningChat
+            :key="id"
+            :id="id"
+            :prompt="view.prompt"
+            :ideas="initialIdeas"
+            :thread="thread ?? null"
+            :selected="idea"
+            :disabled="pending || waiting || !!editing"
+            :compact="!!editing"
+            @pick="idea = $event"
+            @updated="view = { ...view, prompt: $event }"
+          />
+          <ProductionChat
+            v-if="idea"
+            :key="idea.id"
+            :id="id"
+            :idea="idea"
+            :resume="!!initial.production || !!editing"
+            :compact="!!editing"
+            @complete="prepareEditor"
+            :opening="opening"
+            :open-error="openError"
+            @open-editor="openEditor"
+            @back="idea = null"
+          />
+        </div>
+      </div>
+    </div>
+  </Teleport>
   <div v-if="!view.selection && localPlan" class="dark flex flex-1 flex-col">
     <section v-if="audioTitle" class="mx-auto w-full max-w-[1160px] lg:my-auto">
       <button

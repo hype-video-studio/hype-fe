@@ -2,6 +2,7 @@
 import { computed, ref, onBeforeUnmount } from 'vue';
 import { AudioLines, Trash2, Play } from '@lucide/vue';
 import { useDeviceTask } from '~/composables/device/useDeviceAI';
+import { useEditorClock } from '~/composables/editor/useEditorClock';
 import {
   SPEECH_RATE,
   decodeSpeech,
@@ -22,6 +23,7 @@ import {
 import DeviceRun from './DeviceRun.vue';
 import DeviceDialog from './DeviceDialog.vue';
 
+const { frames: trackFrames, seconds: trackSeconds } = useEditorClock();
 const props = defineProps<{
   sources: SoundSource[];
   places: string[];
@@ -48,7 +50,9 @@ const chosen = computed(() =>
     ? props.sources.find((item) => item.url === source.value)
     : file.value
 );
-const stamp = computed(() => JSON.stringify([props.cues, props.sources]));
+const stamp = computed(() =>
+  JSON.stringify([props.cues, props.sources, trackFrames.value])
+);
 const seconds = (frame: number) => Number((frame / fps).toFixed(3));
 const frame = (s: number | string) =>
   s === '' ? NaN : Math.round(Number(s) * fps);
@@ -65,7 +69,8 @@ const validation = computed(() => {
         startFrame: frame(row.start),
         endFrame: frame(row.end),
         text: row.text
-      }))
+      })),
+      trackFrames.value
     );
     return { error: '', cues };
   } catch (e) {
@@ -107,7 +112,7 @@ async function recognize() {
   let offset = 0,
     duration = 0;
   const data = await job.run(async (signal) => {
-    const samples = await decodeSpeech(selected, signal);
+    const samples = await decodeSpeech(selected, signal, trackFrames.value);
     if (signal.aborted) throw signal.reason;
     const speech = voiceWindow(samples);
     offset = speech.offset;
@@ -117,12 +122,14 @@ async function recognize() {
   });
   if (data?.kind !== 'speech') return;
   try {
-    rows.value = timedCaptions(data, offset, duration).map((cue, id) => ({
-      id,
-      text: cue.text,
-      start: seconds(cue.startFrame),
-      end: seconds(cue.endFrame)
-    }));
+    rows.value = timedCaptions(data, offset, duration, trackFrames.value).map(
+      (cue, id) => ({
+        id,
+        text: cue.text,
+        start: seconds(cue.startFrame),
+        end: seconds(cue.endFrame)
+      })
+    );
   } catch (cause) {
     message.value = (cause as Error).message;
   }
@@ -130,7 +137,7 @@ async function recognize() {
 async function audition(time: number | string) {
   const audio = player.value;
   if (!audio || !Number.isFinite(Number(time))) return;
-  audio.currentTime = Math.max(0, Math.min(30, Number(time)));
+  audio.currentTime = Math.max(0, Math.min(trackSeconds.value, Number(time)));
   try {
     await audio.play();
   } catch {
@@ -167,8 +174,8 @@ const box =
   >
     <template v-if="!rows.length">
       <p class="leading-relaxed text-zinc-300">
-        말소리를 듣고 30초 분량의 자막을 만들어요. 선택한 파일은 이 기기에서만
-        읽고 영상에 추가하지 않아요.
+        편집한 영상 길이에 맞춰 말소리로 자막을 만들어요. 선택한 파일은 이
+        기기에서만 읽고 영상에 추가하지 않아요.
       </p>
       <label v-if="sources.length" class="grid min-w-0 gap-1.5 text-zinc-300"
         >소리 선택
@@ -195,7 +202,8 @@ const box =
           @change="pick"
         />
         <span class="text-xs leading-5"
-          >MP3, WAV, M4A, MP4 등 · 96MB, 5분 이하 · 첫 30초 사용</span
+          >MP3, WAV, M4A, MP4 등 · 96MB, 5분 이하 · 최대
+          {{ seconds(trackFrames) }}초 사용</span
         >
       </label>
       <label class="flex items-center justify-between gap-2 text-zinc-300"
@@ -253,7 +261,7 @@ const box =
                 type="number"
                 step="any"
                 min="0"
-                max="30"
+                :max="trackSeconds"
                 :class="box"
                 :aria-label="i + 1 + '번 시작(초)'"
               />
@@ -265,7 +273,7 @@ const box =
                 type="number"
                 step="any"
                 min="0"
-                max="30"
+                :max="trackSeconds"
                 :class="box"
                 :aria-label="i + 1 + '번 끝(초)'"
               />
