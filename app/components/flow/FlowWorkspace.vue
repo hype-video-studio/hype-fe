@@ -22,6 +22,8 @@ import {
 import PlanningBoard from '~/components/flow/PlanningBoard.vue';
 import ProductionChat from './ProductionChat.vue';
 import PlanningChat from './PlanningChat.vue';
+import { versionSuffix, type EditorSnapshot } from '#shared/editorSnapshot';
+import type { Production } from '#shared/production';
 import type { PlanningThread } from '#shared/planningThread';
 import { useVisiblePolling } from '~/composables/useVisiblePolling';
 import { MAX_IDEAS, type Idea } from '#shared/types/idea';
@@ -66,6 +68,8 @@ const {
 const props = defineProps<{
   id: string;
   initial: StudioView;
+  initialEditor?: EditorSnapshot;
+  initialProduction?: Production;
   thread?: PlanningThread | null;
   initialIdeas?: Idea[] | null;
   savedNotice?: TopicNotice | null;
@@ -73,6 +77,15 @@ const props = defineProps<{
 }>();
 const router = useRouter();
 const view = shallowRef(props.initial);
+const editorSeed = shallowRef(props.initialEditor);
+if (editorSeed.value)
+  watch(
+    () => props.editing,
+    () => {
+      editorSeed.value = undefined;
+    },
+    { once: true }
+  );
 const { conversation, destination, flying, attach, sourceTime } =
   useConversationDock(() => !!props.editing && !!view.value.production);
 const prepareStrip = useProductionStrip();
@@ -80,11 +93,7 @@ function prepareEditor() {
   if (props.editing) return;
   void loadEditor().catch(() => {});
   const version = view.value.renders?.published;
-  prepareStrip(
-    url.value +
-      '/timeline' +
-      (version ? '?version=' + encodeURIComponent(version) : '')
-  );
+  prepareStrip(url.value + '/timeline' + versionSuffix(version));
 }
 const opening = shallowRef(false);
 const openError = shallowRef('');
@@ -99,7 +108,7 @@ async function openEditor() {
       view.value.production && view.value.status === 'COMPLETE'
         ? { view: view.value }
         : $fetch<{ view?: StudioView }>('/api/workspace', {
-            query: { id, editing: true },
+            query: { id, editing: true, handoff: true },
             cache: 'no-store',
             retry: 0
           }),
@@ -544,6 +553,7 @@ function showVersion(version: string) {
       v-else
       :data-docking="flying ? '' : undefined"
       @history-ready="attach"
+      :snapshot="editorSeed"
       :initial-source-time="sourceTime"
       :flow-id="id"
       :url="url"
@@ -630,6 +640,7 @@ function showVersion(version: string) {
             :key="idea.id"
             :id="id"
             :idea="idea"
+            :initial="initialProduction"
             :resume="!!initial.production || !!editing"
             :compact="!!editing"
             @complete="prepareEditor"

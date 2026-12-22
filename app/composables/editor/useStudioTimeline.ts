@@ -1,6 +1,6 @@
 import { useStudioCaptions } from './useStudioCaptions';
-import { shallowRef, computed, watch } from 'vue';
-import { type Script, type StudioView } from '#shared/studio';
+import { shallowRef, computed, onMounted, watch } from 'vue';
+import type { StudioEditorProps } from '~/types/studioEditor';
 import type StudioExportReview from '~/components/editor/export/StudioExportReview.vue';
 import { useVisualMedia } from '~/composables/editor/useVisualMedia';
 import { type ExportResolution } from '#shared/studio-audio';
@@ -9,7 +9,7 @@ import type { PictureTimeline } from '~/composables/editor/usePictureTimeline';
 import type { StudioVersions } from '~/composables/editor/useStudioVersions';
 import type { StudioPlayback } from '~/composables/editor/useStudioPlayback';
 export function useStudioTimeline(
-  props: { url: string; script: Script | null; view: StudioView },
+  props: Pick<StudioEditorProps, 'url' | 'script' | 'view' | 'snapshot'>,
   versions: StudioVersions,
   playback: StudioPlayback,
   pictureTimeline: PictureTimeline,
@@ -24,18 +24,24 @@ export function useStudioTimeline(
   const visualEndpoint = computed(() =>
     timelineEndpoint.value ? props.url + '/timeline/media' : null
   );
-  const visualMedia = useVisualMedia(() => visualEndpoint.value);
+  const visualMedia = useVisualMedia(
+    () => visualEndpoint.value,
+    props.snapshot?.media
+  );
   const mobileMusic = shallowRef<HTMLDivElement | null>(null);
   const timelineViewport = shallowRef<HTMLDivElement | null>(null);
   const exporting = shallowRef(false);
   const savingTimeline = shallowRef(false);
   const historyTrack = shallowRef<'picture' | 'audio'>('picture');
-  watch(
-    () => audioEditor.ready && !pictureTimeline.loading,
-    (ready) => {
-      if (ready && audioEditor.dirty && !pictureTimeline.dirty)
-        historyTrack.value = 'audio';
-    }
+  onMounted(() =>
+    watch(
+      () => audioEditor.ready && !pictureTimeline.loading,
+      (ready) => {
+        if (ready && audioEditor.dirty && !pictureTimeline.dirty)
+          historyTrack.value = 'audio';
+      },
+      { immediate: true }
+    )
   );
   const activeHistory = computed(() =>
     historyTrack.value === 'audio' && audioEditor.ready

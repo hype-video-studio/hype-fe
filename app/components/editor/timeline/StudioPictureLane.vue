@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useEditorClock } from '~/composables/editor/useEditorClock';
 
-import { hasVisualDrag, visualDropFrame } from '#shared/studio-visual';
+import { hasVisualDrag, visualDropFrame } from '~/utils/editor/visualDrag';
 import { useTimelineCutDrag } from '~/composables/editor/useTimelineDrag';
 import { Bookmark, Scissors, SlidersHorizontal, X } from '@lucide/vue';
 import {

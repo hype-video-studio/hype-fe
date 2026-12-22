@@ -3,8 +3,8 @@ export default defineEventHandler(async (event): Promise<RecentResult> => {
   const {
     public: { apiBaseUrl: apiUrl }
   } = useRuntimeConfig(event);
-  const page = Number(getQuery(event).page) || 1;
   const query = getQuery(event);
+  const page = Number(query.page) || 1;
   const params = new URLSearchParams({
     page: String(page),
     trash: String(query.trash === 'true'),

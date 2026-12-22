@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 
+const privatePage = { headers: { 'cache-control': 'private, no-store' } };
 const description = 'Hype에서 아이디어를 영상으로 만들어 보세요.';
 
 export default defineNuxtConfig({
@@ -12,6 +13,12 @@ export default defineNuxtConfig({
       appUrl: 'http://localhost:3003',
       apiBaseUrl: 'http://localhost:8080'
     }
+  },
+  routeRules: {
+    '/': privatePage,
+    '/edit': privatePage,
+    '/flow/**': privatePage,
+    '/api/**': privatePage
   },
   devtools: { enabled: false },
   css: ['~/assets/globals.css'],

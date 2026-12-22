@@ -3,7 +3,12 @@ import { studioUrl } from '#shared/studio';
 import type { Production } from '#shared/production';
 import { useVisiblePolling } from '~/composables/useVisiblePolling';
 
-export function useProduction(id: string, ideaId: string, resume: boolean) {
+export function useProduction(
+  id: string,
+  ideaId: string,
+  resume: boolean,
+  initial?: Production
+) {
   const url =
     studioUrl(id, useRuntimeConfig().public.apiBaseUrl) + '/production';
   const state = shallowRef<Production>();
@@ -39,10 +44,10 @@ export function useProduction(id: string, ideaId: string, resume: boolean) {
       }
     );
     if (signal?.aborted) return false;
-    csrf = result.csrf;
+    csrf = result.state && result.state.ideaId !== ideaId ? '' : result.csrf;
     notice.value = '';
     if (result.state) update(result.state);
-    return !!result.state;
+    return result.state?.ideaId === ideaId;
   }
   async function send(
     action: 'start' | 'approve' | 'save' | 'revise' | 'finish' | 'retry',
@@ -52,12 +57,21 @@ export function useProduction(id: string, ideaId: string, resume: boolean) {
     saving.value = true;
     notice.value = '';
     try {
+      // Refresh credentials only on the first action after SSR. Do not apply
+      // a stale approval if another tab has advanced the production.
+      const revision = state.value?.revision;
+      if (!csrf && state.value) {
+        if (!(await read()) || revision !== state.value?.revision || !csrf) {
+          notice.value ||= '제작 상태가 변경됐어요. 내용을 다시 확인해 주세요.';
+          return false;
+        }
+      }
       const next = await $fetch<Production>(url, {
         method: 'POST',
         credentials: 'include',
         retry: 0,
         headers: { 'X-CSRF-TOKEN': csrf },
-        body: { action, ideaId, revision: state.value?.revision, ...extra }
+        body: { action, ideaId, revision, ...extra }
       });
       update(next);
       if (action === 'save') notice.value = '프롬프트를 저장했어요.';
@@ -81,6 +95,7 @@ export function useProduction(id: string, ideaId: string, resume: boolean) {
   async function load() {
     try {
       if (!(await read())) {
+        if (notice.value) return;
         if (!resume) await send('start');
         else notice.value = '저장된 작업을 찾을 수 없어요.';
       }
@@ -88,7 +103,8 @@ export function useProduction(id: string, ideaId: string, resume: boolean) {
       notice.value = '제작 상태를 불러오지 못했어요.';
     }
   }
-  onMounted(load);
+  if (initial?.ideaId === ideaId) update(initial);
+  else onMounted(load);
   useVisiblePolling(() => (running.value ? url : null), {
     initialDelay: 1000,
     interval: 2200,

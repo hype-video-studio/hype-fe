@@ -26,7 +26,7 @@ import TrashReview from './TrashReview.vue';
 import { useProjectSelection } from '~/composables/home/useProjectSelection';
 import { useVisiblePolling } from '~/composables/useVisiblePolling';
 const NuxtLink = resolveComponent('NuxtLink');
-const emit = defineEmits<{ changed: [] }>();
+const emit = defineEmits<{ guest: [value: boolean] }>();
 const props = withDefaults(
   defineProps<{
     initial: RecentResult;
@@ -92,7 +92,6 @@ async function batchChanged(status?: string) {
   stopSelecting();
   if (status) {
     message.value = status;
-    emit('changed');
     if (trash.value) clearSearch();
     if (page.value !== 1) {
       await navigateTo(recentHref(1), { replace: true });
@@ -153,6 +152,7 @@ const refresh = async (quiet = false) => {
     if (signal.aborted) return;
     if (next.kind === 'error') throw Error();
     data.value = next;
+    emit('guest', next.kind === 'login');
   } catch {
     if (!signal.aborted && !quiet) data.value = { kind: 'error' };
   } finally {
@@ -166,7 +166,10 @@ function clearSearch() {
 watch(
   [() => props.initialPage, () => props.initialTrash],
   ([nextPage, nextTrash]) => {
-    if (trash.value !== nextTrash) stopSelecting();
+    if (trash.value !== nextTrash) {
+      stopSelecting();
+      clearSearch();
+    }
     page.value = nextPage;
     trash.value = nextTrash;
     void refresh();
@@ -252,7 +255,6 @@ async function submit() {
       restore: '최근 작업으로 복원했어요.'
     }[kind];
     clearSearch();
-    emit('changed');
     if (page.value !== 1 || trash.value)
       await navigateTo(recentHref(1, false), { replace: true });
     else await refresh();

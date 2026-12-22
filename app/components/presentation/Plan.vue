@@ -36,31 +36,10 @@ const steps: {
     device: 'phone'
   }
 ];
-
-const plan = useTemplateRef('plan');
-const loadScreens = ref(false);
-let observer: IntersectionObserver | undefined;
-
-onMounted(() => {
-  observer = new IntersectionObserver(
-    ([entry]) => {
-      if (!entry.isIntersecting) return;
-      loadScreens.value = true;
-      observer?.disconnect();
-    },
-    { rootMargin: '480px 0px' }
-  );
-  observer.observe(plan.value!);
-});
-
-onBeforeUnmount(() => observer?.disconnect());
 </script>
 
 <template>
-  <div
-    ref="plan"
-    class="mx-auto w-full max-w-[1560px] text-center tracking-tight"
-  >
+  <div class="mx-auto w-full max-w-[1560px] text-center tracking-tight">
     <h2
       class="text-2xl leading-tight font-bold text-balance sm:text-3xl lg:text-4xl"
     >
@@ -77,7 +56,7 @@ onBeforeUnmount(() => observer?.disconnect());
       >
         <PresentationDeviceFrame
           :device="step.device"
-          :screenshot="loadScreens ? step.screenshot : undefined"
+          :screenshot="step.screenshot"
         />
         <div
           class="my-4 flex items-center gap-3 text-base font-semibold tracking-wide text-system-blue tabular-nums xl:text-lg"

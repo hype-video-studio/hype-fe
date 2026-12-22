@@ -12,7 +12,10 @@ import {
   type PictureTimelineView
 } from '#shared/studio-timeline';
 
-export function usePictureTimeline(endpoint: () => string | null) {
+export function usePictureTimeline(
+  endpoint: () => string | null,
+  initial?: PictureTimelineView | null
+) {
   const view = shallowRef<PictureTimelineView | null>(null);
   const saving = shallowRef(false);
   const history = useEditorDraft<PictureArrangement>(
@@ -40,24 +43,28 @@ export function usePictureTimeline(endpoint: () => string | null) {
     history.reset();
   }
 
-  const resource = useEditorResource<PictureTimelineView>(endpoint, {
-    reset,
-    missing: reset,
-    receive(data, url) {
-      view.value = data;
-      history.restore(
-        'hype-picture-draft:' + url,
-        restoreSceneCuts(data, data.arrangement),
-        (raw) => {
-          const local = parsePictureDraft(raw, data.sourceCuts.length);
-          return local && restoreSceneCuts(data, local);
-        }
-      );
+  const resource = useEditorResource<PictureTimelineView>(
+    endpoint,
+    {
+      reset,
+      missing: reset,
+      receive(data, url) {
+        view.value = data;
+        history.restore(
+          'hype-picture-draft:' + url,
+          restoreSceneCuts(data, data.arrangement),
+          (raw) => {
+            const local = parsePictureDraft(raw, data.sourceCuts.length);
+            return local && restoreSceneCuts(data, local);
+          }
+        );
+      },
+      failed() {
+        error.value = '영상 타임라인을 불러오지 못했어요.';
+      }
     },
-    failed() {
-      error.value = '영상 타임라인을 불러오지 못했어요.';
-    }
-  });
+    initial
+  );
   const { loading } = resource;
 
   function edit(

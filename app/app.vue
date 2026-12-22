@@ -15,8 +15,9 @@ function projectId(route: RouteLocationNormalizedLoaded) {
 }
 // Keep a project mounted while its conversation docks into the editor.
 function pageKey(route: RouteLocationNormalizedLoaded) {
+  if (route.name === 'index') return 'index';
   const id = projectId(route);
-  if (id && !route.query.version) return 'project:' + id;
+  if (id) return 'project:' + id;
   return route.fullPath.split('#')[0]!;
 }
 </script>

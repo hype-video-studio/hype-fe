@@ -330,7 +330,11 @@ function dragVisualMedia(event: DragEvent, index: number) {
 }
 </script>
 <template>
-  <Teleport :to="toolsHost ?? 'body'" :disabled="!toolsHost">
+  <Teleport
+    v-if="!detail || !desktop || toolsOpen || mediaTab !== 'cut'"
+    :to="toolsHost ?? 'body'"
+    :disabled="!toolsHost"
+  >
     <div
       v-if="!detail || versions.length"
       class="flex shrink-0 flex-wrap items-center justify-between gap-x-1 px-4"

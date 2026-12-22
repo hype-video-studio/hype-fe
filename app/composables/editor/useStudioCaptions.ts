@@ -17,7 +17,7 @@ import {
   type CaptionDrag,
   type CaptionCue
 } from '#shared/studio-timeline';
-import { visualDropFrame } from '#shared/studio-visual';
+import { visualDropFrame } from '~/utils/editor/visualDrag';
 import type { AudioEditor } from '~/composables/editor/useAudioEditor';
 import type { PictureTimeline } from '~/composables/editor/usePictureTimeline';
 import type { StudioVersions } from '~/composables/editor/useStudioVersions';

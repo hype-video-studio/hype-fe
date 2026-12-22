@@ -3,23 +3,30 @@ import type { VisualAsset } from '#shared/studio-visual';
 import { uploadFiles } from '~/utils/editor/mediaUpload';
 import { useEditorResource } from './useEditorResource';
 
-export function useVisualMedia(endpoint: () => string | null) {
+export function useVisualMedia(
+  endpoint: () => string | null,
+  initial?: VisualAsset[]
+) {
   const assets = shallowRef<VisualAsset[]>([]);
   const uploading = shallowRef(false);
   const error = shallowRef('');
-  const resource = useEditorResource<VisualAsset[]>(endpoint, {
-    reset() {
-      assets.value = [];
-      error.value = '';
-      uploading.value = false;
+  const resource = useEditorResource<VisualAsset[]>(
+    endpoint,
+    {
+      reset() {
+        assets.value = [];
+        error.value = '';
+        uploading.value = false;
+      },
+      receive(list) {
+        assets.value = list;
+      },
+      failed() {
+        error.value = '내 미디어를 불러오지 못했어요.';
+      }
     },
-    receive(list) {
-      assets.value = list;
-    },
-    failed() {
-      error.value = '내 미디어를 불러오지 못했어요.';
-    }
-  });
+    initial
+  );
   const { loading } = resource;
 
   async function upload(files: File[]) {

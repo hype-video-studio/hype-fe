@@ -31,7 +31,8 @@ const empty: Arrangement = { revision: 0, keepOriginal: true, clips: [] };
 
 export function useAudioEditor(
   url: MaybeRefOrGetter<string>,
-  frames: () => number = () => TOTAL_FRAMES
+  frames: () => number = () => TOTAL_FRAMES,
+  initial?: AudioView | null
 ) {
   const endpoint = computed(() => toValue(url) + '/audio-edit');
   const media = shallowRef<AudioMedia[]>([]);
@@ -60,21 +61,27 @@ export function useAudioEditor(
     lastExport.value = null;
   }
 
-  const resource = useEditorResource<AudioView>(() => endpoint.value, {
-    reset,
-    missing: reset,
-    receive(data, current) {
-      available.value = true;
-      media.value = data.media;
-      history.restore('hype-audio-draft:' + current, data.arrangement, (raw) =>
-        parseAudioDraft(raw, data.media)
-      );
+  const resource = useEditorResource<AudioView>(
+    () => endpoint.value,
+    {
+      reset,
+      missing: reset,
+      receive(data, current) {
+        available.value = true;
+        media.value = data.media;
+        history.restore(
+          'hype-audio-draft:' + current,
+          data.arrangement,
+          (raw) => parseAudioDraft(raw, data.media)
+        );
+      },
+      failed() {
+        available.value = true;
+        error.value = '음악 보관함을 불러오지 못했어요.';
+      }
     },
-    failed() {
-      available.value = true;
-      error.value = '음악 보관함을 불러오지 못했어요.';
-    }
-  });
+    initial
+  );
 
   function edit(
     changes: Pick<Arrangement, 'clips' | 'keepOriginal'>,

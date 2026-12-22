@@ -737,6 +737,14 @@ test('resumes the approved project and retries only the interrupted second cut',
     title: '해변 산책 ' + i,
     hook: '해변의 파도'
   }));
+  let reads = 0;
+  const production = {
+    ...draft,
+    phase: 'VIDEO',
+    index: 1,
+    error: 'UNCERTAIN',
+    cuts: [{ ...draft.cuts[0], ready: true }, draft.cuts[1]]
+  };
   const actions: string[] = [];
   await page.route('**/api/**', (route) => {
     const request = route.request();
@@ -751,20 +759,15 @@ test('resumes the approved project and retries only the interrupted second cut',
           prompt: '강릉',
           selection: { ideaId: ideas[1].id }
         },
-        ideas
+        ideas,
+        production
       });
     if (path.endsWith('/studio/production')) {
-      if (request.method() === 'GET')
-        return json({
-          csrf: 'token',
-          state: {
-            ...draft,
-            phase: 'VIDEO',
-            index: 1,
-            error: 'UNCERTAIN',
-            cuts: [{ ...draft.cuts[0], ready: true }, draft.cuts[1]]
-          }
-        });
+      if (request.method() === 'GET') {
+        reads++;
+        return json({ csrf: 'token', state: production });
+      }
+      expect(request.headers()['x-csrf-token']).toBe('token');
       const body = request.postDataJSON();
       actions.push(body.action);
       expect(body).toMatchObject({
@@ -781,6 +784,7 @@ test('resumes the approved project and retries only the interrupted second cut',
   await page.getByRole('textbox', { name: '영상 주제' }).fill('강릉');
   await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
   await expect(page.getByRole('alert')).toContainText('중복 과금');
+  expect(reads).toBe(0);
   expect(actions).toEqual([]);
   await expect(page.locator('video')).toHaveCount(1);
   await page.getByRole('alert').getByRole('textbox').fill('파도가 밀려온다');
@@ -789,6 +793,7 @@ test('resumes the approved project and retries only the interrupted second cut',
     .click();
   await expect(page.locator('video')).toHaveCount(2);
   expect(actions).toEqual(['retry']);
+  expect(reads).toBe(1);
 });
 
 test('a saved reply can recover a single pitch and then show two alternatives', async ({

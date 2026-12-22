@@ -78,3 +78,38 @@ it('keeps the current draft on a failed reload and lets optional endpoints handl
     scope.stop();
   }
 });
+
+it('uses the initial server result once and still reloads on version changes', async () => {
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValue(Response.json({ revision: 3 }));
+  vi.stubGlobal('fetch', fetcher);
+  const url = ref('/timeline?version=a');
+  const handlers = {
+    reset: vi.fn<() => void>(),
+    receive: vi.fn<(value: unknown, url: string) => void>(),
+    failed: vi.fn<() => void>()
+  };
+  const scope = effectScope();
+  const source = scope.run(() =>
+    useEditorResource(() => url.value, handlers, { revision: 2 })
+  )!;
+  try {
+    expect(handlers.receive).toHaveBeenCalledExactlyOnceWith(
+      { revision: 2 },
+      url.value
+    );
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(source.signal.aborted).toBe(false);
+    url.value = '/timeline?version=b';
+    await vi.waitFor(() =>
+      expect(handlers.receive).toHaveBeenLastCalledWith(
+        { revision: 3 },
+        url.value
+      )
+    );
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  } finally {
+    scope.stop();
+  }
+});

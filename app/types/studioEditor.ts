@@ -1,3 +1,4 @@
+import type { EditorSnapshot } from '#shared/editorSnapshot';
 import type { Script, Selection, StudioView } from '#shared/studio';
 export type StudioEditorProps = {
   flowId: string;
@@ -10,6 +11,7 @@ export type StudioEditorProps = {
   onGenerate: (revision: string) => void;
   onRetryScript: () => void;
   initialVersion?: string;
+  snapshot?: EditorSnapshot;
   onVersionReady?: (version: string) => void;
   onVersionPick?: (version: string) => void;
   saving: boolean;

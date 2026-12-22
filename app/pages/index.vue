@@ -14,19 +14,21 @@ const page = computed(() => {
 });
 const initialTrash = trash.value;
 // ProjectLibrary refreshes subsequent pages without rebuilding its selection.
-const { data, refresh } = await useFetch('/api/recent', {
+const { data } = await useFetch('/api/recent', {
+  retry: 0,
   query: { page: page.value, trash: initialTrash }
 });
+const guest = ref(!data.value || data.value.kind === 'login');
 const unavailable: RecentResult = { kind: 'error' };
 </script>
 <template>
   <div class="min-w-0">
-    <NewProject :guest="!data || data.kind === 'login'" />
+    <NewProject :guest="guest" />
     <ProjectLibrary
       :initial="data ?? unavailable"
       :initial-page="page"
-      @changed="refresh()"
       :initial-trash="trash"
+      @guest="guest = $event"
     />
   </div>
 </template>

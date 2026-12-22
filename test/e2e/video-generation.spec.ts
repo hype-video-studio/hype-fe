@@ -648,10 +648,12 @@ test('previewing a new effect version keeps the published edit and updates only 
   };
   const mutations: string[] = [];
   const timelines: string[] = [];
+  let workspaceReads = 0;
   await page.route('**/api/start', (route) => route.fulfill({ json: { id } }));
-  await page.route('**/api/workspace?*', (route) =>
-    route.fulfill({ json: { view: completed } })
-  );
+  await page.route('**/api/workspace?*', (route) => {
+    workspaceReads++;
+    return route.fulfill({ json: { view: completed } });
+  });
   await page.route('**/api/flows/**', (route) => {
     const req = route.request();
     const url = new URL(req.url());
@@ -679,6 +681,7 @@ test('previewing a new effect version keeps the published edit and updates only 
   await expect(versions).toHaveValue(first);
   const copy = page.getByRole('button', { name: '대본 사본 만들기' });
   await expect(copy).toBeVisible();
+  const initialReads = workspaceReads;
   await versions.selectOption(effect);
   await expect(copy).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp('flow=' + id + '&version=' + effect));
@@ -694,5 +697,7 @@ test('previewing a new effect version keeps the published edit and updates only 
     page.getByRole('button', { name: '이 버전을 기본으로' })
   ).toHaveCount(0);
   await expect(copy).toBeVisible();
+  await expect.poll(() => timelines).toEqual([first, effect, first]);
+  expect(workspaceReads).toBe(initialReads);
   expect(mutations).toEqual([]);
 });

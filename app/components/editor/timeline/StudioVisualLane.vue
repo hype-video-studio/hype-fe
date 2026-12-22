@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { useEditorClock } from '~/composables/editor/useEditorClock';
 
+import { hasVisualDrag, visualDropFrame } from '~/utils/editor/visualDrag';
 import {
-  hasVisualDrag,
-  visualDropFrame,
   VISUAL_CLIP_DRAG,
   type VisualClip,
   type VisualDrag

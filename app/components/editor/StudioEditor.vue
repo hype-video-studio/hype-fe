@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { editorTitle, workspaceTitle } from '~/composables/flow/useWorkspace';
 import { provideEditorClock } from '~/composables/editor/useEditorClock';
 
 import { useEditPreview } from '~/composables/editor/useEditPreview';
@@ -11,7 +12,15 @@ import {
   useEditorLayout
 } from '~/composables/editor/useEditorLayout';
 import { useStudioPhotos } from '~/composables/editor/useStudioPhotos';
-import { nextTick, onMounted, shallowRef, computed, watch } from 'vue';
+import {
+  inject,
+  onBeforeUnmount,
+  nextTick,
+  onMounted,
+  shallowRef,
+  computed,
+  watch
+} from 'vue';
 import { Folder, FolderOpen, Pause, Play, Sparkle } from '@lucide/vue';
 import Cell from '~/components/grid/Cell.vue';
 import Grid from '~/components/grid/Grid.vue';
@@ -92,15 +101,27 @@ const notice = shallowRef('');
 
 const audioEditor = useAudioEditor(
   () => props.url,
-  () => trackFrames.value
+  () => trackFrames.value,
+  props.snapshot?.audio
 );
 const detail = computed(
   () => props.view.production === true && props.view.status === 'COMPLETE'
 );
-const heading = shallowRef<HTMLElement | null>(null);
-onMounted(() => {
-  heading.value = document.getElementById('editor-heading');
-});
+const title = inject(editorTitle, null);
+if (title) {
+  onMounted(() =>
+    watch(
+      () => workspaceTitle(props.view),
+      (next) => {
+        title.value = next;
+      },
+      { immediate: true }
+    )
+  );
+  onBeforeUnmount(() => {
+    title.value = '';
+  });
+}
 const toolsHost = shallowRef<HTMLElement | null>(null);
 const toolsOpen = shallowRef(false);
 const folderButton = shallowRef<HTMLButtonElement | null>(null);
@@ -185,7 +206,10 @@ const generation = useStudioGeneration(
 const { audioRecoverable, busy, videoPlan, editable, generatedMusic, lyrics } =
   generation;
 
-const pictureTimeline = usePictureTimeline(() => timelineEndpoint.value);
+const pictureTimeline = usePictureTimeline(
+  () => timelineEndpoint.value,
+  props.snapshot?.timeline
+);
 
 const displayScript = computed(() =>
   sceneScript(props.script, pictureTimeline.view?.sourceCuts)
@@ -655,13 +679,6 @@ async function dropMediaFiles(event: DragEvent) {
     @drop="keepFileDropInWorkspace"
     class="relative flex min-h-[680px] flex-1 flex-col overflow-hidden text-[CanvasText] [--edit-panel:#2c2c2e] [--edit-secondary:color-mix(in_srgb,CanvasText_68%,transparent)] [--edit-separator:color-mix(in_srgb,CanvasText_18%,transparent)] contrast-more:[--edit-panel:#3a3a3c] contrast-more:[--edit-secondary:CanvasText] contrast-more:[--edit-separator:GrayText] md:min-h-[560px]"
   >
-    <Teleport v-if="detail && heading" :to="heading">
-      <h1
-        class="min-w-0 truncate text-[13px] font-semibold text-zinc-100 sm:text-[15px]"
-      >
-        {{ script?.title || selection.title }}
-      </h1>
-    </Teleport>
     <StudioExportActions
       v-if="detail && !desktop && mobileExports"
       :timeline="timeline"

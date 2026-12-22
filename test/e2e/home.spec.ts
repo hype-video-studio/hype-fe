@@ -139,3 +139,58 @@ test('presentation header shows the QR code without project tools', async ({
     .toBeGreaterThan(0);
   await expect(page.locator('#editor-heading')).toBeHidden();
 });
+
+test('loads account on leaving presentation and refreshes once per library change', async ({
+  page
+}) => {
+  let accounts = 0;
+  const pages: number[] = [];
+  const id = '00000000-0000-4000-8000-000000000723';
+  let title = '기존 작업';
+  await page.route('**/api/account', (route) => {
+    accounts++;
+    return route.fulfill({ json: 'viewer@example.org' });
+  });
+  await page.route('**/api/recent**', (route) => {
+    const number = Number(
+      new URL(route.request().url()).searchParams.get('page')
+    );
+    pages.push(number);
+    return route.fulfill({
+      json: {
+        kind: 'ready',
+        items: [
+          { id, status: 'COMPLETE', title: number === 1 ? title : '이전 영상' }
+        ],
+        hasMore: number === 1
+      }
+    });
+  });
+  await page.route('**/studio/video/thumbnail', (route) =>
+    route.fulfill({ status: 404 })
+  );
+  await page.route('**/api/flows/' + id + '/name', (route) => {
+    title = route.request().postDataJSON().name;
+    return route.fulfill({ status: 204 });
+  });
+  const response = await page.goto('/발표', { waitUntil: 'networkidle' });
+  expect(await response!.text()).not.toContain('/api/account');
+  expect(accounts).toBe(0);
+  await page.getByRole('link', { name: 'Hype 홈' }).click();
+  await expect(
+    page.getByRole('button', { name: 'viewer@example.org 계정 메뉴' })
+  ).toBeVisible();
+  await page.getByRole('textbox', { name: '영상 주제' }).fill('작성 중인 주제');
+  await page.getByRole('button', { name: '기존 작업 작업 관리' }).click();
+  await page.getByRole('button', { name: '이름 변경' }).click();
+  await page.getByLabel('작업 이름', { exact: true }).fill('변경된 작업');
+  await page.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(page.getByRole('link', { name: '변경된 작업' })).toBeVisible();
+  await page.getByRole('link', { name: '이전 작업' }).click();
+  await expect(page.getByRole('link', { name: '이전 영상' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: '영상 주제' })).toHaveValue(
+    '작성 중인 주제'
+  );
+  expect(pages).toEqual([1, 1, 2]);
+  expect(accounts).toBe(1);
+});

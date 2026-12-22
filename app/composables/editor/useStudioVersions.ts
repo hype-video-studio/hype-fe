@@ -1,4 +1,5 @@
-import { shallowRef, computed } from 'vue';
+import { shallowRef, computed, watch } from 'vue';
+import { linkedVideo, versionSuffix } from '#shared/editorSnapshot';
 import { providerEstimate } from '~/utils/generation/generation-time';
 import { type ClipRedo, type StudioView } from '#shared/studio';
 export function useStudioVersions(props: {
@@ -7,13 +8,19 @@ export function useStudioVersions(props: {
   initialVersion?: string;
 }) {
   const preview = shallowRef<string | null>(
-    props.view.renders?.versions.find((v) => v.id === props.initialVersion)
-      ?.id ?? null
+    linkedVideo(props.view, props.initialVersion)
   );
   const redo = shallowRef<{
     choice: 'full' | ClipRedo;
     requestId: string;
   } | null>(null);
+  watch(
+    () => props.initialVersion,
+    (version) => {
+      preview.value = linkedVideo(props.view, version);
+      redo.value = null;
+    }
+  );
   const renders = computed(() => props.view.renders);
   const versions = computed(() => renders.value?.versions ?? []);
   const attempt = computed(() => renders.value?.attempt ?? null);
@@ -36,11 +43,7 @@ export function useStudioVersions(props: {
   const effectiveVersion = computed(
     () => displayedVersion.value?.id ?? published.value
   );
-  const versionQuery = computed(() =>
-    effectiveVersion.value
-      ? '?version=' + encodeURIComponent(effectiveVersion.value)
-      : ''
-  );
+  const versionQuery = computed(() => versionSuffix(effectiveVersion.value));
   const complete = computed(
     () => props.view.status === 'COMPLETE' || published.value !== null
   );

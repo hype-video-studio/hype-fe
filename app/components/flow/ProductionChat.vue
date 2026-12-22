@@ -11,12 +11,14 @@ import {
 } from '@lucide/vue';
 import { useProduction } from '~/composables/flow/useProduction';
 import { studioEditorHref, type AudioMode } from '#shared/studio';
+import type { Production } from '#shared/production';
 import type { Idea } from '#shared/types/idea';
 
 const props = defineProps<{
   id: string;
   idea: Idea;
   resume: boolean;
+  initial?: Production;
   compact?: boolean;
   opening?: boolean;
   openError?: string;
@@ -35,7 +37,7 @@ function openEditor(event: MouseEvent) {
   if (!props.opening) emit('openEditor');
 }
 const { url, state, prompts, notice, saving, running, send, load } =
-  useProduction(props.id, props.idea.id, props.resume);
+  useProduction(props.id, props.idea.id, props.resume, props.initial);
 const request = ref('');
 const mode = ref<AudioMode>('INSTRUMENTAL');
 const music = ref('');
@@ -62,29 +64,39 @@ const primary =
 const input =
   'w-full resize-y rounded-xl bg-white/5 p-4 text-[15px] leading-7 text-zinc-100 outline-none focus:ring-1 focus:ring-system-blue';
 function reveal(el?: HTMLElement) {
-  if (!props.compact)
-    void nextTick(() => el?.scrollIntoView({ block: 'start' }));
+  el?.scrollIntoView({ block: 'start' });
 }
-onMounted(() => reveal(header.value));
-watch(phase, async (value, previous) => {
-  if (value === 'COMPLETE' && !props.compact) emit('complete');
-  await nextTick();
-  if (!previous && props.resume)
-    reveal(final.value ?? score.value ?? videos.value ?? header.value);
-  else if (
-    (value === 'VIDEO' || value === 'POLL_VIDEO') &&
-    previous === 'REVIEW'
-  )
-    reveal(videos.value);
-  else if (value === 'MUSIC') reveal(score.value);
-  else if (value === 'COMPLETE') reveal(final.value);
+onMounted(() => {
+  watch(
+    phase,
+    async (value, previous) => {
+      if (props.compact) return;
+      if (value === 'COMPLETE') emit('complete');
+      await nextTick();
+      if (!previous && props.resume)
+        reveal(final.value ?? score.value ?? videos.value ?? header.value);
+      else if (!value) reveal(header.value);
+      else if (
+        (value === 'VIDEO' || value === 'POLL_VIDEO') &&
+        previous === 'REVIEW'
+      )
+        reveal(videos.value);
+      else if (value === 'MUSIC') reveal(score.value);
+      else if (value === 'COMPLETE') reveal(final.value);
+    },
+    { immediate: true }
+  );
 });
-watch([mode, () => state.value?.music], () => {
-  const suggestion = state.value?.music;
-  if (suggestion)
-    music.value =
-      mode.value === 'VOCAL' ? suggestion.vocal : suggestion.instrumental;
-});
+watch(
+  [mode, () => state.value?.music],
+  () => {
+    const suggestion = state.value?.music;
+    if (suggestion)
+      music.value =
+        mode.value === 'VOCAL' ? suggestion.vocal : suggestion.instrumental;
+  },
+  { immediate: true }
+);
 async function revise() {
   if (
     request.value.trim() &&

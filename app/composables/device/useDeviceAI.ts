@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import {
   InferenceClient,
   profileDevice,
@@ -243,6 +243,7 @@ export function useDeviceAI() {
 
 export function useDeviceTask(task: Task) {
   const ai = useDeviceAI();
+  onMounted(() => void ai.init());
   const active = ref(false);
   const message = ref('');
   const result = shallowRef<ModelRun>();

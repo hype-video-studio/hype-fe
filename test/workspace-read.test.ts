@@ -16,7 +16,7 @@ afterEach(() => {
 
 async function workspace() {
   return (await import('../server/api/workspace.get')).default as unknown as (
-    query: typeof session
+    query: typeof session & { version?: string; handoff?: string }
   ) => Promise<unknown>;
 }
 
@@ -39,7 +39,9 @@ it('starts the saved plan and studio reads together and never submits work', asy
   for (const [, options] of fetcher.mock.calls) {
     expect(options).toEqual({
       headers: { cookie: 'session=fixture' },
-      cache: 'no-store'
+      cache: 'no-store',
+      redirect: 'error',
+      signal: expect.any(AbortSignal)
     });
   }
   resolve(Response.json({ selection: null }));
@@ -72,20 +74,73 @@ it('restores conversation on a completed production link without issuing another
     status: 'COMPLETE'
   };
   const thread = { turns: [{ message: '오사카의 야경을 보여 줘' }] };
-  const fetcher = vi
-    .fn<(url: string, options: RequestInit) => Promise<Response>>()
-    .mockResolvedValueOnce(Response.json(view))
-    .mockResolvedValueOnce(Response.json({ thread }))
-    .mockResolvedValueOnce(Response.json(view))
-    .mockResolvedValueOnce(new Response(null, { status: 503 }));
+  const timeline = { sourceCuts: [], arrangement: { revision: 2 } };
+  const production = { phase: 'COMPLETE', ideaId: '1' };
+  let failHistory = false;
+  const fetcher = vi.fn<
+    (url: string, options: RequestInit) => Promise<Response>
+  >(async (url: string) => {
+    if (url.endsWith('/studio')) return Response.json(view);
+    if (url.endsWith('/timeline')) return Response.json(timeline);
+    if (url.endsWith('/production'))
+      return Response.json({ csrf: 'private', state: production });
+    if (url.endsWith('/media')) return Response.json([]);
+    if (url.endsWith('/audio-edit')) return new Response(null, { status: 404 });
+    return failHistory
+      ? new Response(null, { status: 503 })
+      : Response.json({ thread });
+  });
   vi.stubGlobal('fetch', fetcher);
   const read = await workspace();
   const editor = { ...session, editing: 'true' };
-  expect(await read(editor)).toMatchObject({ view, thread });
+  const first = await read(editor);
+  expect(first).toMatchObject({
+    view,
+    thread,
+    editor: { audio: null, timeline, media: [] },
+    production
+  });
+  expect(JSON.stringify(first)).not.toContain('private');
+  expect(new Set(fetcher.mock.calls.map(([url]) => url)).size).toBe(6);
+  expect(fetcher).toHaveBeenCalledTimes(6);
+  failHistory = true;
   expect(await read(editor)).toMatchObject({ view, thread: null });
-  expect(fetcher).toHaveBeenCalledTimes(4);
-  for (const [, options] of fetcher.mock.calls)
+  for (const [, options] of fetcher.mock.calls) {
     expect(options.method ?? 'GET').toBe('GET');
+    expect(options.headers).toEqual({ cookie: 'session=fixture' });
+  }
+  fetcher.mockClear();
+  expect(await read({ ...editor, handoff: 'true' })).toMatchObject({ view });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
+it('loads the selected version and lets only failed resources retry', async () => {
+  const view = {
+    status: 'COMPLETE',
+    selection: {},
+    renders: { versions: [{ id: 'preview' }], published: 'main' }
+  };
+  const fetcher = vi.fn<(url: string) => Promise<Response>>(
+    async (url: string) => {
+      if (url.endsWith('/studio')) return Response.json(view);
+      if (url.endsWith('/timeline?version=preview'))
+        return Response.json({ original: {} });
+      if (url.endsWith('/audio-edit')) return Response.json({ media: [] });
+      return new Response(null, { status: 503 });
+    }
+  );
+  vi.stubGlobal('fetch', fetcher);
+  const read = await workspace();
+  expect(
+    await read({ ...session, editing: 'true', version: 'preview' })
+  ).toMatchObject({
+    editor: {
+      timeline: { original: {} },
+      audio: { media: [] },
+      media: undefined
+    }
+  });
+  expect(fetcher).toHaveBeenCalledTimes(4);
 });
 
 it('does not mistake a failed read for an empty, billable plan', async () => {
@@ -102,4 +157,26 @@ it('does not mistake a failed read for an empty, billable plan', async () => {
     Promise.resolve(new Response(null, { status: 401 }))
   );
   expect(await read(session)).toEqual({ redirect: '/' });
+});
+
+it('resumes a saved production without leaking credentials or fetching editor resources', async () => {
+  const state = { ideaId: 'chosen', phase: 'REVIEW', revision: 'r1' };
+  const fetcher = vi.fn<(url: string) => Promise<Response>>(
+    async (url: string) => {
+      if (url.endsWith('/studio'))
+        return Response.json({
+          production: true,
+          selection: { ideaId: 'chosen' }
+        });
+      if (url.endsWith('/production'))
+        return Response.json({ csrf: 'secret-token', state });
+      return Response.json({ ideas: [] });
+    }
+  );
+  vi.stubGlobal('fetch', fetcher);
+  const read = await workspace();
+  const result = await read(session);
+  expect(result).toMatchObject({ production: state, ideas: [] });
+  expect(JSON.stringify(result)).not.toContain('secret-token');
+  expect(fetcher).toHaveBeenCalledTimes(3);
 });

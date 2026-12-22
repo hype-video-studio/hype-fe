@@ -1,4 +1,4 @@
-import { computed, shallowRef } from 'vue';
+import { computed, getCurrentInstance, onMounted, shallowRef } from 'vue';
 
 import { useTrackHistory } from './useTrackHistory';
 
@@ -58,6 +58,21 @@ export function useEditorDraft<T extends { revision: number }>(
     reset();
     storageKey = key;
     saved.value = draft.value = arrangement;
+    // Render the server revision first on both sides of hydration.
+    const instance = getCurrentInstance();
+    if (instance && !instance.isMounted) {
+      onMounted(() => {
+        if (storageKey === key && draft.value === arrangement)
+          restoreLocal(key, arrangement, parse);
+      });
+    } else restoreLocal(key, arrangement, parse);
+  }
+
+  function restoreLocal(
+    key: string,
+    arrangement: T,
+    parse: (raw: string) => T | null
+  ) {
     let raw: string | null;
     try {
       raw = sessionStorage.getItem(key);
