@@ -6,8 +6,7 @@ const sections = [
     title: '기획 배경 & 목표'
   },
   {
-    title: '추진 계획',
-    body: '먼저 사용자가 주제를 입력하고 영상의 방향을 선택하는 과정을 설계합니다. 다음 단계에서는 선택한 아이디어를 장면별로 나누고, 마지막으로 편집 화면에서 자막과 장면 순서를 바꾸며 결과를 확인합니다.'
+    title: '추진 계획'
   },
   {
     title: '시장 분석',
@@ -82,7 +81,7 @@ onBeforeUnmount(() => cleanup?.());
       class="sticky top-0 z-10 -mb-13 flex h-13 items-center justify-center px-3 text-center text-[17px] font-semibold tracking-tight text-balance transition-[background-color,backdrop-filter] duration-200 ease-out motion-reduce:transition-none"
       :class="
         isScrolled
-          ? 'bg-[#17171c]/95 supports-backdrop-filter:bg-[#17171c]/65 backdrop-blur-xl backdrop-saturate-150'
+          ? 'bg-[#17171c]/95 supports-backdrop-filter:bg-[#17171c]/45 backdrop-blur-lg backdrop-saturate-150'
           : 'bg-transparent'
       "
     >
@@ -116,6 +115,7 @@ onBeforeUnmount(() => cleanup?.());
       class="flex min-h-[100cqh] flex-col justify-center border-t border-white/10 px-4 pt-22 pb-[max(24px,env(safe-area-inset-bottom))] break-keep sm:px-5 sm:pt-26 sm:pb-[max(40px,env(safe-area-inset-bottom))]"
     >
       <PresentationWorkflow v-if="index === 0" />
+      <PresentationPlan v-else-if="index === 1" />
       <div v-else class="mx-auto w-full max-w-3xl">
         <h2
           class="text-2xl leading-snug font-semibold tracking-tight sm:text-4xl"
