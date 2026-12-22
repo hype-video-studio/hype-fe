@@ -9,16 +9,13 @@ const sections = [
     title: '추진 계획'
   },
   {
-    title: '시장 분석',
-    body: '비교 기준은 처음 영상을 만드는 사람이 초안을 완성하기까지 직접 결정해야 하는 항목의 수입니다. 같은 신메뉴 사진으로 템플릿 기반 편집 도구와 AI 영상 제작 도구를 사용해 보고, 각각 어느 단계에서 시간이 오래 걸리는지 살펴봅니다.'
+    title: '시장 분석'
   },
   {
-    title: '개발 결과',
-    body: '예시 결과물은 딸기 라테를 소개하는 15초 영상입니다. 첫 장면에서는 잔에 딸기를 담고, 다음 장면에서는 우유를 붓는 모습을 보여 줍니다. 마지막에는 완성된 음료와 함께 판매 기간을 자막으로 안내합니다.'
+    title: '개발 결과'
   },
   {
-    title: '개발 환경 & 시스템 구조',
-    body: 'Nuxt와 Vue로 만든 화면에서 사용자가 영상 주제와 편집 내용을 입력합니다. Nuxt 서버는 요청에 필요한 세션 정보를 전달하고, Spring 백엔드는 사용자 인증과 영상 제작을 담당합니다.'
+    title: '개발 환경 & 시스템 구조'
   },
   {
     title: '화면 흐름도 및 시연',
@@ -116,6 +113,9 @@ onBeforeUnmount(() => cleanup?.());
     >
       <PresentationWorkflow v-if="index === 0" />
       <PresentationPlan v-else-if="index === 1" />
+      <PresentationMarket v-else-if="index === 2" />
+      <PresentationResults v-else-if="index === 3" />
+      <PresentationArchitecture v-else-if="index === 4" />
       <div v-else class="mx-auto w-full max-w-3xl">
         <h2
           class="text-2xl leading-snug font-semibold tracking-tight sm:text-4xl"
