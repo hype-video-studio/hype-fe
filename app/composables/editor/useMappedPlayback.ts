@@ -66,8 +66,10 @@ export function useMappedPlayback({
         if (repeat && next >= repeat.end)
           next =
             repeat.start + ((next - repeat.end) % (repeat.end - repeat.start));
-        if (next >= TOTAL_SECONDS) {
-          time.value = TOTAL_SECONDS;
+        const duration =
+          (positions().at(-1)?.endFrame ?? TOTAL_SECONDS * fps) / fps;
+        if (next >= duration) {
+          time.value = duration;
           stop();
           return;
         }

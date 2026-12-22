@@ -23,19 +23,18 @@ export default defineEventHandler(async (event) => {
     return response.json() as Promise<T>;
   }
   try {
-    // These two reads are independent. Editing goes straight to the studio and never needs ideas.
     const editingProject = editing === 'true';
+    const readConversation = () =>
+      load<{
+        ideas: Idea[] | null;
+        thread?: PlanningThread;
+        topicIssue?: { code: string; suggestion?: string };
+      }>(url).then(
+        (flow) => ({ flow }),
+        (error: unknown) => ({ error })
+      );
     const studio = load<StudioView>(url + '/studio');
-    const saved = editingProject
-      ? null
-      : load<{
-          ideas: Idea[] | null;
-          thread?: PlanningThread;
-          topicIssue?: { code: string; suggestion?: string };
-        }>(url).then(
-          (flow) => ({ flow }),
-          (error: unknown) => ({ error })
-        );
+    const saved = editingProject ? null : readConversation();
     const view = await studio;
     if (
       editingProject &&
@@ -44,9 +43,12 @@ export default defineEventHandler(async (event) => {
       return { redirect: '/flow/' + encodeURIComponent(id) };
     if (!editingProject && view.selection && !view.production)
       return { redirect: '/edit?flow=' + encodeURIComponent(id) };
-    const result = await saved;
-    if (result && 'error' in result) throw result.error;
-    const flow = result?.flow;
+    // Direct editor links and refreshes need the same history as an in-place handoff.
+    // A failed history read must never start generation or prevent editing the finished media.
+    const result = await (saved ??
+      (view.production ? readConversation() : null));
+    if (!editingProject && result && 'error' in result) throw result.error;
+    const flow = result && 'flow' in result ? result.flow : undefined;
     return {
       view,
       ideas: flow?.ideas ?? null,

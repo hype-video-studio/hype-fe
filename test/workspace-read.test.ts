@@ -65,6 +65,29 @@ it('skips plan reads for an editor and preserves saved-job redirects', async () 
   expect(await read(session)).toEqual({ redirect: '/edit?flow=travel' });
 });
 
+it('restores conversation on a completed production link without issuing another generation request', async () => {
+  const view = {
+    selection: { ideaId: '1' },
+    production: true,
+    status: 'COMPLETE'
+  };
+  const thread = { turns: [{ message: '오사카의 야경을 보여 줘' }] };
+  const fetcher = vi
+    .fn<(url: string, options: RequestInit) => Promise<Response>>()
+    .mockResolvedValueOnce(Response.json(view))
+    .mockResolvedValueOnce(Response.json({ thread }))
+    .mockResolvedValueOnce(Response.json(view))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }));
+  vi.stubGlobal('fetch', fetcher);
+  const read = await workspace();
+  const editor = { ...session, editing: 'true' };
+  expect(await read(editor)).toMatchObject({ view, thread });
+  expect(await read(editor)).toMatchObject({ view, thread: null });
+  expect(fetcher).toHaveBeenCalledTimes(4);
+  for (const [, options] of fetcher.mock.calls)
+    expect(options.method ?? 'GET').toBe('GET');
+});
+
 it('does not mistake a failed read for an empty, billable plan', async () => {
   vi.stubGlobal('fetch', (url: string) =>
     Promise.resolve(

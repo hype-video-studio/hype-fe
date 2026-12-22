@@ -37,11 +37,20 @@ export function useStudioCaptions(
   const speechSources = computed<SoundSource[]>(() => {
     const sources: SoundSource[] = [];
     if (recordedSound.value || props.view.uploadedAudio) {
+      const retimed = pictureTimeline.positions.some(
+        ({ clip }) => clip.playFrames != null
+      );
       sources.push({
         label: recordedSound.value
           ? '영상의 현장음 · 편집 순서'
           : '원본 오디오 · 편집 순서',
         url: props.url + '/video' + versionQuery.value,
+        // A re-timed cut must use the server's pitch-preserving audio. Its
+        // output clock is already in edit order, so do not trim it twice.
+        ...(retimed && {
+          prepare: playback.preparePicture,
+          signature: playback.pictureSignature.value
+        }),
         spans: pictureTimeline.positions.map(
           ({ clip, startFrame, endFrame }) => ({
             startFrame,
@@ -90,7 +99,8 @@ export function useStudioCaptions(
     flush: flushCaption
   } = useCaptionForm(
     () => timelineEndpoint.value,
-    () => captionCues.value
+    () => captionCues.value,
+    () => pictureTimeline.draft?.durationFrames
   );
   function applyCaption() {
     if (!captionForm.value) return true;
@@ -160,7 +170,7 @@ export function useStudioCaptions(
   function dropCaption(event: DragEvent) {
     if (!event.dataTransfer || !acceptsCaption(event)) return;
     event.preventDefault();
-    const frame = visualDropFrame(event);
+    const frame = visualDropFrame(event, pictureTimeline.draft?.durationFrames);
     if (frame === null) return;
     try {
       const payload: CaptionDrag = JSON.parse(
@@ -173,7 +183,8 @@ export function useStudioCaptions(
       if (!cue) return;
       const startFrame = Math.min(
         frame,
-        TOTAL_FRAMES - (cue.endFrame - cue.startFrame)
+        (pictureTimeline.draft?.durationFrames ?? TOTAL_FRAMES) -
+          (cue.endFrame - cue.startFrame)
       );
       if (startFrame === cue.startFrame) return;
       const endFrame = startFrame + cue.endFrame - cue.startFrame;
@@ -181,7 +192,8 @@ export function useStudioCaptions(
         normalizeCaptionTrack(
           captionTrack.value.map((item) =>
             item === cue ? { ...item, startFrame, endFrame } : item
-          )
+          ),
+          pictureTimeline.draft?.durationFrames
         )
       );
       seek(startFrame / fps);

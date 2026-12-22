@@ -72,6 +72,7 @@ const items = computed(
       <button
         v-if="!('hide' in item && item.hide)"
         type="button"
+        :data-mobile-nav="item.key"
         :aria-label="item.label"
         :aria-pressed="
           current === item.key || (item.key === 'chat' && current === 'script')

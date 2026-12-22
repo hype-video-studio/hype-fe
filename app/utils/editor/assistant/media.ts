@@ -86,8 +86,12 @@ export function mediaRequest(
   );
   const { start, end } = explicit
     ? scope(rest.replace(/전체화면/g, ''))
-    : { start: ctx.frame, end: TOTAL_FRAMES };
-  if (start < 0 || end > TOTAL_FRAMES || end <= start)
+    : { start: ctx.frame, end: ctx.picture.durationFrames ?? TOTAL_FRAMES };
+  if (
+    start < 0 ||
+    end > (ctx.picture.durationFrames ?? TOTAL_FRAMES) ||
+    end <= start
+  )
     throw Error('영상 안에서 시작과 끝 시간을 확인해 주세요.');
   if (song) {
     if (/교체|대체|다른|작곡|피아노|기타|장르/.test(s)) return [];
@@ -112,7 +116,12 @@ export function mediaRequest(
       volume: Number(s.match(/(\d+)(?:%|퍼센트|프로)/)?.[1] ?? 30)
     };
     const track = AUDIO_TRACKS.find((track) =>
-      canPlace({ ...clip, track }, ctx.audio.clips, asset.durationFrames)
+      canPlace(
+        { ...clip, track },
+        ctx.audio.clips,
+        asset.durationFrames,
+        ctx.picture.durationFrames
+      )
     );
     if (track === undefined || (track === 1 && !/겹쳐|추가|두번째트랙/.test(s)))
       throw Error(
@@ -196,7 +205,8 @@ export function mediaRequest(
     '',
     replace ? 'REPLACEMENT' : 'OVERLAY',
     start,
-    length
+    length,
+    ctx.picture.durationFrames
   );
   if (!replace) {
     clip.corner = location ?? clip.corner;
@@ -240,7 +250,12 @@ export function editMedia(
       !Number.isInteger(clip.volume) ||
       clip.volume < 0 ||
       clip.volume > 100 ||
-      !canPlace(clip, audio.clips, asset.durationFrames)
+      !canPlace(
+        clip,
+        audio.clips,
+        asset.durationFrames,
+        ctx.picture.durationFrames
+      )
     )
       throw Error('음악 탭에서 음원 길이와 크기, 빈 트랙을 확인해 주세요.');
     return {
@@ -253,7 +268,9 @@ export function editMedia(
       },
       step: {
         action,
-        title: '음악 추가',
+        title: asset.name.startsWith('내레이션 · ')
+          ? '내레이션 추가'
+          : '음악 추가',
         before: '없음',
         after: asset.name + ' · ' + clip.volume + '%',
         frame: clip.startFrame
@@ -268,7 +285,7 @@ export function editMedia(
     throw Error('내 미디어에서 바꿀 파일을 다시 확인해 주세요.');
   const visuals = action.remove
     ? clips.filter((c) => c.id !== clip.id)
-    : fitVisuals(clips, clip, asset);
+    : fitVisuals(clips, clip, asset, picture.durationFrames);
   if (!visuals)
     throw Error(
       '같은 줄에 미디어가 겹치거나 길이가 맞지 않아요. 빈 구간을 골라 주세요.'

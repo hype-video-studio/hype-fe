@@ -3,9 +3,22 @@ import {
   type EditAction,
   type FrameRange
 } from '#shared/edit-assistant';
-import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
-import { at, cues, scenes, whole, type EditContext } from './context';
+import { EDITOR_FPS as fps } from '#shared/studio-audio';
+import { at, cues, scenes, wholeFor, type EditContext } from './context';
+import {
+  frames,
+  ordinals,
+  ordinal,
+  sceneWords,
+  allScenes,
+  sceneFor,
+  sceneSpan,
+  scopeFor,
+  pointFor,
+  resolveTitle
+} from './scope';
 import { musicTargets } from './music';
+import { advancedRequest } from './requests';
 import { mediaRequest } from './media';
 import { timingRequest } from './timing';
 import type { Operation } from './operation';
@@ -16,7 +29,7 @@ const controls = {
   apply:
     /^(?:(?:응|네|좋아|그래)?(?:이대로|그대로|전부|모두|다|선택한것만)?(?:적용|반영|확정)(?:시켜|해)?|좋아|오케이)$/,
   cancel: /^(?:취소|됐어|아니|변경취소|제안취소|취소해|그만|없던일로)$/,
-  undo: /^(?:방금(?:한거|것|걸|거)?|마지막변경)?(?:실행취소|되돌려|되돌리기|돌려놔|원래대로|이전으로|undo)$/,
+  undo: /^(?:한단계|방금(?:한거|것|걸|거)?|마지막변경)?(?:실행취소|되돌려|되돌리기|돌려놔|원래대로|이전으로|undo)$/,
   redo: /^(?:다시실행|다시해|재실행|redo)$/,
   before: /^(?:바꾸기전|변경전|수정전|원래영상)(?:으로|보기|보여)?$/,
   after: /^(?:변경후|바꾼후|수정후|제안한대로)(?:으로|보기|보여)?$/,
@@ -34,7 +47,7 @@ const controls = {
   save: /^(?:편집|지금|여기까지|변경사항|변경|프로젝트|현재상태)?(?:을|를)?저장(?:해|하기)?$/,
   export:
     /^(?:완성한|편집한)?(?:영상|파일|mp4|완성본|결과물)?(?:을|를|로)?(?:다운로드|내보내기|내보내|받기|저장|뽑아)(?:해)?$/,
-  help: /^(?:도움말|안녕|예시|예제|시작하기|뭐할수있어|어떻게해|사용법|뭘할수있어|추천|뭐부터할까)(?:보여|알려|해)?$/,
+  help: /^(?:도움말|안녕|예시|예제|시작하기|(?:뭐|뭘|어떤편집을?|무슨편집을?|무엇을?)할수있어|어떻게해|사용법|추천|뭐부터할까)(?:보여|알려|해)?$/,
   guidesOn: /^(?:글자영역|안전선|가이드)(?:선)?(?:켜|표시|보여|열어)(?:해)?$/,
   guidesOff: /^(?:글자영역|안전선|가이드)(?:선)?(?:꺼|숨겨|닫아)$/,
   zoomIn: /^(?:타임라인)?(?:확대|키워|크게|줌인)(?:해)?$/,
@@ -76,21 +89,6 @@ export function controlFor(input: string): Control | undefined {
   }
 }
 
-const frames = (number: string) => Math.round(Number(number) * fps);
-const ordinals = [
-  '첫',
-  '두',
-  '세',
-  '네',
-  '다섯',
-  '여섯',
-  '일곱',
-  '여덟',
-  '아홉',
-  '열'
-];
-const ordinal =
-  /(첫|두|세|네|다섯|여섯|일곱|여덟|아홉|열)(?:번째|번|째)|첫(?=장면|컷|부분|씬|자막)|(\d+)(?:번째|번(?!째)|(?=컷|장면|씬))|(?:컷|장면|씬)(\d+)(?!초|%)/;
 const music = /배경음|브금|음악|음량|볼륨|bgm|노래|반주|사운드트랙/;
 const subtitle = /자막|문구|멘트|글씨|글자|텍스트|카피|캡션/;
 const source =
@@ -101,115 +99,6 @@ const louder = /올려|높|키워|크게|더커|더크|강하게|너무작|잘�
 const turnOff = /음소거|빼|빼고|끄|꺼|숨|지워|제거|없애|삭제|안나오|안보이/;
 const turnOn =
   /켜|켜고|들리게|살려|복구|다시보|보여|활성화|표시|음소거해제|넣어/;
-
-function sceneFor(s: string, ctx: EditContext) {
-  const cuts = scenes(ctx);
-  const index = cuts.findIndex((c) => ctx.frame < c.end);
-  const matched = s.match(ordinal);
-  let target = index;
-  if (matched)
-    target =
-      matched[2] || matched[3]
-        ? Number(matched[2] || matched[3]) - 1
-        : ordinals.indexOf(matched[1] || '첫');
-  else if (/마지막|끝장면|엔딩|후반/.test(s)) target = cuts.length - 1;
-  else if (/다음(?:컷|장면|씬)/.test(s)) target = index + 1;
-  else if (/이전(?:컷|장면|씬)|앞장면/.test(s)) target = index - 1;
-  else if (/처음|시작|도입|오프닝|전반|첫컷/.test(s)) target = 0;
-  const cut = cuts[target];
-  if (!cut)
-    throw Error(
-      `지금은 장면이 ${cuts.length}개예요. 1번부터 ${cuts.length}번 사이에서 골라 주세요.`
-    );
-  return cut;
-}
-
-function scopeFor(
-  s: string,
-  ctx: EditContext,
-  defaultAll: boolean
-): FrameRange {
-  const duration = s.match(
-    /(\d+(?:\.\d+)?)초(?:에서|부터|에)(\d+(?:\.\d+)?)초(?:간|동안)/
-  );
-  if (duration) {
-    const start = frames(duration[1]!);
-    return { start, end: start + frames(duration[2]!) };
-  }
-  const between = s.match(
-    /(\d+(?:\.\d+)?)초?(?:부터|에서|~|–|-)(\d+(?:\.\d+)?)초/
-  );
-  if (/\d+(?:번|컷)?(?:~|부터|–|-)(?:\d+)(?:번|컷)/.test(s))
-    throw Error(
-      '장면 범위는 초 단위로 알려 주세요. 예를 들어 “5초부터 10초까지”라고 적어 주세요.'
-    );
-  if (between) return { start: frames(between[1]!), end: frames(between[2]!) };
-  const edge = s.match(/(첫|마지막|끝|앞|뒤|초반|처음)(\d+(?:\.\d+)?)초/);
-  if (edge) {
-    const length = frames(edge[2]!);
-    return /마지막|뒤|끝/.test(edge[1]!)
-      ? { start: TOTAL_FRAMES - length, end: TOTAL_FRAMES }
-      : { start: 0, end: length };
-  }
-  const from = s.match(/(\d+(?:\.\d+)?)초(부터|까지|동안|에서|에)/);
-  if (from) {
-    const n = frames(from[1]!);
-    if (from[2] === '까지') return { start: 0, end: n };
-    if (from[2] === '동안') return { start: ctx.frame, end: ctx.frame + n };
-    return {
-      start: n,
-      end:
-        from[2] === '부터'
-          ? TOTAL_FRAMES
-          : (scenes(ctx).find((c) => n < c.end)?.end ?? TOTAL_FRAMES)
-    };
-  }
-  if (/전체|모든|전부|영상내내|처음부터끝/.test(s)) return whole;
-  if (
-    ordinal.test(s) ||
-    /장면|컷|씬|여기|지금|현재|마지막|엔딩|후반|전반|오프닝|도입/.test(s)
-  )
-    return sceneFor(s, ctx);
-  if (!defaultAll) {
-    const cue = cues(ctx).find(
-      (c) => c.startFrame <= ctx.frame && ctx.frame < c.endFrame
-    );
-    return cue
-      ? { start: cue.startFrame, end: cue.endFrame }
-      : sceneFor(s, ctx);
-  }
-  return whole;
-}
-
-function pointFor(s: string, ctx: EditContext) {
-  if (/^(?:다음|이전|앞|뒤)(?:한|1)?프레임/.test(s))
-    return ctx.frame + (/이전|뒤/.test(s) ? -1 : 1);
-  const code = s
-    .replace(/^00:(?=\d+:\d+:\d+)/, '')
-    .match(/(\d+):(\d+)(?::(\d+))?/);
-  if (code && (Number(code[2]) >= 60 || Number(code[3] ?? 0) >= fps))
-    throw Error(
-      '시간은 분:초 또는 분:초:프레임 순서로, 프레임은 00~23으로 적어 주세요.'
-    );
-  if (code)
-    return (
-      (Number(code[1]) * 60 + Number(code[2])) * fps + Number(code[3] ?? 0)
-    );
-  const move = s.match(/(\d+(?:\.\d+)?|한|두|세)(초|프레임|칸)/);
-  if (move) {
-    const amount =
-      ({ 한: 1, 두: 2, 세: 3 } as Record<string, number>)[move[1]!] ??
-      Number(move[1]);
-    const delta = Math.round(amount * (move[2] === '초' ? fps : 1));
-    if (/뒤로|이전|되감|왼쪽|초전/.test(s)) return ctx.frame - delta;
-    if (/앞으로|오른쪽|초후|넘겨|다음/.test(s)) return ctx.frame + delta;
-    return delta;
-  }
-  if (/맨끝|끝으로/.test(s)) return TOTAL_FRAMES - 1;
-  return /컷|장면|씬|번|처음|마지막|시작|엔딩/.test(s)
-    ? sceneFor(s, ctx).start
-    : ctx.frame;
-}
 
 export class NeedCaption extends Error {
   constructor(
@@ -228,7 +117,8 @@ export class NeedCaption extends Error {
 function musicEdit(
   s: string,
   ctx: EditContext,
-  inherited?: FrameRange
+  inherited?: FrameRange,
+  voiceOnly = false
 ): EditAction[] {
   let range = inherited ?? scopeFor(s, ctx, true);
   const explicit = s.match(/(-?\d+(?:\.\d+)?)(?:%|퍼센트|프로)/);
@@ -240,7 +130,7 @@ function musicEdit(
       /(?:마지막|처음|앞|뒤|첫|끝)?\d+(?:\.\d+)?초(?:간|동안)?/.test(s) &&
       !/장면|컷|부터|까지/.test(s)
     )
-      range = whole;
+      range = wholeFor(ctx);
     const incoming = fade[1] === '인' || /커지|시작|나오/.test(fade[2] ?? '');
     const length = s.match(/(\d+(?:\.\d+)?)초/)?.[1];
     return [
@@ -258,7 +148,7 @@ function musicEdit(
     !louder.test(s)
   )
     return [editAction('MUTE', range, turnOn.test(s) ? 0 : 1)];
-  const targets = musicTargets(ctx, range);
+  const targets = musicTargets(ctx, range, voiceOnly);
   const volumes = new Set(targets.map((c) => c.volume));
   const absolute =
     explicit &&
@@ -287,12 +177,39 @@ function musicEdit(
     : volume + (lower.test(s) ? -step : step);
   return [editAction('VOLUME', range, Math.max(0, Math.min(100, next)))];
 }
+// Unsupported requests must not be guessed as replacement caption text.
+export function editHint(message: string) {
+  const s = message.replace(/\s/g, '');
+  if (/나머지|그외의/.test(s))
+    return '바꿀 구간을 하나씩 지정해 주세요. “3번부터 5번 컷까지 음악을 20%로”처럼 요청할 수 있어요.';
+  if (!subtitle.test(s)) return;
+  if (
+    /번역|영어|영문|한국어|한글|일본어|일어로|중국어|스페인어|프랑스어|외국어/.test(
+      s
+    )
+  )
+    return '자막 번역은 한국어, 영어, 일본어, 중국어 중에서 골라 주세요. 예를 들어 “자막 영어로 번역해 줘”라고 할 수 있어요.';
+  if (
+    /크기|색상|색깔|색(?:으로|을|만)|글꼴|폰트|위치|크게|작게|위로|아래로|굵게|두껍게/.test(
+      s
+    )
+  )
+    return '“자막을 노란색 40px로”, “자막을 위쪽에 굵게”처럼 원하는 색이나 크기, 위치를 지정해 주세요.';
+  if (
+    !allScenes.test(s) &&
+    /장면|컷|씬|초|번|여기|지금/.test(s) &&
+    /자막(?:을|만|은|이)?(?:다시)?(?:켜|꺼|끄|숨겨)/.test(s)
+  )
+    return '자막 켜기와 끄기는 영상 전체에 적용돼요. 특정 구간의 문구를 지우려면 “2번 컷 자막 삭제”처럼 요청해 주세요.';
+}
+
 function clause(
   raw: string,
   quoted: string | undefined,
   ctx: EditContext,
   inherited?: FrameRange
 ): Operation[] {
+  const whole = wholeFor(ctx);
   const s = raw
     .toLowerCase()
     .replace(/[\s?!。]/g, '')
@@ -301,13 +218,57 @@ function clause(
       (_, word: string) =>
         String(word === '한' ? 1 : ordinals.indexOf(word) + 1) + '초'
     );
+  if (/(?<![\d초번컷씬면])[-−]\d+(?:\.\d+)?(?:초|번|컷|프레임|장면)/.test(s))
+    throw Error('음수는 사용할 수 없어요. 장면 번호와 시간을 확인해 주세요.');
+  const preserve = s.match(
+    /(자막|배경음악|음악)(?:은|는|을|를)?(?:건드리지말고|바꾸지말고|그대로두고)/
+  );
+  if (preserve) {
+    const rest = s.replace(preserve[0], '');
+    const keepCaption = preserve[1] === '자막';
+    if (
+      keepCaption
+        ? !music.test(rest) || subtitle.test(rest) || quoted !== undefined
+        : music.test(rest) || !subtitle.test(rest)
+    )
+      return [];
+    const edits = clause(rest, quoted, ctx, inherited);
+    const allowed = keepCaption
+      ? ['VOLUME', 'MUTE', 'MUSIC_IN', 'MUSIC_OUT']
+      : ['CAPTION', 'REMOVE_CAPTION'];
+    return edits.every((a) => allowed.includes(a.kind)) ? edits : [];
+  }
   if (
     /하지마|말고|않게|않아|취소|기존대로|필요없|지말|그만|아니라|아닌|안바|지마/.test(
       s
     )
   )
     return [];
+  const advanced = advancedRequest(s, ctx, inherited, quoted);
+  if (advanced) return advanced;
+  if (editHint(inherited ? '그장면' + s : s)) return [];
   if (quoted === undefined) {
+    const swap = s.match(
+      /^(\d+|첫|마지막)(?:번째|번)?(?:컷|장면|씬)?(?:과|와|이랑|랑)(\d+|첫|마지막)(?:번째|번)?(?:컷|장면|씬)?(?:의|을|를)?(?:서로)?(?:순서|자리|위치)?(?:를|을)?(?:서로)?(?:맞바꿔|바꿔|교체|교환)(?:해)?(?:줘요?|주세요)?$/
+    );
+    if (swap && /컷|장면|씬|번/.test(s)) {
+      const target = (name: string) =>
+        sceneFor(/\d/.test(name) ? name + '번' : name + '장면', ctx);
+      const a = target(swap[1]!),
+        b = target(swap[2]!);
+      const [first, last] = a.index < b.index ? [a, b] : [b, a];
+      if (first.index === last.index)
+        throw Error('서로 다른 두 장면을 골라 주세요.');
+      return [
+        {
+          kind: 'SWAP',
+          start: first.start,
+          end: last.end,
+          first: first.index,
+          last: last.index
+        }
+      ];
+    }
     const timing = timingRequest(
       s,
       ctx,
@@ -330,9 +291,9 @@ function clause(
       /^(?:다음|이전|앞|뒤)(?:한|1)?프레임(?:으로|보여줘|가줘)?$/.test(s))
   )
     return [editAction('SEEK', at(pointFor(s, ctx)))];
-  if (quoted === undefined && /이동|보여|가줘|틀어/.test(s)) {
+  if (quoted === undefined && /이동|보여|가줘|틀어|재생/.test(s)) {
     const title = s.replace(
-      /(?:장면|컷)?(?:으로|로)?(?:이동해?|보여|가|틀어)(?:줘요?|주세요)?$/,
+      /(?:장면|컷)?(?:으로|로|을|를)?(?:이동해?|보여|가|틀어|재생해?)(?:줘요?|주세요)?$/,
       ''
     );
     const matches = scenes(ctx).filter(
@@ -349,21 +310,43 @@ function clause(
       editAction('MARKER', at(pointFor(s, ctx)), null, quoted || '확인할 부분')
     ];
   if (subtitle.test(s) || quoted !== undefined) {
-    if (
-      /크기|색상|색깔|글꼴|폰트|위치|크게|작게|위로|아래로/.test(s) &&
-      !quoted
-    )
-      return [];
     const range = inherited ?? scopeFor(s, ctx, false);
+    if (quoted !== undefined && /삭제|지워|없애|제거/.test(s)) {
+      const found = cues(ctx).filter(
+        (c) =>
+          c.text === quoted &&
+          c.startFrame >= range.start &&
+          c.endFrame <= range.end
+      );
+      if (found.length !== 1)
+        throw Error(
+          '해당 구간에서 지울 문구를 하나로 특정할 수 없어요. 자막 문구와 시간을 확인해 주세요.'
+        );
+      const cue = found[0]!;
+      return [
+        editAction('REMOVE_CAPTION', {
+          start: cue.startFrame,
+          end: cue.endFrame
+        })
+      ];
+    }
     if (quoted !== undefined)
       return [editAction('CAPTION', range, null, quoted)];
     if (turnOff.test(s) && !/다시|해제/.test(s)) {
-      if (!/장면|컷|초|번|현재|지금|여기|삭제|지워/.test(s))
+      if (!inherited && !/장면|컷|초|번|현재|지금|여기|삭제|지워/.test(s))
         return [editAction('CAPTIONS', whole, 0)];
       return [editAction('REMOVE_CAPTION', range)];
     }
     if (/자막(?:을|이)?(?:다시)?(?:켜|보여|표시|활성화)/.test(s))
       return [editAction('CAPTIONS', whole, 1)];
+    if (
+      ctx.title &&
+      /(?:영상|프로젝트|기획안?|선택한|골랐던|고른|아까|기존)(?:의)?제목/.test(
+        s
+      ) &&
+      /넣|적어|추가|달아|써|붙여|바꿔/.test(s)
+    )
+      return [editAction('CAPTION', range, null, ctx.title)];
     const content = raw
       .match(
         /(?:자막|문구|멘트|글씨|텍스트)(?:은|는|으로|을|를|에)?\s+(.+?)(?:(?:으로|로|라고|이라고)\s*(?:바꿔|수정|해|넣|적|써|해줘|변경|하고|설정)|\s+(?:넣어|넣고|추가해|써|달아))/
@@ -398,30 +381,58 @@ function clause(
       );
     return edits;
   }
+  if (/(?:내|나)레이션|더빙/.test(s)) {
+    if (/배경음|음악|브금|bgm/.test(s))
+      throw Error('배경음악과 내레이션은 나눠서 요청해 주세요.');
+    if (
+      !/음량|볼륨|페이드|음소거|켜|꺼|줄여|낮춰|올려|높여|키워|작게|크게|잘안들|%|퍼센트/.test(
+        s
+      )
+    )
+      return [];
+    return musicEdit(s, ctx, inherited, true).map((action) => ({
+      ...action,
+      voiceOnly: true
+    }));
+  }
   if (music.test(s)) {
     if (/교체|새로|생성|작곡|피아노|기타|장르|업로드|다른곡|다른노래/.test(s))
       return [];
     return musicEdit(s, ctx, inherited);
   }
   if (source.test(s) && (turnOff.test(s) || turnOn.test(s))) {
-    if (/장면|컷|초|여기|지금|번/.test(s))
+    if (inherited || /장면|컷|초|여기|지금|번/.test(s))
       throw Error('현장음은 영상 전체에서만 켜거나 끌 수 있어요.');
     return [editAction('ORIGINAL', whole, turnOn.test(s) ? 1 : 0)];
   }
   if (
     /전환|이어지|연결|넘어가|넘어갈|넘길|장면사이/.test(s) &&
-    /부드|자연|페이드|매끄|없애|제거/.test(s)
+    /부드|자연|페이드|매끄|없애|제거|전환(?:을|효과를?)?(?:넣|추가)/.test(s)
   ) {
     const cuts = scenes(ctx);
-    const current = sceneFor(s, ctx);
-    const i = Math.min(current.index, cuts.length - 2);
+    const all =
+      allScenes.test(s) || /(?:장면|컷|씬)마다|각(?:장면|컷|씬)/.test(s);
+    const pair = s.match(
+      /(\d+)(?:번)?(?:컷|장면|씬)?(?:과|와|이랑|랑|하고)(\d+)(?:번|컷|장면|씬)/
+    );
+    const i = pair
+      ? sceneFor(pair[1] + '번', ctx).index
+      : Math.min(sceneFor(s, ctx).index, cuts.length - 2);
+    if (pair && sceneFor(pair[2] + '번', ctx).index !== i + 1)
+      throw Error('전환을 넣을 때는 서로 맞닿은 두 장면을 골라 주세요.');
     if (i < 0) return [];
     const length = frames(s.match(/(\d+(?:\.\d+)?)초/)?.[1] ?? '0.5');
     const duration = /없애|제거/.test(s) ? 0 : length;
-    return [
-      editAction('FADE_OUT', cuts[i]!, duration),
-      editAction('FADE_IN', cuts[i + 1]!, duration)
-    ];
+    const span = sceneSpan(s, ctx);
+    const joins = span
+      ? cuts.slice(span.first.index, span.last.index)
+      : all
+        ? cuts.slice(0, -1)
+        : [cuts[i]!];
+    return joins.flatMap((cut) => [
+      editAction('FADE_OUT', cut, duration),
+      editAction('FADE_IN', cuts[cut.index + 1]!, duration)
+    ]);
   }
   if (
     /페이드인|페이드아웃|서서히|점점|부드럽게|천천히/.test(s) &&
@@ -441,9 +452,16 @@ function clause(
   }
   if (
     /나눠|나누기|분할|잘라|자르기|쪼개/.test(s) &&
-    !/삭제|버려|남겨|제거|부터|까지|잘라내|줄여/.test(s)
-  )
-    return [editAction('SPLIT', at(pointFor(s, ctx)))];
+    !/삭제|버려|남겨|제거|부터|까지|잘라내|줄여|초(?:로|만|짜리|씩)/.test(s)
+  ) {
+    const point = pointFor(s, ctx);
+    if (ordinal.test(s)) {
+      const cut = sceneFor(s, ctx);
+      if (point < cut.start || point >= cut.end)
+        throw Error('지정한 장면 안에서 나눌 시간을 알려 주세요.');
+    }
+    return [editAction('SPLIT', at(point))];
+  }
   if (
     /장면|컷|씬|번째|번/.test(s) &&
     /순서|맨앞|맨뒤|옮겨|앞으로|뒤로|먼저/.test(s)
@@ -452,7 +470,25 @@ function clause(
     if (/순서.*(?:바꿔|반대|뒤집|교체)/.test(s) && cuts.length === 2)
       return [editAction('MOVE', cuts[1]!, 1)];
     const target = sceneFor(s, ctx);
-    const dest = s.match(/(\d+)(?:번|번째)(?:자리)?(?:로|으로)옮/)?.[1];
+    const relative = s.match(
+      /(\d+)(?:번째|번)?(?:컷|장면|씬)?(?:의)?(앞|뒤)(?:으로|로|에)/
+    );
+    if (
+      relative &&
+      relative.index &&
+      ordinal.test(s.slice(0, relative.index))
+    ) {
+      const anchor = sceneFor(relative[1] + '번', ctx);
+      if (anchor.index === target.index)
+        throw Error('옮길 장면과 기준 장면을 다르게 골라 주세요.');
+      const index = anchor.index - Number(target.index < anchor.index);
+      return [
+        editAction('MOVE', target, index + (relative[2] === '뒤' ? 2 : 1))
+      ];
+    }
+    const dest = s.match(
+      /(\d+)(?:번|번째)(?:컷|장면|씬)?(?:자리)?(?:로|으로)옮/
+    )?.[1];
     const position = dest
       ? Number(dest)
       : /맨앞|먼저|처음으로/.test(s)
@@ -468,7 +504,7 @@ function clause(
   }
   if (
     /초|프레임|칸|컷|장면|씬|번|처음|맨끝|\d+:\d+/.test(s) &&
-    /가자|가줘|이동|보여|재생해|넘겨|돌려|되감|앞으로|뒤로|왼쪽|오른쪽|으로$|로$|^(?:다음|이전)(장면|컷)$/.test(
+    /가자|가줘|이동|보여|재생|틀어|넘겨|돌려|되감|앞으로|뒤로|왼쪽|오른쪽|으로$|로$|^(?:다음|이전)(장면|컷)$/.test(
       s
     )
   )
@@ -476,7 +512,11 @@ function clause(
   return [];
 }
 
-export function interpret(input: string, ctx: EditContext): Operation[] {
+export function interpret(
+  input: string,
+  ctx: EditContext,
+  followUp?: FrameRange
+): Operation[] {
   if (input.length > 800 || /[\uE000\uE001]/.test(input)) return [];
   const quoted: string[] = [];
   // Separate quoted copy before scanning for actions, punctuation and Korean conjunctions.
@@ -488,26 +528,71 @@ export function interpret(input: string, ctx: EditContext): Operation[] {
         `\uE000${quoted.push(groups.slice(0, 5).find(Boolean)) - 1}\uE001`
     );
   if (/["“”‘’「」']/.test(sourceText)) return [];
+  const compact = sourceText.replace(/\s/g, '');
+  if (
+    !quoted.length &&
+    /^(?:배경)?음악(?:을|은)?(?:끄고|빼고)현장음만남겨/.test(compact)
+  )
+    return clause(compact, undefined, ctx);
   const clauses = sourceText
+    .replace(
+      /^(?:\d+번\s*(?:장면|컷|씬)(?:은|는)?\s*(?:안\s*바꾸고|그대로\s*두고|건드리지\s*말고)\s*)(?=\d+번)/,
+      ''
+    )
+    .replace(
+      /(\uE000\d+\uE001)\s+(?=(?:\d+번|첫|두|세|네|다섯|여섯|일곱|여덟|아홉|열)\s*(?:번째\s*)?(?:컷|장면|씬))/g,
+      '$1 넣고 '
+    )
     .split(
-      /[,，;\n]+|[.](?!\d)|(?:그리고|그다음(?:에)?|또한|추가로|거기에)\s*|(?<=(?:넣|하|켜|끄|달|바꾸|낮추|높이|줄이|키우|적|쓰|살리|보이|나누|띄우|해주|달아주|넣어주|없애|지우)고)\s*/
+      /[,，;\n]+|[.](?!\d)|(?:그리고|그다음(?:에)?|또한|추가로|거기에)\s*|(?<=줘|주세요|줘요)\s+|(?<=(?:넣|하|켜|끄|달|바꾸|낮추|높이|줄이|키우|적|쓰|살리|보이|나누|띄우|해주|달아주|넣어주|없애|지우)고)\s*/
     )
     .map((p) => p.trim())
     .filter(Boolean);
   const actions: Operation[] = [];
-  let previous: FrameRange | undefined;
-  for (const fragment of clauses) {
+  let previous: FrameRange | undefined = followUp;
+  let sceneScope: FrameRange | undefined = followUp;
+  for (const part of clauses) {
+    const fragment = resolveTitle(part, quoted, ctx);
     const refs = Array.from(fragment.matchAll(/\uE000(\d+)\uE001/g));
     if (refs.length > 1) return [];
     const text = refs[0] ? quoted[Number(refs[0][1])] : undefined;
     const raw = fragment.replace(/\uE000\d+\uE001/g, '');
     // Resolve references before computing relative volume or choosing an existing cue.
-    const inherited = /그\s*(장면|부분|구간|컷)/.test(raw)
+    const words = raw.replace(/\s/g, '');
+    const explicit = ordinal.test(words) || sceneWords.test(words);
+    const inherited: FrameRange | undefined = /그(장면|부분|구간|컷)/.test(
+      words
+    )
       ? previous
-      : undefined;
-    const local = clause(raw, text, ctx, inherited);
+      : !explicit && !allScenes.test(words) && !/초|프레임|\d+:\d+/.test(words)
+        ? sceneScope
+        : undefined;
+    const repeatVolume =
+      actions.at(-1)?.kind === 'VOLUME' &&
+      text === undefined &&
+      explicit &&
+      !music.test(words) &&
+      /\d+(?:%|프로|퍼센트)/.test(words) &&
+      !subtitle.test(words);
+    const local = clause(
+      repeatVolume ? raw + ' 음악' : raw,
+      text,
+      ctx,
+      inherited
+    );
     if (!local.length) return [];
     previous = local.at(-1);
+    // Carry a named scene through a joined caption and music request. A
+    // standalone timestamp or a batch of titles does not name a scene.
+    sceneScope =
+      local.length === 1 &&
+      (explicit || inherited) &&
+      !allScenes.test(words) &&
+      /^(?:CAPTION|REMOVE_CAPTION|CAPTION_STYLE|VOLUME|MUTE)$/.test(
+        local[0]!.kind
+      )
+        ? previous
+        : undefined;
     actions.push(...local);
   }
   const gaps = actions.filter((a) => a.kind === 'CAPTION' && a.text === null);

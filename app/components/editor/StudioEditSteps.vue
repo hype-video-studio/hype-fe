@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useEditorClock } from '~/composables/editor/useEditorClock';
+
 import {
   Captions,
   ChevronRight,
@@ -10,8 +12,8 @@ import {
 } from '@lucide/vue';
 import type { EditStep } from '~/utils/editor/assistant/plan';
 import { seconds } from '~/utils/editor/assistant/context';
-import { TOTAL_FRAMES } from '#shared/studio-audio';
 
+const { frames: trackFrames } = useEditorClock();
 defineProps<{
   active: number;
   steps: EditStep[];
@@ -29,7 +31,7 @@ function icon({ action }: EditStep) {
   return action.kind.includes('MARKER') ? Bookmark : Film;
 }
 function scope({ action: { start, end } }: EditStep) {
-  if (start === 0 && end === TOTAL_FRAMES) return '영상 전체';
+  if (start === 0 && end === trackFrames.value) return '영상 전체';
   return end === start + 1
     ? seconds(start)
     : seconds(start) + ' – ' + seconds(end);

@@ -4,14 +4,19 @@ import { snapPictureFrame } from '#shared/studio-timeline';
 
 type Track = Pick<DOMRect, 'left' | 'width'>;
 
-export function timelineFrameAt(x: number, track: Track, targets: number[]) {
+export function timelineFrameAt(
+  x: number,
+  track: Track,
+  targets: number[],
+  frames = TOTAL_FRAMES
+) {
   if (track.width <= 0) return null;
   const progress = Math.max(0, Math.min(1, (x - track.left) / track.width));
-  const frame = Math.round(progress * TOTAL_FRAMES);
+  const frame = Math.round(progress * frames);
   return snapPictureFrame(
     frame,
     targets,
-    Math.ceil((7 * TOTAL_FRAMES) / track.width)
+    Math.ceil((7 * frames) / track.width)
   );
 }
 

@@ -9,8 +9,8 @@ import type { EditPlan } from '~/utils/editor/assistant/plan';
 import type { AudioEditor } from './useAudioEditor';
 import type { PictureTimeline } from './usePictureTimeline';
 
-// Only the player sees the proposed mix. Saves, history, session recovery and the timeline
-// continue to read the real draft until a user explicitly accepts the selected changes.
+// Preview lanes and the player may read proposals. Saves, history and session
+// recovery read only the real draft until the user accepts selected changes.
 export function useEditPreview(
   picture: PictureTimeline,
   audio: AudioEditor,
@@ -50,11 +50,18 @@ export function useEditPreview(
     get needsRender() {
       const draft = shown.value?.picture;
       return draft
-        ? Boolean(draft.visuals?.length || pictureNeedsRender(draft.clips))
+        ? Boolean(
+            draft.visuals?.length ||
+            (draft.canvas && draft.canvas !== 'PORTRAIT') ||
+            pictureNeedsRender(draft.clips)
+          )
         : picture.needsRender;
     }
   };
   const playbackAudio = {
+    get voicePreview() {
+      return audio.voicePreview;
+    },
     get draft() {
       return shown.value?.audio ?? audio.draft;
     }

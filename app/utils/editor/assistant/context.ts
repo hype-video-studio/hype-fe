@@ -25,6 +25,10 @@ export type EditContext = EditState & {
 };
 
 export const whole = { start: 0, end: TOTAL_FRAMES };
+export const wholeFor = (ctx: EditState) => ({
+  start: 0,
+  end: ctx.picture.durationFrames ?? TOTAL_FRAMES
+});
 export const at = (start: number) => ({ start, end: start + 1 });
 export const seconds = (frame: number) =>
   Number((frame / fps).toFixed(2)) + '초';
@@ -58,6 +62,9 @@ export function suggestionInput(
   return {
     message,
     frame,
+    ...(picture.durationFrames != null && {
+      durationFrames: picture.durationFrames
+    }),
     cuts: scenes(context).map(({ title, end }) => ({
       end,
       title: title.slice(0, 60)

@@ -11,6 +11,7 @@ import {
 import {
   AUDIO_TRACKS,
   TOTAL_FRAMES,
+  MAX_EDIT_FRAMES,
   canPlace,
   sameAudioEdit,
   type Arrangement,
@@ -47,7 +48,8 @@ function readDraft(url: string, sources: AudioMedia[]) {
             clip,
             item.clips.slice(0, index),
             sources.find((source) => source.id === clip.mediaId)
-              ?.durationFrames ?? 0
+              ?.durationFrames ?? 0,
+            MAX_EDIT_FRAMES
           ) &&
           !item.clips.slice(0, index).some((other) => other.id === clip.id)
       )
@@ -69,12 +71,16 @@ async function getAudioView(
   return response.json();
 }
 
-export function useAudioEditor(url: MaybeRefOrGetter<string>) {
+export function useAudioEditor(
+  url: MaybeRefOrGetter<string>,
+  frames: () => number = () => TOTAL_FRAMES
+) {
   const endpoint = computed(() => toValue(url) + '/audio-edit');
   const draft = shallowRef(empty);
   const saved = shallowRef<Arrangement | null>(null);
   const history = useTrackHistory<Arrangement>();
   const media = shallowRef<AudioMedia[]>([]);
+  const voicePreview = shallowRef<{ id: string; url: string } | null>(null);
   const available = shallowRef(false);
   const loading = shallowRef(true);
   const operation = shallowRef<'upload' | 'save' | 'export' | null>(null);
@@ -186,7 +192,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     if (
       !asset ||
       others.length >= 12 ||
-      !canPlace(clip, others, asset.durationFrames)
+      !canPlace(clip, others, asset.durationFrames, frames())
     ) {
       error.value =
         '같은 트랙의 다른 음악과 겹치거나 영상·음원 길이를 벗어나는 위치에는 놓을 수 없어요.';
@@ -212,12 +218,12 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
       mediaId: id,
       startFrame: frame,
       sourceInFrame: 0,
-      durationFrames: Math.min(asset.durationFrames, TOTAL_FRAMES - frame),
+      durationFrames: Math.min(asset.durationFrames, frames() - frame),
       track,
       volume: mix?.volume ?? 70,
       muted: false
     };
-    if (!canPlace(clip, draft.value.clips, asset.durationFrames)) {
+    if (!canPlace(clip, draft.value.clips, asset.durationFrames, frames())) {
       clip.track =
         AUDIO_TRACKS.find(
           (candidate) =>
@@ -225,7 +231,8 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
             canPlace(
               { ...clip, track: candidate },
               draft.value.clips,
-              asset.durationFrames
+              asset.durationFrames,
+              frames()
             )
         ) ?? track;
     }
@@ -332,6 +339,13 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
         throw Error(
           '다른 영상을 처리하고 있어요. 잠시 후 저장을 다시 눌러 주세요.'
         );
+      if (
+        response.status === 422 &&
+        (await response.json().catch(() => null))?.reason === 'NO_FACES'
+      )
+        throw Error(
+          '지정한 구간에서 얼굴을 찾지 못했어요. 화면 영역을 직접 골라 모자이크해 주세요.'
+        );
       if (response.status === 422)
         throw Error(
           '영상이나 음악을 합치지 못했어요. 사용한 파일과 길이를 확인해 주세요.'
@@ -389,6 +403,7 @@ export function useAudioEditor(url: MaybeRefOrGetter<string>) {
     ),
     draft,
     media,
+    voicePreview,
     available,
     loading,
     ready: computed(() => saved.value !== null),

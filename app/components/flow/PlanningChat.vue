@@ -24,6 +24,7 @@ const props = defineProps<{
   ideas?: Idea[] | null;
   selected: Idea | null;
   disabled: boolean;
+  compact?: boolean;
 }>();
 const emit = defineEmits<{ pick: [idea: Idea]; updated: [prompt: string] }>();
 const {
@@ -115,7 +116,8 @@ watch(
   { flush: 'post' }
 );
 onMounted(() => {
-  if (!turns.value.length) void generate('');
+  if (!turns.value.length && !props.selected && !props.compact)
+    void generate('');
   else if (!following.value) void nextTick(track);
 });
 onBeforeUnmount(() => controller.abort());
@@ -219,8 +221,11 @@ function keydown(e: KeyboardEvent) {
 </script>
 <template>
   <div
-    class="w-full text-base leading-7 text-zinc-100"
-    :class="{ 'absolute inset-0': !selected }"
+    class="w-full text-zinc-100"
+    :class="[
+      compact ? 'text-sm leading-relaxed' : 'text-base leading-7',
+      { 'absolute inset-0': !selected }
+    ]"
   >
     <div
       ref="history"
@@ -242,6 +247,12 @@ function keydown(e: KeyboardEvent) {
     >
       <div class="mx-auto flex max-w-3xl flex-col gap-8">
         <h1 class="sr-only absolute">영상 기획 대화</h1>
+        <p
+          v-if="selected && !turns.length && prompt"
+          class="ml-auto w-fit max-w-[86%] rounded-3xl bg-[#193f76] px-5 py-3 whitespace-pre-wrap wrap-anywhere text-white"
+        >
+          {{ prompt }}
+        </p>
         <article v-for="(turn, index) in turns" :key="index" class="space-y-6">
           <p
             class="ml-auto w-fit max-w-[86%] rounded-3xl bg-[#193f76] px-5 py-3 whitespace-pre-wrap wrap-anywhere text-white"
@@ -273,8 +284,30 @@ function keydown(e: KeyboardEvent) {
               생성해요. OpenAI 사용료가 발생할 수 있어요.
             </p>
           </div>
+          <details
+            v-if="compact && turn.ideas.length"
+            class="space-y-2 text-[13px] text-zinc-300"
+          >
+            <summary class="cursor-pointer text-sky-300">
+              기획안 {{ turn.ideas.length }}개
+            </summary>
+            <div
+              v-for="card in turn.ideas"
+              :key="card.id"
+              class="border-l-2 pl-3"
+              :class="
+                selected?.id === card.id ? 'border-sky-400' : 'border-white/15'
+              "
+            >
+              <p class="font-medium text-zinc-100">{{ card.title }}</p>
+              <p>{{ card.hook }}</p>
+              <p v-if="card.itinerary?.length">
+                {{ card.itinerary.join(' → ') }}
+              </p>
+            </div>
+          </details>
           <ol
-            v-if="turn.ideas.length"
+            v-else-if="turn.ideas.length"
             :class="
               turn.ideas.length === 1
                 ? 'grid-cols-1'
@@ -340,7 +373,7 @@ function keydown(e: KeyboardEvent) {
           </button>
         </div>
         <div
-          v-if="pending || failure || !turns.length"
+          v-if="pending || failure || (!turns.length && !selected)"
           aria-live="polite"
           class="space-y-6"
         >

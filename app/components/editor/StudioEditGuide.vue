@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import StudioEditEffects from './StudioEditEffects.vue';
+import { useEditorClock } from '~/composables/editor/useEditorClock';
+
 import {
   computed,
   nextTick,
@@ -8,7 +11,7 @@ import {
   watch
 } from 'vue';
 import { MousePointer2, RotateCcw, SkipForward } from '@lucide/vue';
-import { TOTAL_FRAMES } from '#shared/studio-audio';
+
 import {
   buildPlan,
   type EditPlan,
@@ -16,6 +19,7 @@ import {
 } from '~/utils/editor/assistant/plan';
 import { scenes, type EditContext } from '~/utils/editor/assistant/context';
 
+const { frames: trackFrames } = useEditorClock();
 const props = defineProps<{
   base?: EditContext;
   plan: EditPlan | null;
@@ -41,6 +45,9 @@ const highlight = shallowRef<{
   width: string;
   height: string;
 } | null>(null);
+const locating = shallowRef(false);
+const changed = shallowRef(false);
+const sceneNumber = shallowRef(1);
 const meter = shallowRef<number | null>(null);
 const playback = shallowRef(0);
 const running = computed(() => index.value >= 0);
@@ -54,6 +61,8 @@ function stop() {
   release?.();
   release = undefined;
   index.value = -1;
+  changed.value = false;
+  locating.value = false;
   meter.value = null;
   cursor.value = null;
   highlight.value = null;
@@ -123,6 +132,7 @@ function pause(ms: number) {
 }
 
 function lane(step: EditStep) {
+  if (step.action.kind === 'CANVAS') return '[data-preview-screen]';
   if (step.action.kind === 'VISUAL') return '[data-time-scale]';
   if (step.action.kind === 'SONG')
     return `[data-audio-drop-track="${step.action.clip.track}"],[data-audio-track="${step.action.clip.track}"]`;
@@ -131,7 +141,8 @@ function lane(step: EditStep) {
     return step.track === undefined
       ? '[data-audio-track]'
       : `[data-audio-track="${step.track}"]`;
-  if (step.action.kind === 'ORIGINAL') return '[data-sound-tools]';
+  if (step.action.kind === 'ORIGINAL' || step.action.kind === 'MIX')
+    return '[data-sound-tools]';
   return '[data-picture-clip]';
 }
 
@@ -151,8 +162,16 @@ function point(
   const items = Array.from(root.querySelectorAll<HTMLElement>(target));
   const isPicture = target === '[data-picture-clip]';
   const sceneIndex = props.base
-    ? scenes(props.base).findIndex((s) => step.frame < s.end)
+    ? scenes(props.base).findIndex(
+        (s) =>
+          (step.action.kind === 'REMOVE_RANGE'
+            ? step.action.start
+            : step.frame) < s.end
+      )
     : 0;
+  sceneNumber.value = Math.max(1, sceneIndex + 1);
+  locating.value = scene;
+  changed.value = false;
   const row = props.desktop
     ? (items[isPicture ? sceneIndex : 0] ??
       root.querySelector<HTMLElement>('[data-time-scale]'))
@@ -175,7 +194,7 @@ function point(
     const box = row.getBoundingClientRect();
     const x = isPicture
       ? box.left
-      : box.left + (step.frame / TOTAL_FRAMES) * box.width;
+      : box.left + (step.frame / trackFrames.value) * box.width;
     if (x < visible.left || x > visible.right - 8)
       viewport.scrollLeft += x - visible.left - visible.width / 5;
   }
@@ -183,8 +202,8 @@ function point(
   if (!rect.width || !rect.height) return;
   const clip = viewport?.getBoundingClientRect() ?? bounds;
   const range = props.desktop && !isPicture && target !== '[data-sound-tools]';
-  const start = range ? step.action.start / TOTAL_FRAMES : 0;
-  const end = range ? step.action.end / TOTAL_FRAMES : 1;
+  const start = range ? step.action.start / trackFrames.value : 0;
+  const end = range ? step.action.end / trackFrames.value : 1;
   const left = Math.max(clip.left, rect.left + start * rect.width);
   const right = Math.min(clip.right, rect.left + end * rect.width);
   if (right <= left) return;
@@ -194,7 +213,7 @@ function point(
       ? left + Math.min((right - left) * 0.65, 128)
       : Math.max(left, right - 24)) - bounds.left;
   const y = rect.top - bounds.top + rect.height * (props.desktop ? 0.56 : 0.42);
-  cursor.value = { x, y, label, flip: x > bounds.width - 232 };
+  cursor.value = { x, y, label, flip: x > bounds.width - 234 };
   highlight.value = {
     left: left - bounds.left + 'px',
     top: rect.top - bounds.top + 'px',
@@ -242,13 +261,28 @@ watch(
     await pause(70);
     if (!alive()) return;
     const scene = scenes(base).find((s) => first.frame < s.end);
+    emit('inspect', first.frame);
+    await nextTick();
+    if (!alive()) return;
     point(workspace, first, 0, `${(scene?.index ?? 0) + 1}번 장면 확인`, true);
-    await pause(540);
-    for (const [i, step] of plan.steps.entries()) {
+    await pause(860);
+    // Keep long title/transition batches replayable without making the user
+    // watch 80 individual cues. Each stop shows the actual cumulative edit.
+    const count = Math.min(8, plan.steps.length);
+    for (let stopIndex = 0; stopIndex < count; stopIndex++) {
+      const i =
+        count === 1
+          ? 0
+          : Math.round((stopIndex * (plan.steps.length - 1)) / (count - 1));
+      const step = plan.steps[i]!;
       if (!alive()) return;
       index.value = i;
       initial = null;
-      if (i === 0 || step.action.start > 0 || step.action.end < TOTAL_FRAMES)
+      if (
+        i === 0 ||
+        step.action.start > 0 ||
+        step.action.end < trackFrames.value
+      )
         emit('inspect', step.frame);
       await nextTick();
       if (!alive()) return;
@@ -257,7 +291,7 @@ watch(
           ? parseInt(step.before, 10)
           : null;
       point(workspace, step, i, step.title);
-      await pause(430);
+      await pause(555);
       if (!alive()) return;
       showing.value =
         i === plan.steps.length - 1
@@ -266,6 +300,7 @@ watch(
               base,
               plan.steps.slice(0, i + 1).map((s) => s.action)
             );
+      changed.value = true;
       if (cursor.value) {
         const level = meter.value !== null && step.action.kind === 'VOLUME';
         if (step.action.kind === 'VOLUME') meter.value = step.action.value;
@@ -276,7 +311,7 @@ watch(
             : step.title + ' · ' + step.after
         };
       }
-      await pause(plan.steps.length > 4 ? 500 : 790);
+      await pause(plan.steps.length > 4 ? 700 : 1190);
     }
     if (alive()) stop();
   }
@@ -287,8 +322,8 @@ defineExpose({ stop });
   <span
     v-if="running && plan"
     role="status"
-    class="truncate font-medium text-[#a3d5ff]"
-    :class="{ 'rounded-md bg-[#0c5bb2] px-2 py-1 !text-white': !desktop }"
+    class="truncate font-medium text-[#b5d8f8] tabular-nums"
+    :class="{ 'pl-1 !text-zinc-200': !desktop }"
   >
     {{ index + 1 }}/{{ plan.steps.length }} ·
     {{ !desktop && cursor?.label ? cursor.label : plan.steps[index]?.title }}
@@ -333,53 +368,18 @@ defineExpose({ stop });
     }}
   </button>
   <Teleport v-if="cursor && host" :to="host.closest('[data-edit-workspace]')!">
-    <div
-      aria-hidden="true"
-      data-edit-guide
-      class="pointer-events-none absolute inset-0 z-50 overflow-hidden select-none"
-    >
-      <div
-        v-if="highlight"
-        :style="highlight"
-        class="absolute rounded-md border-2 border-[#71c8ff] bg-sky-400/20 shadow-[0_0_18px_#379bff60] transition-all duration-300 ease-in-out"
-      >
-        <div
-          v-if="meter !== null"
-          data-edit-level
-          class="absolute inset-x-1 bottom-0.5 h-1 rounded-full bg-slate-950/60"
-        >
-          <div
-            :style="{ transform: 'scaleX(' + meter / 100 + ')' }"
-            class="h-full origin-left rounded-full bg-cyan-200 transition-transform duration-500 ease-out"
-          />
-        </div>
-      </div>
-      <div
-        class="absolute left-0 top-0 transition-transform duration-[410ms] ease-[cubic-bezier(.25,.7,.23,1)]"
-        :style="{
-          transform: 'translate3d(' + cursor.x + 'px,' + cursor.y + 'px,0)'
-        }"
-      >
-        <span
-          class="absolute -left-2 -top-2 size-4 rounded-full bg-sky-200/55 motion-safe:animate-ping"
-        />
-        <MousePointer2
-          :size="27"
-          :stroke-width="1.7"
-          fill="#1476e0"
-          class="-translate-x-[4px] -translate-y-[4px] text-white drop-shadow-md"
-        />
-        <span
-          v-if="desktop && cursor.label"
-          :class="cursor.flip ? 'right-7' : 'left-4'"
-          class="absolute bottom-8 flex max-w-[204px] items-center gap-1.5 rounded-lg border border-sky-200/40 bg-[#0c5bb2] px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-white shadow-md"
-        >
-          <span class="shrink-0 text-blue-100"
-            >{{ index + 1 }}/{{ plan?.steps.length }}</span
-          >
-          <span class="truncate">{{ cursor.label }}</span>
-        </span>
-      </div>
-    </div>
+    <StudioEditEffects
+      v-if="plan?.steps[index]"
+      :cursor="cursor"
+      :highlight="highlight"
+      :desktop="desktop"
+      :scene="sceneNumber"
+      :locating="locating"
+      :step="plan.steps[index]!"
+      :index="index"
+      :count="plan.steps.length"
+      :changed="changed"
+      :meter="meter"
+    />
   </Teleport>
 </template>

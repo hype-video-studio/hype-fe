@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { provideEditorClock } from '~/composables/editor/useEditorClock';
+
 import { useEditPreview } from '~/composables/editor/useEditPreview';
 import type { Control } from '~/utils/editor/assistant/language';
 import StudioEditChat from './StudioEditChat.vue';
@@ -22,7 +24,7 @@ import {
 import Cell from '~/components/grid/Cell.vue';
 import Grid from '~/components/grid/Grid.vue';
 import Gridline from '~/components/grid/Gridline.vue';
-import { TOTAL_SECONDS, timecode, type Script } from '#shared/studio';
+import { timecode, type Script } from '#shared/studio';
 import MobileStudioNav, { type MobileTool } from './MobileStudioNav.vue';
 import StudioScript from '~/components/editor/StudioScript.vue';
 import type { ScriptDraft } from '#shared/studio';
@@ -37,8 +39,8 @@ import { isAudioFile } from '~/utils/mediaUpload';
 import { useStoryboardDraft } from '~/composables/editor/useStoryboardDraft';
 import { useEditorShortcuts } from '~/composables/editor/useEditorShortcuts';
 import { useTimelineDrag } from '~/composables/editor/useTimelineDrag';
-import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
-import { timelineScriptSegments } from '#shared/studio-timeline';
+import { EDITOR_FPS as fps } from '#shared/studio-audio';
+import { sceneScript, timelineScriptSegments } from '#shared/studio-timeline';
 import { frameTimecode } from '~/utils/editor/frameTimecode';
 import { action } from '~/utils/editor/studioStyles';
 import { useStudioVersions } from '~/composables/editor/useStudioVersions';
@@ -54,7 +56,8 @@ import StudioSourceAudio from './StudioSourceAudio.vue';
 import StudioStoryboardTracks from './StudioStoryboardTracks.vue';
 import StudioMediaPane from './StudioMediaPane.vue';
 import StudioExportActions from './StudioExportActions.vue';
-const props = defineProps<StudioEditorProps>();
+const props = defineProps<StudioEditorProps & { initialSourceTime?: number }>();
+const emit = defineEmits<{ historyReady: [target: HTMLElement] }>();
 const panel =
   'flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl bg-(--edit-panel)';
 
@@ -96,7 +99,10 @@ const saveError = shallowRef('');
 
 const notice = shallowRef('');
 
-const audioEditor = useAudioEditor(() => props.url);
+const audioEditor = useAudioEditor(
+  () => props.url,
+  () => trackFrames.value
+);
 const detail = computed(
   () => props.view.production === true && props.view.status === 'COMPLETE'
 );
@@ -183,6 +189,10 @@ const active = computed(() => {
 });
 
 const pictureTimeline = usePictureTimeline(() => timelineEndpoint.value);
+
+const displayScript = computed(() =>
+  sceneScript(props.script, pictureTimeline.view?.sourceCuts)
+);
 const showChat = computed(
   () =>
     detail.value &&
@@ -202,6 +212,9 @@ const {
   playbackPicture,
   playbackAudio
 } = useEditPreview(pictureTimeline, audioEditor, showReview);
+const { frames: trackFrames, seconds: trackSeconds } = provideEditorClock(
+  () => playbackPicture.draft
+);
 const reviewing = computed(() => showReview.value && !!proposal.value);
 watch([timelineEndpoint, detail], () => {
   proposal.value = null;
@@ -232,6 +245,20 @@ const {
   stopPlayback,
   togglePlayback
 } = playback;
+
+// Keep the watched source frame, including when a saved edit changes its position.
+const entryTime = props.initialSourceTime;
+if (entryTime && detail.value) {
+  seek(entryTime);
+  watch(
+    () => pictureTimeline.view,
+    () => {
+      if (!playing.value && Math.abs(time.value - entryTime) < 1 / fps)
+        seekSource(entryTime);
+    },
+    { once: true, flush: 'post' }
+  );
+}
 
 const { sourceStill, strip } = usePictureStills(
   () => timelineEndpoint.value,
@@ -352,15 +379,17 @@ const scriptSegments = computed(() => {
   if (
     !clips?.length ||
     !sources ||
-    sources.length !== cuts.value.length ||
+    sources.length !== displayScript.value?.cuts.length ||
     props.view.scriptEditable ||
-    (!pictureTimeline.reordered && clips.length === sources.length)
+    (!pictureTimeline.reordered &&
+      clips.length === sources.length &&
+      sources[0]?.scriptIndex == null)
   )
     return undefined;
   return timelineScriptSegments(clips, sources);
 });
 const activeSegment = computed(() => {
-  const frame = Math.min(audioFrame.value, TOTAL_FRAMES - 1);
+  const frame = Math.min(audioFrame.value, trackFrames.value - 1);
   return scriptSegments.value?.findIndex(
     (segment) => segment.startFrame <= frame && frame < segment.endFrame
   );
@@ -389,6 +418,15 @@ function editScriptCaption(index: number) {
   editDraft({ kind: 'cut', values: cut, revision: props.view.scriptRevision });
 }
 
+const currentCue = computed(() =>
+  (
+    proposedCaptions.value ??
+    (captionsEnabled.value ? captionPreview.value : [])
+  ).find(
+    (cue) =>
+      cue.startFrame <= audioFrame.value && audioFrame.value < cue.endFrame
+  )
+);
 const caption = computed(() => {
   if (previewScript.value) {
     const cut = cuts.value[previewPhoto.value];
@@ -397,13 +435,7 @@ const caption = computed(() => {
       ? edit.values.title
       : cut?.title;
   }
-  return (
-    proposedCaptions.value ??
-    (captionsEnabled.value ? captionPreview.value : [])
-  ).find(
-    (cue) =>
-      cue.startFrame <= audioFrame.value && audioFrame.value < cue.endFrame
-  )?.text;
+  return currentCue.value?.text;
 });
 
 const draggingTimelineMedia = shallowRef(false);
@@ -413,7 +445,7 @@ const snapTargets = computed(() => [
     ? pictureTimeline.positions.map(({ startFrame }) => startFrame)
     : cuts.value.map((cut) => Math.round(previewTime(cut.startSecond) * fps))),
   ...(pictureTimeline.draft?.markers.map((marker) => marker.frame) ?? []),
-  TOTAL_FRAMES
+  trackFrames.value
 ]);
 
 function switchMobileTool(tool: MobileTool) {
@@ -599,7 +631,7 @@ useEditorShortcuts(fps, {
   move: stepFrames,
   jump(end) {
     stopPlayback();
-    seek(end ? TOTAL_SECONDS : 0);
+    seek(end ? trackSeconds.value : 0);
   },
   history(redo) {
     if (timelineBusy.value) return;
@@ -678,6 +710,8 @@ async function dropMediaFiles(event: DragEvent) {
   <section
     data-edit-workspace
     :data-production-studio="detail ? '' : undefined"
+    :data-filmstrip="strip"
+    :style="strip ? { '--filmstrip': 'url(' + strip + ')' } : undefined"
     :data-mobile-tool="desktop ? undefined : mobileTool"
     :data-mobile-cell="desktop ? undefined : mobileCell"
     :data-script-edit="draft?.kind"
@@ -754,7 +788,7 @@ async function dropMediaFiles(event: DragEvent) {
       <input
         type="range"
         min="0"
-        :max="TOTAL_SECONDS"
+        :max="trackSeconds"
         :step="1 / fps"
         :value="time"
         :disabled="!canPreview"
@@ -763,7 +797,11 @@ async function dropMediaFiles(event: DragEvent) {
         @input="seek(($event.currentTarget as HTMLInputElement).valueAsNumber)"
         class="h-8 min-w-10 flex-1 accent-blue-400"
       />
-      <span class="text-zinc-300 tabular-nums">00:30</span>
+      <span
+        class="text-zinc-300 tabular-nums"
+        :title="frameTimecode(trackSeconds)"
+        >{{ timecode(Math.floor(trackSeconds)) }}</span
+      >
       <button
         v-if="
           !reviewing &&
@@ -816,6 +854,7 @@ async function dropMediaFiles(event: DragEvent) {
         @drop="dropMediaFiles"
         ><StudioMediaPane
           :project="props"
+          :scene-script="displayScript"
           :generation="generation"
           :timeline="timeline"
           :playback="playback"
@@ -893,6 +932,7 @@ async function dropMediaFiles(event: DragEvent) {
           :timeline="timeline"
           :playback="playback"
           :desktop="desktop"
+          @history-ready="emit('historyReady', $event)"
           v-model:proposal="proposal"
           v-model:before="before"
           @tool="chatTool"
@@ -988,11 +1028,11 @@ async function dropMediaFiles(event: DragEvent) {
             변경한 순서로 미리 보는 중이에요.
           </p>
           <StudioScript
-            v-if="script && !conflicts.length"
+            v-if="displayScript && !conflicts.length"
             :order="storyboardDirty ? storyboardOrder : undefined"
             ref="scriptPanel"
             :studio-url="url"
-            :script="script"
+            :script="displayScript"
             :direction="view.selection?.direction"
             :segments="scriptSegments"
             :active="activeSegment ?? active"
@@ -1115,6 +1155,7 @@ async function dropMediaFiles(event: DragEvent) {
           :preparing="preparing"
           :caption-tools="captionTools"
           :caption="caption"
+          :caption-style="currentCue?.style"
           :has-captions="captionTrack.length > 0"
           v-model:caption-visible="captionVisible"
           v-model:guides="guides"
@@ -1132,6 +1173,7 @@ async function dropMediaFiles(event: DragEvent) {
         :class="panel"
         ><StudioTimelinePane
           ref="timelinePanel"
+          :preview="reviewing && !before ? proposal : null"
           :production="detail"
           :reviewing="reviewing"
           :timeline="timeline"
@@ -1175,6 +1217,7 @@ async function dropMediaFiles(event: DragEvent) {
               :disabled="desktop || mobileTool !== 'audio' || !mobileMusic"
             >
               <StudioAudioLane
+                :preview="reviewing && !before ? proposal?.audio : undefined"
                 :busy="timelineBusy"
                 :shared-toolbar="Boolean(pictureTimeline.view)"
                 :media-visible="showAudioMedia"

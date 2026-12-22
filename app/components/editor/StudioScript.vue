@@ -165,6 +165,8 @@ function finishEdit() {
   void props.onSave(next, draft.revision);
 }
 function displayTime(frame: number) {
+  if (props.segments && !props.editable)
+    return Number((frame / EDITOR_FPS).toFixed(2)) + '초';
   const code = timecode(Math.floor(frame / EDITOR_FPS));
   return frame % EDITOR_FPS
     ? code + ':' + String(frame % EDITOR_FPS).padStart(2, '0')

@@ -160,7 +160,11 @@ export function studioEditorHref(id: string) {
 }
 
 export function timecode(seconds: number) {
-  return '00:' + String(seconds).padStart(2, '0');
+  return (
+    String(Math.floor(seconds / 60)).padStart(2, '0') +
+    ':' +
+    String(seconds % 60).padStart(2, '0')
+  );
 }
 
 export type ScriptDraft =

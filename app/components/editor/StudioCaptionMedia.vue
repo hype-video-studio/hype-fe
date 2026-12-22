@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useEditorClock } from '~/composables/editor/useEditorClock';
+
 import DeviceSpeech from '~/components/device/DeviceSpeech.vue';
 import type { SoundSource } from '~/utils/device/audio';
 import { computed, ref, nextTick, watchPostEffect } from 'vue';
@@ -11,6 +13,7 @@ import {
   type CaptionCue
 } from '#shared/studio-timeline';
 
+const { frames: trackFrames, seconds: trackSeconds } = useEditorClock();
 const props = defineProps<{
   cues: CaptionCue[];
   custom: boolean;
@@ -42,7 +45,9 @@ const showImport = ref(false);
 const button =
   'min-h-8 cursor-pointer rounded border border-(--edit-separator) px-2 text-xs hover:bg-white/10 focus-visible:outline-(--edit-accent) disabled:opacity-40';
 const seconds = (frame: number) => Number((frame / EDITOR_FPS).toFixed(3));
-const insertion = computed(() => insertionAt(props.cues, props.frame));
+const insertion = computed(() =>
+  insertionAt(props.cues, props.frame, trackFrames.value)
+);
 const alert = ref<HTMLParagraphElement>();
 watchPostEffect(() => {
   if (props.placementError && draft.value) alert.value?.focus();
@@ -120,7 +125,7 @@ async function importFile(event: Event) {
     if (!/\.(vtt|srt)$/i.test(file.name) || file.size > 128_000) {
       throw Error('128KB 이하의 SRT 또는 VTT 파일을 선택해 주세요.');
     }
-    emit('change', parseCaptionFile(await file.text()));
+    emit('change', parseCaptionFile(await file.text(), trackFrames.value));
     showImport.value = false;
   } catch (cause) {
     error.value = (cause as Error).message;
@@ -268,7 +273,7 @@ async function importFile(event: Event) {
             v-model.number="draft.start"
             type="number"
             min="0"
-            max="30"
+            :max="trackSeconds"
             step="any"
             required
             class="w-20 rounded border border-(--edit-separator) bg-black/20 p-1"
@@ -279,7 +284,7 @@ async function importFile(event: Event) {
             v-model.number="draft.end"
             type="number"
             min="0"
-            max="30"
+            :max="trackSeconds"
             step="any"
             required
             class="w-20 rounded border border-(--edit-separator) bg-black/20 p-1"

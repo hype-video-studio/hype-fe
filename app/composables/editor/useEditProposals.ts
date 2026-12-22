@@ -23,7 +23,12 @@ export function useEditProposals(
     timelineBusy
   } = timeline;
   const { audioFrame, stopPlayback, seek } = player;
-  const frame = computed(() => Math.min(TOTAL_FRAMES - 1, audioFrame.value));
+  const frame = computed(() =>
+    Math.min(
+      (picture.draft?.durationFrames ?? TOTAL_FRAMES) - 1,
+      audioFrame.value
+    )
+  );
   const blocked = computed(() => {
     if (picture.conflict || audio.conflict)
       return '다른 창에서도 편집 중이에요. 타임라인에서 변경 내용을 먼저 확인해 주세요.';
@@ -101,6 +106,9 @@ export function useEditProposals(
       actions.some((a) =>
         [
           'SONG',
+          'MIX',
+          'REMOVE_RANGE',
+          'RETIME',
           'VOLUME',
           'MUTE',
           'MUSIC_IN',
@@ -193,11 +201,7 @@ export function useEditProposals(
     if (videoChanged) {
       captions.captionForm.value = null;
       picture.edit(plan.picture, group);
-      if (
-        plan.steps.some(
-          (s) => s.action.kind === 'CAPTION' || s.action.kind === 'CAPTIONS'
-        )
-      )
+      if (plan.steps.some((s) => s.action.kind.includes('CAPTION')))
         captions.captionVisible.value = true;
     }
     if (audioChanged) audio.edit(plan.audio, group);

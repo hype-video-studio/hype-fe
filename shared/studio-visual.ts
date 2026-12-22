@@ -78,7 +78,8 @@ export function placeVisual(
   id: string,
   layer: VisualLayer,
   startFrame: number,
-  durationFrames = 3 * EDITOR_FPS
+  durationFrames = 3 * EDITOR_FPS,
+  timelineFrames = TOTAL_FRAMES
 ): VisualClip {
   return {
     id,
@@ -92,7 +93,7 @@ export function placeVisual(
     durationFrames: Math.min(
       durationFrames,
       asset.durationFrames,
-      TOTAL_FRAMES - startFrame
+      timelineFrames - startFrame
     )
   };
 }
@@ -100,7 +101,8 @@ export function placeVisual(
 export function fitVisuals(
   clips: VisualClip[],
   clip: VisualClip,
-  asset: VisualAsset
+  asset: VisualAsset,
+  timelineFrames = TOTAL_FRAMES
 ) {
   const others = clips.filter((item) => item.id !== clip.id);
   if (
@@ -113,7 +115,7 @@ export function fitVisuals(
     clip.sourceInFrame < 0 ||
     (asset.kind === 'PHOTO' && clip.sourceInFrame !== 0) ||
     clip.durationFrames < 1 ||
-    clip.startFrame + clip.durationFrames > TOTAL_FRAMES ||
+    clip.startFrame + clip.durationFrames > timelineFrames ||
     clip.sourceInFrame + clip.durationFrames > asset.durationFrames ||
     others.some(
       (item) =>
@@ -130,7 +132,10 @@ export function fitVisuals(
   );
 }
 
-export function visualDropFrame(event: DragEvent) {
+export function visualDropFrame(
+  event: DragEvent,
+  timelineFrames = TOTAL_FRAMES
+) {
   const { left, width } = (
     event.currentTarget as HTMLElement
   ).getBoundingClientRect();
@@ -138,8 +143,8 @@ export function visualDropFrame(event: DragEvent) {
   return Math.max(
     0,
     Math.min(
-      TOTAL_FRAMES - 1,
-      Math.floor(((event.clientX - left) * TOTAL_FRAMES) / width)
+      timelineFrames - 1,
+      Math.floor(((event.clientX - left) * timelineFrames) / width)
     )
   );
 }

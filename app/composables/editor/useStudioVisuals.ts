@@ -70,7 +70,12 @@ export function useStudioVisuals(
     if (timelineBusy.value || pictureTimeline.conflict) return;
     const asset = visualMedia.assets.find((item) => item.id === clip.assetId);
     if (!asset) return;
-    const next = fitVisuals(visualClips.value, clip, asset);
+    const next = fitVisuals(
+      visualClips.value,
+      clip,
+      asset,
+      pictureTimeline.draft?.durationFrames
+    );
     if (!next) {
       visualError.value =
         '다른 미디어와 겹치지 않도록 위치를 조정하고 영상과 원본 길이를 확인해 주세요. 배치는 8개까지 할 수 있어요.';
@@ -84,7 +89,10 @@ export function useStudioVisuals(
   function placeVisualAsset(id: string, layer: VisualLayer, frame?: number) {
     const asset = visualMedia.assets.find((item) => item.id === id);
     if (!asset) return;
-    const anchor = Math.min(TOTAL_FRAMES - 1, frame ?? audioFrame.value);
+    const anchor = Math.min(
+      (pictureTimeline.draft?.durationFrames ?? TOTAL_FRAMES) - 1,
+      frame ?? audioFrame.value
+    );
     const position =
       frame === undefined
         ? (pictureTimeline.positions.find(
@@ -96,7 +104,14 @@ export function useStudioVisuals(
     const duration =
       layer === 'REPLACEMENT' && position ? position.endFrame - start : fps * 3;
     updateVisual(
-      placeVisual(asset, crypto.randomUUID(), layer, start, duration)
+      placeVisual(
+        asset,
+        crypto.randomUUID(),
+        layer,
+        start,
+        duration,
+        pictureTimeline.draft?.durationFrames
+      )
     );
   }
 

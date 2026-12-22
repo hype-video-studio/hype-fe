@@ -6,6 +6,7 @@ import {
   followsSource,
   picturePositions,
   pictureNeedsRender,
+  restoreSceneCuts,
   samePictureEdit,
   type PictureArrangement,
   type PictureTimelineView
@@ -41,7 +42,9 @@ export function usePictureTimeline(endpoint: () => string | null) {
   const needsRender = computed(() =>
     Boolean(
       draft.value &&
-      (draft.value.visuals?.length || pictureNeedsRender(draft.value.clips))
+      (draft.value.visuals?.length ||
+        (draft.value.canvas && draft.value.canvas !== 'PORTRAIT') ||
+        pictureNeedsRender(draft.value.clips))
     )
   );
   let currentRequest: AbortSignal;
@@ -90,8 +93,12 @@ export function usePictureTimeline(endpoint: () => string | null) {
           .then((data) => {
             if (request.signal.aborted) return;
             view.value = data;
-            saved.value = data?.arrangement ?? null;
-            const local = data ? readDraft(url, data.sourceCuts.length) : null;
+            saved.value = data
+              ? restoreSceneCuts(data, data.arrangement)
+              : null;
+            const stored = data ? readDraft(url, data.sourceCuts.length) : null;
+            const local =
+              data && stored ? restoreSceneCuts(data, stored) : null;
             const recovered =
               local && !samePictureEdit(local, saved.value) ? local : null;
             draft.value = recovered ?? saved.value;
@@ -118,7 +125,13 @@ export function usePictureTimeline(endpoint: () => string | null) {
     changes: Partial<
       Pick<
         PictureArrangement,
-        'clips' | 'markers' | 'captions' | 'captionsEnabled' | 'visuals'
+        | 'clips'
+        | 'markers'
+        | 'captions'
+        | 'captionsEnabled'
+        | 'visuals'
+        | 'canvas'
+        | 'durationFrames'
       >
     >,
     group?: symbol

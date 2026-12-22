@@ -1,6 +1,6 @@
 import { editAction, type EditAction } from '#shared/edit-assistant';
 import { EDITOR_FPS as fps, endFrame } from '#shared/studio-audio';
-import { cues, overlaps, scenes, whole, type EditContext } from './context';
+import { cues, overlaps, scenes, wholeFor, type EditContext } from './context';
 
 // A first edit can use the project's own writing. No speech or scene recognition is implied.
 function titles(ctx: EditContext, opening: boolean) {
@@ -23,8 +23,6 @@ function titles(ctx: EditContext, opening: boolean) {
       continue;
     result.push(editAction('CAPTION', range, null, text));
   }
-  if (result.length > 8)
-    throw Error('한 번에 8개까지 제안할 수 있어요. 장면을 나눠서 알려 주세요.');
   return result;
 }
 
@@ -45,7 +43,9 @@ function softenEdges(ctx: EditContext) {
     last.end - last.start > fps * 2 + (closing.fadeInFrames ?? 0)
   )
     actions.push(editAction('FADE_OUT', last, fps));
-  const ending = ctx.audio.clips.filter((c) => endFrame(c) === whole.end);
+  const ending = ctx.audio.clips.filter(
+    (c) => endFrame(c) === wholeFor(ctx).end
+  );
   const song = ending[0];
   if (
     song &&
@@ -58,7 +58,7 @@ function softenEdges(ctx: EditContext) {
     actions.push(
       editAction(
         'MUSIC_OUT',
-        { start: song.startFrame, end: whole.end },
+        { start: song.startFrame, end: wholeFor(ctx).end },
         2 * fps
       )
     );

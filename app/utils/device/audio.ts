@@ -1,4 +1,8 @@
-import { EDITOR_FPS, TOTAL_FRAMES } from '#shared/studio-audio';
+import {
+  EDITOR_FPS,
+  MAX_EDIT_FRAMES,
+  TOTAL_FRAMES
+} from '#shared/studio-audio';
 
 export const SPEECH_RATE = 16000;
 const sampleAt = (frame: number) =>
@@ -12,17 +16,23 @@ export type SoundSource = {
   label: string;
   url: string;
   spans: SoundSpan[];
+  prepare?: () => Promise<string | null>;
+  signature?: string | null;
 };
 
 // Conform trimmed/repeated source segments to the same frames as the editor.
 // Overlapping copies of the same recording are mixed, never concatenated.
-export function conformAudio(channels: Float32Array[], spans: SoundSpan[]) {
-  const max = sampleAt(TOTAL_FRAMES);
+export function conformAudio(
+  channels: Float32Array[],
+  spans: SoundSpan[],
+  frames = TOTAL_FRAMES
+) {
+  const max = sampleAt(Math.min(frames, MAX_EDIT_FRAMES));
   const length = channels[0]?.length ?? 0;
   if (!length) throw Error('오디오 트랙이 없어요.');
   const placements = spans.length
     ? spans
-    : [{ startFrame: 0, sourceInFrame: 0, durationFrames: TOTAL_FRAMES }];
+    : [{ startFrame: 0, sourceInFrame: 0, durationFrames: frames }];
   const out = new Float32Array(max);
   let end = 0;
   for (const span of placements) {
@@ -85,14 +95,19 @@ function duration(blob: Blob, signal: AbortSignal) {
 
 export async function decodeSpeech(
   source: File | SoundSource,
-  signal: AbortSignal
+  signal: AbortSignal,
+  frames = TOTAL_FRAMES
 ) {
   const maxBytes = 96 * 1024 * 1024;
   let blob: Blob;
   let spans: SoundSpan[] = [];
   if (source instanceof File) blob = source;
   else {
-    const url = new URL(source.url, location.href);
+    const path = source.prepare ? await source.prepare() : source.url;
+    signal.throwIfAborted();
+    if (!path)
+      throw Error('속도가 바뀐 영상을 미리 재생한 뒤 다시 시도해 주세요.');
+    const url = new URL(path, location.href);
     if (url.origin !== location.origin)
       throw Error('현재 작업실의 소리만 불러올 수 있어요.');
     const response = await fetch(url, {
@@ -110,7 +125,7 @@ export async function decodeSpeech(
       throw Error('96MB 이내의 파일로 시도해 주세요.');
     }
     blob = await response.blob();
-    spans = source.spans;
+    spans = source.prepare ? [] : source.spans;
   }
   signal.throwIfAborted();
   if (!blob.size || blob.size > maxBytes)
@@ -132,7 +147,7 @@ export async function decodeSpeech(
   const channels = Array.from({ length: decoded.numberOfChannels }, (_, i) =>
     decoded.getChannelData(i)
   );
-  return conformAudio(channels, spans);
+  return conformAudio(channels, spans, frames);
 }
 
 export function waveFile(

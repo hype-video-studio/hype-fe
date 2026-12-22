@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useEditorClock } from '~/composables/editor/useEditorClock';
+
 import { hasVisualDrag, visualDropFrame } from '#shared/studio-visual';
 import { useTimelineCutDrag } from '~/composables/editor/useTimelineDrag';
 import { Bookmark, Scissors, SlidersHorizontal, X } from '@lucide/vue';
@@ -11,10 +13,14 @@ import {
   watch
 } from 'vue';
 import type { PictureTimeline } from '~/composables/editor/usePictureTimeline';
-import { EDITOR_FPS, TOTAL_FRAMES } from '#shared/studio-audio';
+import {
+  EDITOR_FPS,
+  TOTAL_FRAMES as ORIGINAL_LENGTH
+} from '#shared/studio-audio';
 import {
   MAX_PICTURE_CLIPS,
   MAX_PICTURE_FADE_FRAMES,
+  clipFrames,
   type PictureClip,
   MAX_TIMELINE_MARKERS,
   movePicture,
@@ -27,6 +33,7 @@ import {
   splitPicture
 } from '#shared/studio-timeline';
 
+const { frames: trackFrames } = useEditorClock();
 const props = defineProps<{
   timeline: PictureTimeline;
   production?: boolean;
@@ -55,10 +62,10 @@ function backdrop(clip: PictureClip) {
   // CSS positions are relative to the unused width of the sheet. Cropping by
   // source frames keeps thumbnails aligned after cuts, trims and reordering.
   const length = clip.sourceOutFrame - clip.sourceInFrame;
-  const unused = TOTAL_FRAMES - length;
+  const unused = ORIGINAL_LENGTH - length;
   return {
     backgroundImage: `url(${props.strip})`,
-    backgroundSize: `${(TOTAL_FRAMES / length) * 100}% 100%`,
+    backgroundSize: `${(ORIGINAL_LENGTH / length) * 100}% 100%`,
     backgroundPosition: `${unused > 0 ? (clip.sourceInFrame / unused) * 100 : 0}% 50%`,
     backgroundRepeat: 'no-repeat'
   };
@@ -129,7 +136,11 @@ const canRoll = computed(() => {
   const first = clips.value[selectedIndex.value];
   const second = clips.value[selectedIndex.value + 1];
   return Boolean(
-    first && second && first.sourceOutFrame === second.sourceInFrame
+    first &&
+    second &&
+    !first.playFrames &&
+    !second.playFrames &&
+    first.sourceOutFrame === second.sourceInFrame
   );
 });
 const sceneSuggestion = computed(() => {
@@ -220,7 +231,7 @@ function locateSlot(event: DragEvent) {
     event.currentTarget as HTMLElement
   ).getBoundingClientRect();
   if (width <= 0) return;
-  const at = ((event.clientX - left) * TOTAL_FRAMES) / width;
+  const at = ((event.clientX - left) * trackFrames.value) / width;
   const before = props.timeline.positions.findIndex(
     ({ startFrame, endFrame }) => at < (startFrame + endFrame) / 2
   );
@@ -232,7 +243,7 @@ function allowVisualDrop(event: DragEvent) {
 }
 function dropVisual(event: DragEvent) {
   if (disabled.value || !hasVisualDrag(event)) return;
-  const frame = visualDropFrame(event);
+  const frame = visualDropFrame(event, trackFrames.value);
   if (frame === null) return;
   event.preventDefault();
   emit('visualDrop', event, frame);
@@ -311,7 +322,7 @@ function fadeCapacity(
     direction === 'fadeInFrames' ? clip.fadeOutFrames : clip.fadeInFrames;
   return Math.min(
     MAX_PICTURE_FADE_FRAMES,
-    clip.sourceOutFrame - clip.sourceInFrame - 1 - (opposite ?? 0)
+    clipFrames(clip) - 1 - (opposite ?? 0)
   );
 }
 function changeFade(
@@ -421,7 +432,7 @@ function removeMarker() {
         :aria-label="`${displayFrame(marker.frame)} 마커 · ${marker.label}`"
         :title="marker.label"
         class="absolute top-0 grid h-5 -translate-x-1/2 place-items-center px-1 text-(--edit-accent) focus-visible:outline-(--edit-accent)"
-        :style="{ left: `${(marker.frame / TOTAL_FRAMES) * 100}%` }"
+        :style="{ left: `${(marker.frame / trackFrames) * 100}%` }"
         @click="emit('seek', marker.frame)"
       >
         <Bookmark :size="12" fill="currentColor" aria-hidden="true" />
@@ -476,7 +487,7 @@ function removeMarker() {
           aria-hidden="true"
           class="pointer-events-none absolute -inset-y-0.5 z-10 w-0.5 -translate-x-1/2 bg-(--edit-accent)"
           :style="{
-            left: `${((timeline.positions[slot]?.startFrame ?? TOTAL_FRAMES) / TOTAL_FRAMES) * 100}%`
+            left: `${((timeline.positions[slot]?.startFrame ?? trackFrames) / trackFrames) * 100}%`
           }"
         />
       </ol>

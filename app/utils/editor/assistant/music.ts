@@ -8,12 +8,24 @@ import type { EditAction, FrameRange } from '#shared/edit-assistant';
 import { overlaps, seconds, type EditContext } from './context';
 
 export function musicTargets(
-  { audio, selectedAudio }: EditContext,
-  range: FrameRange
+  { audio, selectedAudio, media }: EditContext,
+  range: FrameRange,
+  voiceOnly = false
 ) {
-  const hits = audio.clips.filter((c) =>
-    overlaps({ start: c.startFrame, end: endFrame(c) }, range)
+  const voices = new Set(
+    media
+      .filter((m) => /^내레이션 · (여성|남성) [1-5]\.wav$/.test(m.name))
+      .map((m) => m.id)
   );
+  const hits = audio.clips.filter(
+    (c) =>
+      voices.has(c.mediaId) === voiceOnly &&
+      overlaps({ start: c.startFrame, end: endFrame(c) }, range)
+  );
+  if (!hits.length && voiceOnly)
+    throw Error(
+      '이 구간에 만든 내레이션이 없어요. 자막이나 장면 제목으로 먼저 내레이션을 만들어 주세요.'
+    );
   if (!hits.length)
     throw Error(
       audio.clips.length
@@ -56,12 +68,12 @@ function splitAt(clip: AudioClip, frame: number, id: () => string) {
 
 export function editMusic(
   context: EditContext,
-  action: EditAction,
+  action: EditAction & { voiceOnly?: boolean },
   id: () => string
 ) {
   const { kind, start, end, value } = action;
   const { audio, media } = context;
-  const hits = musicTargets(context, action);
+  const hits = musicTargets(context, action, action.voiceOnly);
   const isVolume = kind === 'VOLUME',
     isMute = kind === 'MUTE';
   const max = isVolume ? 100 : isMute ? 1 : end - start;
@@ -123,7 +135,8 @@ export function editMusic(
         !canPlace(
           c,
           clips,
-          media.find((m) => m.id === c.mediaId)?.durationFrames ?? 0
+          media.find((m) => m.id === c.mediaId)?.durationFrames ?? 0,
+          context.picture.durationFrames
         )
     )
   )
@@ -144,7 +157,9 @@ export function editMusic(
         : '점점 작아지는 음악';
   return {
     audio: { ...audio, clips },
-    title,
+    title: action.voiceOnly
+      ? title.replace(/배경음악|음악/, '내레이션')
+      : title,
     before,
     after,
     track: audioTrack(hits[0]!)

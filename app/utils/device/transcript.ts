@@ -4,7 +4,61 @@ import {
   type CaptionCue
 } from '#shared/studio-timeline';
 import { SPEECH_RATE } from './audio';
-import type { Result } from './contract';
+import type { Result, TimedPhrase } from './contract';
+
+// Split long edits near a pause before each 30 s window ends. A missing
+// timestamp belongs to that window and must never cover the rest of a film.
+export async function transcribeWindows(
+  audio: Float32Array,
+  read: (
+    part: Float32Array
+  ) => Promise<{ text?: string; chunks?: TimedPhrase[] }>
+): Promise<Extract<Result, { kind: 'speech' }>> {
+  const phrases: TimedPhrase[] = [];
+  const text: string[] = [];
+  const window = SPEECH_RATE * 30,
+    stride = SPEECH_RATE / 20;
+  for (let start = 0; start < audio.length;) {
+    let end = Math.min(start + window, audio.length);
+    if (end < audio.length) {
+      let quiet = Infinity;
+      for (
+        let at = end - SPEECH_RATE;
+        at >= start + window - 5 * SPEECH_RATE;
+        at -= stride
+      ) {
+        let power = 0;
+        for (let i = at; i < at + stride; i++) power += audio[i]! ** 2;
+        if (power < quiet) {
+          quiet = power;
+          end = at + stride / 2;
+        }
+      }
+    }
+    const result = await read(audio.subarray(start, end));
+    if (result.text) text.push(result.text);
+    const chunks: TimedPhrase[] = result.chunks?.length
+      ? result.chunks
+      : result.text
+        ? [{ text: result.text, timestamp: [0, null] }]
+        : [];
+    const offset = start / SPEECH_RATE,
+      limit = end / SPEECH_RATE;
+    for (const [i, part] of chunks.entries()) {
+      const [from, to] = part.timestamp;
+      const finish = to ?? chunks[i + 1]?.timestamp[0];
+      phrases.push({
+        text: part.text,
+        timestamp: [
+          from === null ? (i === 0 ? offset : null) : offset + from,
+          finish == null ? limit : Math.min(limit, offset + finish)
+        ]
+      });
+    }
+    start = end;
+  }
+  return { kind: 'speech', text: text.join(' '), phrases };
+}
 
 export function voiceWindow(samples: Float32Array) {
   const window = SPEECH_RATE / 50;
@@ -63,12 +117,13 @@ function readable(startFrame: number, endFrame: number, text: string) {
 export function timedCaptions(
   result: Extract<Result, { kind: 'speech' }>,
   offset: number,
-  seconds: number
+  seconds: number,
+  frames = TOTAL_FRAMES
 ) {
   const phrases = result.phrases.length
     ? result.phrases
     : [{ text: result.text, timestamp: [0, seconds] }];
-  const limit = Math.min(TOTAL_FRAMES, Math.round((seconds + offset) * fps));
+  const limit = Math.min(frames, Math.round((seconds + offset) * fps));
   const start = Math.round(offset * fps);
   let cursor = start;
   const cues: CaptionCue[] = [];
@@ -94,7 +149,7 @@ export function timedCaptions(
     throw Error(
       '대사를 인식하지 못했어요. 언어를 확인하거나 말소리가 더 선명한 파일로 시도해 주세요.'
     );
-  return normalizeCaptionTrack(cues);
+  return normalizeCaptionTrack(cues, frames);
 }
 
 // Only suggest a spelling provided by this project. A one-syllable match

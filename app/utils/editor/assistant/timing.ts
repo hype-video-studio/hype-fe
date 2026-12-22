@@ -1,5 +1,5 @@
 import type { FrameRange } from '#shared/edit-assistant';
-import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
+import { EDITOR_FPS as fps } from '#shared/studio-audio';
 import { normalizeCaptionTrack, rollPicture } from '#shared/studio-timeline';
 import { insertionAt } from '~/utils/captionForm';
 import {
@@ -8,7 +8,7 @@ import {
   overlaps,
   scenes,
   seconds,
-  whole,
+  wholeFor,
   type EditContext
 } from './context';
 
@@ -35,28 +35,36 @@ export function timingRequest(
   }
   const subtitle = /자막|문구|캡션/.test(s);
   if (subtitle && /자동자막복원|원래자막으로|기본자막복원/.test(s))
-    return { kind: 'RESET_CAPTIONS', ...whole, delta: 0 };
+    return { kind: 'RESET_CAPTIONS', ...wholeFor(ctx), delta: 0 };
   if (subtitle && /분할|나눠|나누기|쪼개/.test(s))
     return { kind: 'SPLIT_CAPTION', ...at(point()), delta: 0 };
   const join = /경계|컷끝|장면끝|컷의끝|장면의끝/.test(s);
   if (!subtitle && !join) return;
   const earlier = /앞당|당겨|앞으로|빠르게|일찍|왼쪽|먼저/.test(s);
   const later = /뒤로|늦춰|늦게|오른쪽|미뤄|밀어/.test(s);
-  const amount = s.match(/(\d+(?:\.\d+)?|한|두|세)(초|프레임|칸)/);
+  // In “5초 자막을 1초 앞당겨” the first timestamp selects the cue.
+  const cueAt =
+    subtitle &&
+    s.match(/(\d+(?:\.\d+)?)초(?:에있는|에나오는|의|에)?(?:자막|문구|캡션)/);
+  const amount = (cueAt ? s.replace(cueAt[0], '') : s).match(
+    /(\d+(?:\.\d+)?|한|두|세)(초|프레임|칸)/
+  );
   if (earlier === later || !amount) return;
   const quantity =
     ({ 한: 1, 두: 2, 세: 3 } as Record<string, number>)[amount[1]!] ??
     Number(amount[1]);
   const delta =
     (earlier ? -1 : 1) * Math.round(quantity * (amount[2] === '초' ? fps : 1));
-  if (!delta || Math.abs(delta) >= TOTAL_FRAMES)
-    throw Error('1프레임 이상, 30초 미만으로 이동할 수 있어요.');
+  if (!delta || Math.abs(delta) >= wholeFor(ctx).end)
+    throw Error('1프레임 이상, 현재 영상 길이보다 짧게 이동할 수 있어요.');
   if (!subtitle) return { kind: 'ROLL', ...scene(), delta };
-  const range = /전체|전부|모든/.test(s)
-    ? whole
-    : /컷|장면|씬/.test(s)
-      ? scene()
-      : at(ctx.frame);
+  const range = cueAt
+    ? at(Math.round(Number(cueAt[1]) * fps))
+    : /전체|전부|모든/.test(s)
+      ? wholeFor(ctx)
+      : /컷|장면|씬/.test(s)
+        ? scene()
+        : at(ctx.frame);
   return { kind: 'SHIFT_CAPTION', ...range, delta };
 }
 
@@ -115,7 +123,7 @@ export function editTiming(ctx: EditContext, action: TimingEdit) {
     );
   }
   if (kind === 'SPLIT_CAPTION') {
-    const insert = insertionAt(track, start);
+    const insert = insertionAt(track, start, picture.durationFrames);
     if (insert?.kind !== 'split')
       throw Error('나눌 수 있는 자막 위로 재생 위치를 옮겨 주세요.');
     const { current, boundary } = insert;
@@ -131,7 +139,7 @@ export function editTiming(ctx: EditContext, action: TimingEdit) {
       '자막 나누기',
       track.length + '개',
       next.length + '개 · ' + seconds(boundary),
-      { captions: normalizeCaptionTrack(next) },
+      { captions: normalizeCaptionTrack(next, wholeFor(ctx).end) },
       boundary
     );
   }
@@ -152,7 +160,7 @@ export function editTiming(ctx: EditContext, action: TimingEdit) {
     '자막 ' + selected.length + '개 이동',
     seconds(first),
     seconds(first + delta),
-    { captions: normalizeCaptionTrack(shifted) },
+    { captions: normalizeCaptionTrack(shifted, wholeFor(ctx).end) },
     first + delta
   );
 }

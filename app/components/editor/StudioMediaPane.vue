@@ -26,6 +26,7 @@ import type { StudioVisuals } from '~/composables/editor/useStudioVisuals';
 import type { StudioPhotos } from '~/composables/editor/useStudioPhotos';
 import type { StudioGeneration } from '~/composables/editor/useStudioGeneration';
 const props = defineProps<{
+  sceneScript: StudioEditorProps['script'];
   project: Pick<
     StudioEditorProps,
     | 'url'
@@ -466,7 +467,7 @@ function dragVisualMedia(event: DragEvent, index: number) {
   </p>
   <StudioPictureMedia
     v-else-if="showPictureMedia"
-    :script="detail ? script : undefined"
+    :script="detail ? sceneScript : undefined"
     :frame="audioFrame"
     :timeline="pictureTimeline"
     :thumbnail="timelineThumbnail"

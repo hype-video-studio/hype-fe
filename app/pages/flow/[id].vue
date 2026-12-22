@@ -1,5 +1,5 @@
 <script setup lang="ts">
 import FlowPage from '~/components/flow/FlowPage.vue';
-const route = useRoute();
+defineProps<{ id: string; editing: boolean }>();
 </script>
-<template><FlowPage :id="String(route.params.id)" /></template>
+<template><FlowPage :id="id" :editing="editing" /></template>

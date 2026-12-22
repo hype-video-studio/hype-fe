@@ -88,8 +88,15 @@ export function photoMovieEstimate(score: boolean): TimeEstimate {
   };
 }
 
-export function exportEstimate(fhd: boolean): TimeEstimate {
-  return fhd ? { low: 10, high: 40 } : { low: 3, high: 15 };
+export function exportEstimate(
+  fhd: boolean,
+  durationSeconds = 30
+): TimeEstimate {
+  const ratio = Math.max(1, durationSeconds) / 30;
+  return {
+    low: Math.max(1, Math.ceil((fhd ? 10 : 3) * ratio)),
+    high: Math.max(3, Math.ceil((fhd ? 40 : 15) * ratio))
+  };
 }
 
 // Per-cut diffusion cost depends on the sampling profile, not the length of

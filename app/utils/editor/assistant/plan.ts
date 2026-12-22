@@ -5,6 +5,7 @@ import {
 } from '#shared/edit-assistant';
 import { TOTAL_FRAMES, sameAudioEdit } from '#shared/studio-audio';
 import {
+  MAX_PICTURE_CLIPS,
   MAX_PICTURE_FADE_FRAMES,
   MAX_TIMELINE_MARKERS,
   movePicture,
@@ -17,6 +18,7 @@ import { cues, seconds, type EditContext, type EditState } from './context';
 import { editMedia } from './media';
 import { editTiming } from './timing';
 import type { Operation } from './operation';
+import { applyAdvanced } from './advanced';
 import { editMusic } from './music';
 
 export type EditStep = {
@@ -36,7 +38,7 @@ function invalid(): never {
   );
 }
 
-function validate(action: EditAction) {
+function validate(action: EditAction, frames = TOTAL_FRAMES) {
   const { kind, start, end, value, text } = action;
   if (
     !editKinds.includes(kind) ||
@@ -44,14 +46,14 @@ function validate(action: EditAction) {
     !Number.isInteger(end) ||
     start < 0 ||
     start >= end ||
-    end > TOTAL_FRAMES
+    end > frames
   )
     invalid();
   if (['SEEK', 'MARKER', 'SPLIT'].includes(kind) && end !== start + 1)
     invalid();
   if (
     ['ORIGINAL', 'CAPTIONS'].includes(kind) &&
-    (start !== 0 || end !== TOTAL_FRAMES)
+    (start !== 0 || end !== frames)
   )
     invalid();
   if (
@@ -79,7 +81,7 @@ function validate(action: EditAction) {
 }
 
 // Decode the transport shape before creating proposals. Never dispatch a server-supplied method name.
-export function readSuggestion(data: unknown) {
+export function readSuggestion(data: unknown, frames = TOTAL_FRAMES) {
   if (
     !data ||
     typeof data !== 'object' ||
@@ -95,7 +97,7 @@ export function readSuggestion(data: unknown) {
     invalid();
   const actions: EditAction[] = data.actions.map((a) => {
     if (!a || typeof a !== 'object' || Object.keys(a).length !== 5) invalid();
-    validate(a);
+    validate(a, frames);
     return a;
   });
   return { actions, question: data.question };
@@ -118,21 +120,30 @@ function replaceText(
       ...(cue.endFrame > range.end ? [{ ...cue, startFrame: range.end }] : [])
     ];
   });
-  if (text) next.push({ startFrame: range.start, endFrame: range.end, text });
+  const style = cues(context).find(
+    (c) => c.startFrame < range.end && c.endFrame > range.start
+  )?.style;
+  if (text)
+    next.push({
+      startFrame: range.start,
+      endFrame: range.end,
+      text,
+      ...(style && { style })
+    });
   else if (!before.length) throw Error('이 구간에는 지울 자막이 없어요.');
   return {
     before: before.join(' / ') || '없음',
-    captions: normalizeCaptionTrack(next)
+    captions: normalizeCaptionTrack(next, context.picture.durationFrames)
   };
 }
 
 function perform(context: EditContext, action: Operation, id: () => string) {
+  if ('tool' in action) return applyAdvanced(context, action, id);
   if ('delta' in action) return editTiming(context, action);
   if (action.kind === 'VISUAL' || action.kind === 'SONG')
     return editMedia(context, action, id);
-  validate(action);
   const { picture, audio } = context;
-  const { kind, start, end, value, text } = action;
+  const { start, end } = action;
   const step = (
     title: string,
     before: string,
@@ -145,6 +156,26 @@ function perform(context: EditContext, action: Operation, id: () => string) {
     ...changes,
     step: { action, title, before, after, frame }
   });
+  if (action.kind === 'SWAP') {
+    const { first, last } = action;
+    const positions = picturePositions(picture.clips);
+    if (
+      first >= last ||
+      positions[first]?.startFrame !== start ||
+      positions[last]?.endFrame !== end
+    )
+      invalid();
+    const clips = picture.clips.slice();
+    [clips[first], clips[last]] = [clips[last]!, clips[first]!];
+    return step(
+      '장면 맞바꾸기 · 음악과 직접 쓴 자막 위치 유지',
+      first + 1 + '번 · ' + (last + 1) + '번',
+      last + 1 + '번 · ' + (first + 1) + '번',
+      { picture: { ...picture, clips } }
+    );
+  }
+  validate(action, picture.durationFrames);
+  const { kind, value, text } = action;
   switch (kind) {
     case 'VOLUME':
     case 'MUTE':
@@ -271,15 +302,31 @@ export function buildPlan(
   actions: Operation[],
   id = () => crypto.randomUUID()
 ): EditPlan {
+  // A local pass can add a title and both fades per clip, including a
+  // checkbox-selected subset. readSuggestion still caps remote batches at 8.
+  const other = actions.filter(
+    (a) => !['CAPTION', 'FADE_IN', 'FADE_OUT'].includes(a.kind)
+  );
+  if (other.length > 8 || actions.length - other.length > MAX_PICTURE_CLIPS * 3)
+    throw Error(
+      '한 번에 편집할 항목이 너무 많아요. 장면별 자막·전환 외에는 최대 8개씩 요청해 주세요.'
+    );
   if (
-    actions.length > 8 ||
-    (actions.length > 1 &&
-      actions.some((a) => ['MOVE', 'SPLIT', 'SEEK', 'ROLL'].includes(a.kind)))
+    actions.length > 1 &&
+    actions.some((a) =>
+      [
+        'MOVE',
+        'SWAP',
+        'SPLIT',
+        'SEEK',
+        'ROLL',
+        'REMOVE_RANGE',
+        'RETIME'
+      ].includes(a.kind)
+    )
   )
     throw Error(
-      actions.length > 8
-        ? '한 번에 편집할 수 있는 항목은 최대 8개예요. 요청을 나눠 주세요.'
-        : '장면을 나누거나 경계, 순서, 재생 위치를 바꿀 때는 하나씩 요청해 주세요.'
+      '장면을 나누거나 경계, 순서, 재생 위치를 바꿀 때는 하나씩 요청해 주세요.'
     );
   let state: EditState = { picture: context.picture, audio: context.audio };
   const steps: EditStep[] = [];
@@ -309,6 +356,9 @@ export function buildPlan(
     } else if (
       a.kind === 'FADE_IN' ||
       a.kind === 'CAPTION' ||
+      a.kind === 'LOOK' ||
+      a.kind === 'CAPTION_STYLE' ||
+      a.kind === 'CANVAS' ||
       a.kind === 'VISUAL'
     ) {
       const shot = positions.find(

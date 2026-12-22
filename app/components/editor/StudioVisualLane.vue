@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { TOTAL_FRAMES } from '#shared/studio-audio';
+import { useEditorClock } from '~/composables/editor/useEditorClock';
+
 import {
   hasVisualDrag,
   visualDropFrame,
@@ -8,6 +9,7 @@ import {
   type VisualDrag
 } from '#shared/studio-visual';
 
+const { frames: trackFrames } = useEditorClock();
 const props = defineProps<{
   clips: VisualClip[];
   titles: Record<string, string>;
@@ -27,7 +29,7 @@ function allowDrop(event: DragEvent) {
 }
 function drop(event: DragEvent) {
   if (props.embedded || props.busy || !hasVisualDrag(event)) return;
-  const frame = visualDropFrame(event);
+  const frame = visualDropFrame(event, trackFrames.value);
   if (frame === null) return;
   event.preventDefault();
   emit('place', event, frame);
@@ -63,8 +65,8 @@ function start(event: DragEvent, id: string) {
       :key="clip.id"
       class="pointer-events-auto absolute inset-y-0"
       :style="{
-        left: (clip.startFrame / TOTAL_FRAMES) * 100 + '%',
-        width: (clip.durationFrames / TOTAL_FRAMES) * 100 + '%'
+        left: (clip.startFrame / trackFrames) * 100 + '%',
+        width: (clip.durationFrames / trackFrames) * 100 + '%'
       }"
     >
       <button

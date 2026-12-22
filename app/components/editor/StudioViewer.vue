@@ -6,7 +6,7 @@ import StoryboardPreview from '~/components/editor/StoryboardPreview.vue';
 import StudioAudioPlayback from '~/components/editor/StudioAudioPlayback.vue';
 import LiveVisual from './LiveVisual.vue';
 import CompositionGuides from './CompositionGuides.vue';
-import { pictureOpacity } from '#shared/studio-timeline';
+import { pictureOpacity, type CaptionStyle } from '#shared/studio-timeline';
 import type { AudioEditor } from '~/composables/editor/useAudioEditor';
 import type { PictureTimeline } from '~/composables/editor/usePictureTimeline';
 import type { StudioVersions } from '~/composables/editor/useStudioVersions';
@@ -20,7 +20,7 @@ const props = defineProps<{
   photos: StudioPhotos;
   versions: StudioVersions;
   visuals: StudioVisuals;
-  audioEditor: Pick<AudioEditor, 'draft'>;
+  audioEditor: Pick<AudioEditor, 'draft' | 'voicePreview'>;
   pictureTimeline: PictureTimeline;
   url: string;
   view: StudioView;
@@ -32,6 +32,7 @@ const props = defineProps<{
   captionTools: boolean;
   reviewing?: boolean;
   caption?: string;
+  captionStyle?: CaptionStyle;
   hasCaptions: boolean;
 }>();
 const emit = defineEmits<{
@@ -58,6 +59,8 @@ const {
   canPreview,
   pictureUrl,
   needsPictureRender,
+  serverPreview,
+  canvas,
   recordedSound,
   mappedLive,
   syncOriginal,
@@ -74,6 +77,54 @@ const {
   stepFrames,
   togglePlayback
 } = props.playback;
+const crop = computed(() =>
+  canvas.value === 'LANDSCAPE'
+    ? 'aspect-video w-[min(100cqw,177.77cqh)]'
+    : canvas.value === 'SQUARE'
+      ? 'aspect-square w-[min(100cqw,100cqh)]'
+      : 'aspect-[9/16] w-[min(100cqw,56.25cqh)]'
+);
+const captionCss = computed(() => {
+  const style = props.captionStyle;
+  const size = style?.size ?? 30;
+  const max = canvas.value === 'PORTRAIT' ? 1280 : 720;
+  const w = canvas.value === 'LANDSCAPE' ? 1280 : 720;
+  return {
+    '--letters': Math.max(
+      1,
+      Math.min(28, Array.from(props.caption ?? '').length)
+    ),
+    color: style?.color,
+    top:
+      style?.position === 'TOP'
+        ? '12%'
+        : style?.position === 'CENTER'
+          ? '50%'
+          : '79%',
+    fontSize:
+      'max(9px,min(' + (size * 100) / w + 'cqw,' + (size * 100) / max + 'cqh))',
+    fontWeight: style?.font === 'BOLD' ? 800 : 500,
+    fontFamily:
+      style?.font === 'SERIF'
+        ? 'Georgia, "Noto Serif CJK KR", serif'
+        : undefined,
+    backgroundColor: style?.box === false ? 'transparent' : 'rgb(0 0 0 / 72%)',
+    textShadow: style?.box === false ? '0 1px 3px #000,0 0 2px #000' : undefined
+  };
+});
+const quickLook = computed(() => {
+  const look = currentPicture.value?.clip.look;
+  if (!look || !serverPreview.value) return undefined;
+  return (
+    'brightness(' +
+    (100 + (look.brightness ?? 0)) +
+    '%) contrast(' +
+    (look.contrast ?? 100) +
+    '%) saturate(' +
+    (look.saturation ?? 100) +
+    '%)'
+  );
+});
 const current = computed(() => cuts.value[props.active]);
 const viewer = shallowRef<HTMLDivElement | null>(null);
 </script>
@@ -167,6 +218,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
   </div>
   <div
     ref="viewer"
+    data-preview-screen
     class="relative grid min-h-40 flex-1 place-items-center overflow-hidden bg-black [container-type:size]"
   >
     <video
@@ -189,6 +241,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
       @pause="!mappedLive && (playing = false)"
       @ended="playback.playbackEnded"
       :style="{
+        filter: quickLook,
         opacity: needsPictureRender ? pictureOpacity(currentPicture) : 1
       }"
       class="absolute inset-0 size-full object-contain"
@@ -292,6 +345,14 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
           : '영상 프레임 맞추는 중'
       }}
     </div>
+    <button
+      v-if="serverPreview && !pictureError && !seekingPicture"
+      type="button"
+      class="absolute top-3 left-1/2 -translate-x-1/2 rounded-lg border border-sky-300/30 bg-slate-950/90 px-3 py-2 text-xs whitespace-nowrap text-sky-100 hover:bg-slate-900"
+      @click="preparingPicture ? inspectPicture() : togglePlayback()"
+    >
+      {{ preparingPicture ? '기다리기 취소' : '효과 반영해 미리 재생' }}
+    </button>
     <p
       v-if="pictureError"
       role="alert"
@@ -306,9 +367,13 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
         (playing || !seekingPicture) &&
         !preparingPicture
       "
-      class="pointer-events-none absolute top-1/2 left-1/2 aspect-[9/16] w-[min(100cqw,56.25cqh)] -translate-x-1/2 -translate-y-1/2 overflow-hidden"
+      class="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 overflow-hidden"
+      :class="crop"
+      data-viewer-caption
     >
       <p
+        :key="caption"
+        :style="captionCss"
         class="absolute top-[79%] left-1/2 w-max max-w-[90%] -translate-x-1/2 -translate-y-1/2 rounded bg-black/85 px-[0.35em] py-[0.2em] text-center text-[clamp(9px,min(4.17cqw,2.34cqh),14px)] leading-tight wrap-break-word whitespace-pre-line text-white"
       >
         {{ caption }}
@@ -319,6 +384,7 @@ const viewer = shallowRef<HTMLDivElement | null>(null);
       v-if="audioEditor.draft.clips.length"
       :url="url"
       :clips="audioEditor.draft.clips"
+      :voice-preview="audioEditor.voicePreview"
       :get-video="getVideo"
       :get-time="getTime"
       :playing="playing"

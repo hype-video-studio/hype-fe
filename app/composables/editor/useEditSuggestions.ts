@@ -76,7 +76,10 @@ export function useEditSuggestions(studioUrl: string) {
           throw Error('로그인 상태를 다시 확인해 주세요.');
         throw Error('AI 제안을 받지 못했어요. 기본 편집은 계속할 수 있어요.');
       }
-      const result = readSuggestion(await response.json());
+      const result = readSuggestion(
+        await response.json(),
+        context.picture.durationFrames
+      );
       if (!controller.signal.aborted) return result;
     } catch (error) {
       if (lifetime.signal.aborted) return;

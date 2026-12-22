@@ -9,6 +9,7 @@ import {
 import { limits, cpuBenchmark, detectGraphics } from '../utils/device/hardware';
 import { compactDepth, PHOTO_HEIGHT, PHOTO_WIDTH } from '../utils/device/depth';
 import { models, type ModelId } from '../utils/device/models';
+import { transcribeWindows } from '../utils/device/transcript';
 
 type RGB = { width: number; height: number; data: Uint8ClampedArray };
 type Output = {
@@ -106,18 +107,15 @@ async function predict(
     return { kind: 'depth', map: compactDepth(raw) };
   }
   if (input.kind === 'speech') {
-    const result = await model(input.audio, {
-      return_timestamps: true,
-      task: 'transcribe',
-      ...(input.language === 'auto' ? {} : { language: input.language }),
-      do_sample: false,
-      max_new_tokens: 240
-    });
-    return {
-      kind: 'speech',
-      text: result.text ?? '',
-      phrases: result.chunks ?? []
-    };
+    return transcribeWindows(input.audio, (part) =>
+      model(part, {
+        return_timestamps: true,
+        task: 'transcribe',
+        ...(input.language === 'auto' ? {} : { language: input.language }),
+        do_sample: false,
+        max_new_tokens: 240
+      })
+    );
   }
   if (input.kind === 'match' && id === 'ideas') {
     const options = { pooling: 'mean', normalize: true };

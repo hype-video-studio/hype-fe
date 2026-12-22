@@ -2,6 +2,7 @@
 export type EditInput = {
   message: string;
   frame: number;
+  durationFrames?: number;
   cuts: { end: number; title: string }[];
   music: { start: number; end: number; volume: number; muted: boolean }[];
   original: boolean;

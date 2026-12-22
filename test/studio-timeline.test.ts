@@ -12,8 +12,10 @@ import {
   parseCaptionFile,
   pictureAt,
   picturePositions,
+  restoreSceneCuts,
   rollPicture,
   samePictureEdit,
+  sceneScript,
   snapPictureFrame,
   splitPicture,
   timelineCaptions,
@@ -28,6 +30,83 @@ const clips = [
 ];
 
 describe('picture timeline', () => {
+  it('maps timed shots to the right source and preserves edits saved on the two original videos', () => {
+    const sourceCuts = clips.map(({ sourceInFrame, sourceOutFrame }, i) => ({
+      startFrame: sourceInFrame,
+      endFrame: sourceOutFrame,
+      scriptIndex: sourceInFrame < 360 ? 0 : 1,
+      title: '장면 ' + (i + 1),
+      caption: '',
+      scene: '연출 ' + (i + 1)
+    }));
+    const original = { revision: 0, clips, markers: [] };
+    const view = { sourceCuts, original, arrangement: original };
+    const script = {
+      title: '두 편',
+      musicStyle: null,
+      cuts: ['오사카', '교토'].map((place, i) => ({
+        title: place,
+        place,
+        scene: '전체',
+        motion: '',
+        photo: null,
+        lyric: null,
+        startSecond: i * 15,
+        endSecond: (i + 1) * 15,
+        continuePrevious: false
+      }))
+    };
+    const scenes = sceneScript(script, sourceCuts);
+    expect(scenes?.cuts[1]).toMatchObject({
+      place: '오사카',
+      title: '장면 2',
+      endSecond: 9,
+      scene: '연출 2'
+    });
+    expect(scenes?.cuts[3]).toMatchObject({
+      place: '교토',
+      startSecond: 15,
+      endSecond: 30
+    });
+    expect(script.cuts).toHaveLength(2);
+    const saved = {
+      revision: 9,
+      markers: [{ frame: 371, label: '여기' }],
+      captions: [{ startFrame: 380, endFrame: 510, text: '그대로' }],
+      clips: [
+        { id: 'b', cutIndex: 1, sourceInFrame: 360, sourceOutFrame: 720 },
+        {
+          id: 'a',
+          cutIndex: 0,
+          sourceInFrame: 0,
+          sourceOutFrame: 360,
+          fadeInFrames: 8,
+          fadeOutFrames: 9
+        }
+      ]
+    };
+    const restored = restoreSceneCuts(view, saved);
+    expect(restored).toMatchObject({
+      ...saved,
+      clips: [
+        clips[3],
+        { ...clips[0], fadeInFrames: 8, fadeOutFrames: null },
+        { ...clips[1], fadeInFrames: null, fadeOutFrames: null },
+        { ...clips[2], fadeInFrames: null, fadeOutFrames: 9 }
+      ]
+    });
+    expect(restoreSceneCuts(view, restored)).toBe(restored);
+    const split = { ...saved, clips: splitPicture(saved.clips, 510, 'kept') };
+    const manual = restoreSceneCuts(view, split);
+    expect(manual.clips.map((c) => c.id)).toEqual(['four', 'a', 'kept']);
+    expect(manual.clips[2]).toMatchObject({
+      cutIndex: 1,
+      sourceInFrame: 150,
+      sourceOutFrame: 360
+    });
+    expect(picturePositions(manual.clips).at(-1)?.endFrame).toBe(720);
+  });
+
   it('aligns script selections and timestamps after moving a split clip across a cut boundary', () => {
     const moved = [
       { id: 'b', cutIndex: 0, sourceInFrame: 81, sourceOutFrame: 160 },

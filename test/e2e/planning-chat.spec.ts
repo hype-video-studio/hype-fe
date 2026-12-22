@@ -276,6 +276,8 @@ test('a casual conversation can become a non-travel storyboard and open the edit
     hook: '딸기를 얇게 썰어요.'
   }));
   let editor: object | undefined;
+  let stripReads = 0;
+  const assistantRequests: string[] = [];
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() =>
@@ -294,6 +296,60 @@ test('a casual conversation can become a non-travel storyboard and open the edit
         view: editor ?? { prompt, status: null, selection: null, script: null },
         ideas: null
       });
+    if (
+      pathname.endsWith('/production/final') ||
+      pathname.endsWith('/studio/video')
+    )
+      // The sample media handler supports real range requests and frame seeking.
+      return route.continue({
+        url: new URL('/edit/osaka_excerpt.mp4', page.url()).href
+      });
+    if (pathname.endsWith('/timeline/filmstrip')) {
+      stripReads++;
+      return route.fulfill({
+        path: 'public/opengraph-image.jpg',
+        contentType: 'image/jpeg'
+      });
+    }
+    if (pathname.endsWith('/studio/edit-tools'))
+      return json({ csrf: 'test-editor' });
+    if (pathname.endsWith('/studio/edit-tools/translate')) {
+      expect(request.headers()['x-csrf-token']).toBe('test-editor');
+      expect(request.postDataJSON()).toMatchObject({
+        target: 'en',
+        lines: [{ text: '딸기' }, { text: '우유' }]
+      });
+      return json({ lines: ['Strawberry', 'Milk'] });
+    }
+    if (pathname.endsWith('/studio/edit-assistant')) {
+      assistantRequests.push(request.method());
+      return route.fulfill({ status: 503 });
+    }
+    if (pathname.endsWith('/studio/timeline/media')) return json([]);
+    if (pathname.endsWith('/studio/audio-edit'))
+      return json({
+        media: [],
+        arrangement: { revision: 0, keepOriginal: true, clips: [] }
+      });
+    if (pathname.endsWith('/studio/timeline')) {
+      const sourceCuts = ['딸기', '우유'].map((title, i) => ({
+        title,
+        caption: '',
+        startFrame: i * 360,
+        endFrame: (i + 1) * 360
+      }));
+      const original = {
+        revision: 0,
+        markers: [],
+        clips: sourceCuts.map((cut, cutIndex) => ({
+          id: cut.title,
+          cutIndex,
+          sourceInFrame: cut.startFrame,
+          sourceOutFrame: cut.endFrame
+        }))
+      };
+      return json({ sourceCuts, original, arrangement: original });
+    }
     if (pathname.endsWith('/ideas')) {
       const { message, count } = request.postDataJSON();
       expect(count).toBe(turns.length);
@@ -394,9 +450,122 @@ test('a casual conversation can become a non-travel storyboard and open the edit
   await page.getByRole('button', { name: '승인하고 영상 제작' }).click();
   await page.getByRole('button', { name: '현장음만' }).click();
   await page.getByRole('button', { name: '현장음으로 완성' }).click();
+  const original = await page.locator('[data-project-chat]').elementHandle();
+  const film = page.locator('[data-final-video]');
+  await expect(film).toHaveJSProperty('videoWidth', 360);
+  await film.evaluate(
+    (node: HTMLVideoElement) =>
+      new Promise<void>((resolve) => {
+        node.addEventListener('seeked', () => resolve(), { once: true });
+        node.currentTime = 2;
+      })
+  );
+  await expect(film).toHaveJSProperty('currentTime', 2);
+  // Observe short-lived animation surfaces without depending on a particular refresh rate.
+  const effects = await page.evaluateHandle(() => {
+    const seen = { film: false, shots: 0 };
+    const observer = new MutationObserver(() => {
+      seen.film ||= !!document.querySelector('[data-lifted-video]');
+      seen.shots = Math.max(
+        seen.shots,
+        document.querySelectorAll('[data-flying-shot]').length
+      );
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return { seen, observer };
+  });
   await page.getByRole('link', { name: '편집 화면으로 이동' }).click();
   await expect(page).toHaveURL(new RegExp('/edit\\?flow=' + id));
   await expect(page.locator('[data-edit-workspace]')).toBeVisible();
+  const history = page.locator('[data-edit-history] [data-project-chat]');
+  await expect(history).toContainText(prompt);
+  await expect(history).toContainText('딸기 라테 만드는 영상 기획해 줘');
+  await expect(history).toContainText(
+    '딸기 라테의 색이 잘 드러나는 구성을 준비할게요.'
+  );
+  await expect(history).toContainText('홈카페 딸기 라테 1 선택');
+  await expect(page.locator('[data-preview-screen] video')).toHaveJSProperty(
+    'currentTime',
+    2
+  );
+  await expect(page.locator('[data-studio-flight]')).toHaveCount(0);
+  expect(
+    await effects.evaluate(({ seen, observer }) => {
+      observer.disconnect();
+      return seen;
+    })
+  ).toEqual({ film: true, shots: 2 });
+  expect(stripReads).toBe(1);
+  expect(
+    await original!.evaluate((el) => !!el.closest('[data-edit-history]'))
+  ).toBe(true);
+  await page.goBack();
+  await expect(
+    page.getByRole('link', { name: '편집 화면으로 이동' })
+  ).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goForward();
+  await expect(history).toContainText(prompt);
+  await expect(page.locator('[data-studio-flight]')).toHaveCount(0);
+  expect(
+    await original!.evaluate((el) => !!el.closest('[data-edit-history]'))
+  ).toBe(true);
+  const editInput = page.getByRole('textbox', {
+    name: '편집 요청',
+    exact: true
+  });
+  const send = async (text: string) => {
+    await editInput.fill(text);
+    await editInput.press('Enter');
+  };
+  const log = page.getByRole('log', { name: '편집 대화 내역' });
+  const steps = page.locator('[data-edit-step]');
+  await send('“딸기” 장면 재생해 줘');
+  await expect(page.locator('[data-preview-screen] video')).toHaveJSProperty(
+    'paused',
+    false
+  );
+  await send('일시 정지');
+  await send('두 번째 장면 첫 2초에 자막 넣어 줘');
+  await expect(log).toContainText('어떤 문구를 넣을까요');
+  await send('우유 한 잔');
+  await expect(steps).toHaveCount(1);
+  const guide = page.locator('[data-edit-guide]');
+  await expect(guide).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: '과정 보기 끔' })
+  ).toBeDisabled();
+  await expect(steps.first()).toContainText('15초 – 17초');
+  await expect(steps.first()).toContainText('우유 한 잔');
+  await send('저장해 줘');
+  await expect(log).toContainText('적용하거나 취소');
+  await send('적용해 줘');
+  await expect(log).toContainText('1개를 편집에 적용');
+  await send('되돌려 줘');
+  await expect(log).toContainText('편집을 되돌렸어요');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(
+    page.getByRole('button', { name: '과정 보기 켬' })
+  ).toBeEnabled();
+  await send('모든 자막을 영어로 바꿔 줘');
+  await expect(steps).toHaveCount(2);
+  await expect(steps.first()).toContainText('Strawberry');
+  await expect(guide).toHaveAttribute('data-guide-mode', 'scene');
+  await expect(guide).toHaveCSS('pointer-events', 'none');
+  await expect(guide).toHaveAttribute('data-typing', 'true');
+  await expect(editInput).toBeFocused();
+  await editInput.press('Escape');
+  await expect(guide).toHaveCount(0);
+  await page.getByRole('button', { name: '편집 과정 다시 보기' }).click();
+  await expect(guide).toBeVisible();
+  await page.getByRole('button', { name: '건너뛰기' }).click();
+  await expect(guide).toHaveCount(0);
+  await expect(steps).toHaveCount(2);
+  await send('취소');
+  await expect(steps).toHaveCount(0);
+  await expect(history).toContainText(prompt);
+  expect(assistantRequests).toEqual([]);
+  expect(turns).toHaveLength(2);
   expect(errors).toEqual([]);
 });
 

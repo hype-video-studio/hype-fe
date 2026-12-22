@@ -3,6 +3,7 @@ import { TOTAL_SECONDS } from './studio';
 export type ExportResolution = 'HD' | 'FHD';
 export const EDITOR_FPS = 24;
 export const TOTAL_FRAMES = TOTAL_SECONDS * EDITOR_FPS;
+export const MAX_EDIT_FRAMES = TOTAL_FRAMES * 4;
 export const AUDIO_TRACKS = [0, 1] as const;
 export type AudioTrack = (typeof AUDIO_TRACKS)[number];
 export const AUDIO_MEDIA_DRAG = 'application/x-hype-audio-media';
@@ -105,7 +106,8 @@ export function sourceTime(clip: AudioClip, time: number) {
 export function canPlace(
   clip: AudioClip,
   clips: AudioClip[],
-  duration: number
+  duration: number,
+  timelineFrames = TOTAL_FRAMES
 ) {
   return (
     Number.isInteger(clip.startFrame) &&
@@ -114,7 +116,7 @@ export function canPlace(
     clip.startFrame >= 0 &&
     clip.sourceInFrame >= 0 &&
     clip.durationFrames > 0 &&
-    endFrame(clip) <= TOTAL_FRAMES &&
+    endFrame(clip) <= timelineFrames &&
     clip.sourceInFrame + clip.durationFrames <= duration &&
     !clips.some(
       (other) =>

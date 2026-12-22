@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import FlowPage from '~/components/flow/FlowPage.vue';
-import SampleEditor from '~/components/editor/SampleEditor.vue';
-const flow = useRoute().query.flow;
+import { defineAsyncComponent } from 'vue';
+const SampleEditor = defineAsyncComponent(
+  () => import('~/components/editor/SampleEditor.vue')
+);
+const route = useRoute();
+const flow = route.query.flow;
 if (flow !== undefined && (typeof flow !== 'string' || !flow))
   await navigateTo('/', { replace: true });
 </script>
 <template>
-  <SampleEditor v-if="flow === undefined" /><FlowPage
-    v-else-if="typeof flow === 'string' && flow"
-    :id="flow"
-    editing
-  />
+  <SampleEditor v-if="flow === undefined" />
 </template>
