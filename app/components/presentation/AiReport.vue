@@ -59,21 +59,21 @@ const authors = [
 
 <template>
   <div
-    class="mx-auto grid w-full max-w-7xl flex-1 grid-cols-2 gap-4 text-center sm:gap-[5vw]"
+    class="mx-auto grid w-full max-w-7xl flex-1 grid-cols-2 grid-rows-[1fr_auto] gap-x-4 gap-y-6 text-center sm:gap-x-[5vw] sm:gap-y-[5cqh]"
   >
     <article
       v-for="author in authors"
       :key="author.name"
       class="flex min-w-0 flex-col items-center"
     >
-      <img
-        :src="author.image"
-        alt=""
-        class="size-[calc(clamp(4rem,min(12vw,16cqh),9rem)/3)] rounded-full object-cover object-[center_15%]"
-      />
       <h2
-        class="mt-3 text-[clamp(1.125rem,2vw,2rem)] font-semibold tracking-tight"
+        class="flex items-center gap-2 text-[clamp(1.125rem,2vw,2rem)] font-semibold tracking-tight sm:gap-3"
       >
+        <img
+          :src="author.image"
+          alt=""
+          class="size-[calc(clamp(4rem,min(12vw,16cqh),9rem)/3)] rounded-full object-cover object-[center_15%]"
+        />
         {{ author.name }}
       </h2>
       <div
@@ -103,5 +103,32 @@ const authors = [
         </div>
       </div>
     </article>
+    <footer
+      class="col-span-2 flex items-center justify-center gap-4 pb-2 sm:gap-6"
+    >
+      <span class="text-xs font-medium text-white/55 sm:text-base"
+        >사용한 도구</span
+      >
+      <ul
+        class="flex items-center gap-4 text-sm font-semibold tracking-tight sm:gap-6 sm:text-lg"
+      >
+        <li class="flex items-center gap-1.5">
+          <img
+            src="/images/presentation/tech/codex.png"
+            alt=""
+            class="size-[1.75em]"
+          />
+          Codex
+        </li>
+        <li class="flex items-center gap-2">
+          <img
+            src="/images/presentation/tech/kiro.png"
+            alt=""
+            class="size-[1.45em]"
+          />
+          Kiro
+        </li>
+      </ul>
+    </footer>
   </div>
 </template>

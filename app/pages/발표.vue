@@ -30,7 +30,7 @@ const sections = [
     title: '개발 후기'
   },
   {
-    title: 'AI 사용 보고서'
+    title: 'AI 사용 방법'
   }
 ];
 
@@ -51,7 +51,8 @@ onMounted(() => {
     const index = slides.findIndex(
       (slide) => slide.getBoundingClientRect().bottom > midpoint
     );
-    currentTitle.value = sections[index - 1]?.title ?? '목차';
+    currentTitle.value =
+      index > 0 ? (sections[index - 1]?.title ?? '') : '목차';
   };
 
   const resizeObserver = new ResizeObserver(updateHeader);
@@ -70,6 +71,7 @@ onBeforeUnmount(() => cleanup?.());
 <template>
   <div ref="presentation" data-presentation class="min-w-0 text-[#f2f4f6]">
     <h1
+      v-show="currentTitle"
       class="sticky top-0 z-10 -mb-13 flex h-13 items-center justify-center px-3 text-center text-[17px] font-semibold tracking-tight text-balance transition-[background-color,backdrop-filter] duration-200 ease-out motion-reduce:transition-none"
       :class="
         isScrolled
@@ -92,9 +94,10 @@ onBeforeUnmount(() => cleanup?.());
           >
             <a
               :href="`#section-${index + 1}`"
-              class="block rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4"
+              class="grid grid-cols-[2.5ch_1fr] gap-x-[0.3em] rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4"
             >
-              {{ index + 1 }}.&nbsp;{{ title }}
+              <span class="text-right tabular-nums">{{ index + 1 }}.</span>
+              <span>{{ title }}</span>
             </a>
           </li>
         </ol>
@@ -116,6 +119,16 @@ onBeforeUnmount(() => cleanup?.());
       <PresentationBenefits v-else-if="index === 7" />
       <PresentationRetrospective v-else-if="index === 8" />
       <PresentationAiReport v-else />
+    </section>
+    <section
+      id="section-11"
+      class="grid min-h-[100cqh] place-items-center px-4 text-center"
+    >
+      <h2
+        class="text-[clamp(2.5rem,8vw,8rem)] leading-tight font-semibold tracking-tight"
+      >
+        감사합니다.
+      </h2>
     </section>
   </div>
 </template>
