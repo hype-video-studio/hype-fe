@@ -9,6 +9,8 @@ import {
   RefreshCw,
   MonitorPlay,
   PencilLine,
+  Play,
+  X,
   Image,
   Lightbulb,
   Mic,
@@ -16,6 +18,16 @@ import {
   Scissors,
   Sparkles
 } from '@lucide/vue';
+
+const preview = useTemplateRef('preview');
+const video = useTemplateRef('video');
+
+function playResult() {
+  preview.value?.showModal();
+  void video.value?.play().catch(() => {
+    // Native controls remain available if the browser blocks playback.
+  });
+}
 
 const editingSteps = [
   { icon: RefreshCw, label: '부족한 소재 다시 제작' },
@@ -95,28 +107,84 @@ const materials = [
           Hype 사용 후
         </h3>
         <div
-          class="flex w-full max-w-md flex-col gap-3 md:py-[clamp(4px,2.5cqh,28px)] text-left text-sm leading-relaxed lg:text-lg"
+          class="flex w-full max-w-md flex-col gap-[clamp(6px,1.3cqh,16px)] text-left text-sm leading-snug lg:text-base xl:text-lg"
         >
           <p
-            class="self-end rounded-2xl rounded-br-sm bg-[#193f76] px-4 py-2.5"
+            class="self-end rounded-2xl rounded-br-sm bg-[#193f76] px-4 py-[clamp(6px,1.1cqh,12px)]"
           >
-            신메뉴 딸기 라테를 어떻게 소개할까?
+            SSAFY를 어떻게 소개하면 좋을까?
           </p>
           <p
-            class="flex items-start gap-2 self-start rounded-2xl rounded-bl-sm bg-white/5 px-4 py-2.5"
+            class="flex items-start gap-2 self-start rounded-2xl rounded-bl-sm bg-white/5 px-4 py-[clamp(6px,1.1cqh,12px)]"
           >
             <Sparkles class="mt-1 size-5 shrink-0 text-system-blue" />
-            딸기 라테가 만들어지는 과정을<br />15초 영상으로 보여 주면 어때요?
+            교육생의 하루를 30초 영상으로 담아 볼까요?
           </p>
           <p
-            class="self-end rounded-2xl rounded-br-sm bg-[#193f76] px-4 py-2.5"
+            class="self-end rounded-2xl rounded-br-sm bg-[#193f76] px-4 py-[clamp(6px,1.1cqh,12px)]"
           >
             좋아, 자막과 음악도 넣어 줘.
           </p>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-label="SSAFY 홍보 영상 재생"
+            class="group flex w-full cursor-pointer items-center gap-4 rounded-2xl rounded-bl-sm bg-white/5 p-2 text-left transition-colors hover:bg-white/10 focus-visible:outline-system-blue"
+            @click="playResult"
+          >
+            <span
+              class="relative grid aspect-[9/16] h-[clamp(96px,17cqh,208px)] shrink-0 place-items-center overflow-hidden rounded-xl"
+            >
+              <img
+                src="/images/presentation/ssafy.webp"
+                alt=""
+                class="absolute size-full object-cover"
+              />
+              <span
+                class="relative grid size-9 place-items-center rounded-full bg-black/55 text-white group-hover:bg-system-blue"
+              >
+                <Play class="size-4 fill-current" />
+              </span>
+            </span>
+            <span>
+              <span class="block font-semibold"
+                >SSAFY 홍보 영상이 완성됐어요.</span
+              >
+              <span class="mt-2 flex items-center gap-2 text-sm text-zinc-300"
+                ><AudioLines class="size-4 text-system-blue-contrast" />음악
+                포함 · 00:30</span
+              >
+            </span>
+          </button>
+          <dialog
+            ref="preview"
+            aria-label="SSAFY 홍보 영상"
+            class="fixed inset-0 m-auto overflow-hidden rounded-2xl bg-black text-white backdrop:bg-black/80"
+            @close="video?.pause()"
+          >
+            <video
+              ref="video"
+              controls
+              playsinline
+              preload="none"
+              poster="/images/presentation/ssafy.webp"
+              :src="'/edit/ssafy.mp4'"
+              aria-label="SSAFY 완성 영상"
+              class="aspect-[9/16] h-[min(88dvh,160vw)]"
+            />
+            <button
+              type="button"
+              aria-label="영상 닫기"
+              class="absolute top-3 right-3 grid size-10 cursor-pointer place-items-center rounded-full bg-black/60"
+              @click="preview?.close()"
+            >
+              <X class="size-5" />
+            </button>
+          </dialog>
         </div>
-        <ArrowDown class="my-3 size-6 text-system-blue" />
+        <ArrowDown class="my-[clamp(4px,1cqh,12px)] size-5 text-system-blue" />
         <div
-          class="flex w-full max-w-sm items-center justify-center gap-2 rounded-xl bg-[color-mix(in_srgb,var(--color-system-blue)_80%,black)] px-3 py-4 text-base font-bold text-white lg:text-lg"
+          class="flex w-full max-w-sm items-center justify-center gap-2 rounded-xl bg-[color-mix(in_srgb,var(--color-system-blue)_80%,black)] px-3 py-[clamp(10px,1.6cqh,16px)] text-base font-bold text-white lg:text-lg"
         >
           <Clapperboard class="size-5" />AI가 소재와 영상을 한 번에 생성
         </div>
