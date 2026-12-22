@@ -15,6 +15,14 @@
   --animate-hero-matrix-sweep: hero-matrix-sweep 6s ease-in-out infinite;
   --animate-card-shimmer: card-shimmer 2.4s ease-in-out infinite;
 
+  --animate-prompt-scroll: prompt-scroll 54s linear infinite;
+
+  @keyframes prompt-scroll {
+    to {
+      transform: translateY(-50%);
+    }
+  }
+
   @keyframes card-shimmer {
     from {
       translate: -100% 0;

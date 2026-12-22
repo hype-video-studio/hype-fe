@@ -18,24 +18,19 @@ const sections = [
     title: '개발 환경 & 시스템 구조'
   },
   {
-    title: '화면 흐름도 및 시연',
-    body: '시작 화면에 “봄 한정 딸기 라테 홍보 영상”을 입력해 보겠습니다. 제안된 아이디어 중 제조 과정을 강조하는 구성을 선택한 뒤, 편집 화면에서 마지막 자막을 “4월까지만 만나요”로 바꿔 보겠습니다.'
+    title: '화면 흐름도 및 시연'
   },
   {
-    title: '적용 패턴 & 핵심 알고리즘',
-    body: '장면의 재생 시간을 계산하는 간단한 예를 보겠습니다. 세 장면의 길이가 각각 3초, 7초, 5초라면 마지막 장면은 10초에 시작합니다. 앞 장면의 길이를 바꾸면 그 뒤에 오는 장면의 시작 시점도 다시 계산합니다.'
+    title: '적용 패턴 & 핵심 알고리즘'
   },
   {
-    title: '기대 효과',
-    body: '카페 운영자는 같은 사진으로 제조 과정을 강조한 영상과 시즌 한정 판매를 강조한 영상을 비교할 수 있습니다. 실제로 준비 시간이 얼마나 줄어드는지는 주제 입력부터 첫 초안 완성까지 걸린 시간으로 확인할 수 있습니다.'
+    title: '기대 효과'
   },
   {
-    title: '개발 후기',
-    body: '시연을 준비하면서 가장 고민한 부분은 아이디어 선택 화면이었습니다. 제목만으로는 두 영상의 차이를 예상하기 어려웠습니다. 첫 장면과 핵심 문구를 함께 보여 주면 사용자가 어떤 구성을 원하는지 판단하기 쉬워집니다.'
+    title: '개발 후기'
   },
   {
-    title: 'AI 사용 보고서',
-    body: 'AI 활용 예시로 홍보 문구를 작성하는 과정을 소개합니다. 제품명과 판매 기간을 입력해 짧은 문구 세 가지를 제안받고, 실제 판매 조건과 일치하는지 검토합니다. 마지막으로 화면에 표시되는 시간에 맞춰 문장을 다듬습니다.'
+    title: 'AI 사용 보고서'
   }
 ];
 
@@ -106,7 +101,7 @@ onBeforeUnmount(() => cleanup?.());
       </div>
     </section>
     <section
-      v-for="({ title, body }, index) in sections"
+      v-for="({ title }, index) in sections"
       :key="title"
       :id="`section-${index + 1}`"
       class="flex min-h-[100cqh] flex-col justify-center border-t border-white/10 px-4 pt-22 pb-[max(24px,env(safe-area-inset-bottom))] break-keep sm:px-5 sm:pt-26 sm:pb-[max(40px,env(safe-area-inset-bottom))]"
@@ -116,18 +111,11 @@ onBeforeUnmount(() => cleanup?.());
       <PresentationMarket v-else-if="index === 2" />
       <PresentationResults v-else-if="index === 3" />
       <PresentationArchitecture v-else-if="index === 4" />
-      <div v-else class="mx-auto w-full max-w-3xl">
-        <h2
-          class="text-2xl leading-snug font-semibold tracking-tight sm:text-4xl"
-        >
-          {{ index + 1 }}.&nbsp;{{ title }}
-        </h2>
-        <p
-          class="mt-6 text-lg leading-relaxed text-white/75 sm:mt-8 sm:text-2xl sm:leading-relaxed"
-        >
-          {{ body }}
-        </p>
-      </div>
+      <PresentationDemo v-else-if="index === 5" />
+      <PresentationAlgorithm v-else-if="index === 6" />
+      <PresentationBenefits v-else-if="index === 7" />
+      <PresentationRetrospective v-else-if="index === 8" />
+      <PresentationAiReport v-else />
     </section>
   </div>
 </template>
