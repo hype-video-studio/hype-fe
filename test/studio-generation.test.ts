@@ -1,3 +1,4 @@
+import { createPinia } from 'pinia';
 import { createSSRApp, h, shallowRef } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { createMemoryHistory, createRouter } from 'vue-router';
@@ -79,6 +80,7 @@ async function renderWorkspace(view: StudioView) {
   const app = createSSRApp(() =>
     h(FlowWorkspace, { id: 'flow-id', initial: view, editing: true })
   );
+  app.use(createPinia());
   app.use(createRouter({ history: createMemoryHistory(), routes: [] }));
   return renderToString(app);
 }

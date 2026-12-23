@@ -13,6 +13,7 @@ const stack = [
     tools: [
       ['nuxt', 'Nuxt 4'],
       ['vue', 'Vue 3'],
+      ['pinia', 'Pinia'],
       ['typescript', 'TypeScript'],
       ['tailwindcss', 'Tailwind CSS 4']
     ]
@@ -30,7 +31,7 @@ const stack = [
     title: '데이터베이스',
     tools: [
       ['mysql', 'MySQL'],
-      ['spring', 'Spring JDBC'],
+      ['mybatis', 'MyBatis'],
       ['flyway', 'Flyway']
     ]
   },
@@ -81,7 +82,11 @@ const models = [
             >
               <img
                 loading="lazy"
-                :src="'/images/presentation/tech/' + logo + '.svg'"
+                :src="
+                  '/images/presentation/tech/' +
+                  logo +
+                  (logo === 'mybatis' ? '.png' : '.svg')
+                "
                 alt=""
                 class="size-5 shrink-0 object-contain xl:size-6"
               />

@@ -4,6 +4,7 @@ const privatePage = { headers: { 'cache-control': 'private, no-store' } };
 const description = 'Hype에서 아이디어를 영상으로 만들어 보세요.';
 
 export default defineNuxtConfig({
+  modules: ['@pinia/nuxt'],
   compatibilityDate: '2026-12-09',
   typescript: {
     tsConfig: { compilerOptions: { noUncheckedIndexedAccess: false } }

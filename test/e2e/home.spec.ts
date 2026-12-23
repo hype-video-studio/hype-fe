@@ -132,6 +132,21 @@ test('presentation header shows the QR code without project tools', async ({
   page
 }) => {
   await page.goto('/발표', { waitUntil: 'domcontentloaded' });
+  const stack = page
+    .getByRole('heading', { name: '개발 환경', exact: true })
+    .locator('..');
+  await stack.scrollIntoViewIfNeeded();
+  for (const name of ['Pinia', 'MyBatis']) {
+    const tool = stack.getByText(name, { exact: true });
+    await expect(tool).toBeVisible();
+    await expect
+      .poll(() =>
+        tool
+          .locator('img')
+          .evaluate((image: HTMLImageElement) => image.naturalWidth)
+      )
+      .toBeGreaterThan(0);
+  }
   const qr = page.locator('header').getByAltText('발표 QR 코드');
   await expect(qr).toBeVisible();
   await expect

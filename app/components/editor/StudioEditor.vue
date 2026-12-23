@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { editorTitle, workspaceTitle } from '~/composables/flow/useWorkspace';
+import { useWorkspaceStore } from '~/stores/workspace';
 import { provideEditorClock } from '~/composables/editor/useEditorClock';
 
 import { useEditPreview } from '~/composables/editor/useEditPreview';
@@ -13,13 +13,13 @@ import {
 } from '~/composables/editor/useEditorLayout';
 import { useStudioPhotos } from '~/composables/editor/useStudioPhotos';
 import {
-  inject,
   onBeforeUnmount,
   nextTick,
   onMounted,
   shallowRef,
   computed,
-  watch
+  watch,
+  watchEffect
 } from 'vue';
 import { Folder, FolderOpen, Pause, Play, Sparkle } from '@lucide/vue';
 import Cell from '~/components/grid/Cell.vue';
@@ -107,21 +107,11 @@ const audioEditor = useAudioEditor(
 const detail = computed(
   () => props.view.production === true && props.view.status === 'COMPLETE'
 );
-const title = inject(editorTitle, null);
-if (title) {
-  onMounted(() =>
-    watch(
-      () => workspaceTitle(props.view),
-      (next) => {
-        title.value = next;
-      },
-      { immediate: true }
-    )
-  );
-  onBeforeUnmount(() => {
-    title.value = '';
-  });
-}
+const workspace = useWorkspaceStore();
+onMounted(() => watchEffect(() => workspace.setTitle(props.view)));
+onBeforeUnmount(() => {
+  workspace.title = '';
+});
 const toolsHost = shallowRef<HTMLElement | null>(null);
 const toolsOpen = shallowRef(false);
 const folderButton = shallowRef<HTMLButtonElement | null>(null);

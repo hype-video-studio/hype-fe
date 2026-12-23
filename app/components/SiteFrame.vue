@@ -1,10 +1,4 @@
 <script setup lang="ts">
-import {
-  editorTitle,
-  initialWorkspace,
-  useWorkspace,
-  workspaceTitle
-} from '~/composables/flow/useWorkspace';
 import SiteHeader from '~/components/SiteHeader.vue';
 const {
   public: { appUrl }
@@ -19,20 +13,17 @@ provide('flow-form-result', formResult.value);
 // A direct editor request needs the same data in the header and in the page.
 const route = useRoute();
 const id = route.name === 'edit' && !useError().value ? route.query.flow : null;
-const title = shallowRef('');
-provide(editorTitle, title);
-let account: { email: string | null } | undefined;
+const workspace = useWorkspaceStore();
 if (typeof id === 'string' && id) {
-  const accountRead = useAccount();
-  const result = await useWorkspace(id, true, route.query.version);
-  const data = result.data.value;
-  if (data && 'view' in data) title.value = workspaceTitle(data.view);
-  provide(initialWorkspace, { id, result });
-  account = (await accountRead).data.value;
+  const account = useAccountStore();
+  await Promise.all([
+    callOnce('account', account.load),
+    workspace.open(id, true, route.query.version)
+  ]);
 }
 </script>
 <template>
-  <SiteHeader :editor-title="title" :initial-account="account" />
+  <SiteHeader />
   <div
     class="flex min-h-0 min-w-0 flex-1 flex-col bg-surface-outer p-3 has-[[data-mobile-tool]]:p-0"
   >

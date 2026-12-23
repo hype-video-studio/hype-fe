@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import SiteAccount from './SiteAccount.vue';
 const route = useRoute();
-defineProps<{
-  initialAccount?: { email: string | null };
-  editorTitle: string;
-}>();
+const workspace = useWorkspaceStore();
 </script>
 <template>
   <header
@@ -29,10 +26,10 @@ defineProps<{
     </div>
     <div id="editor-heading" class="min-w-0 flex-1 mx-2 empty:hidden sm:mx-5">
       <h1
-        v-if="editorTitle"
+        v-if="workspace.title"
         class="min-w-0 truncate text-[13px] font-semibold text-zinc-100 sm:text-[15px]"
       >
-        {{ editorTitle }}
+        {{ workspace.title }}
       </h1>
     </div>
     <img
@@ -44,7 +41,7 @@ defineProps<{
       class="size-[41px] [image-rendering:pixelated]"
     />
     <Suspense v-else>
-      <SiteAccount :initial="initialAccount" />
+      <SiteAccount />
     </Suspense>
   </header>
 </template>

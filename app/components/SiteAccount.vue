@@ -6,15 +6,15 @@ const DeviceSettings = defineAsyncComponent(
   () => import('~/components/device/DeviceSettings.vue')
 );
 const menuOpened = ref(false);
-const props = defineProps<{ initial?: { email: string | null } }>();
+const account = useAccountStore();
 const {
   public: { apiBaseUrl: apiUrl }
 } = useRuntimeConfig();
-const account = props.initial ?? (await useAccount()).data.value;
-const email = account?.email;
+await callOnce('account', account.load);
+const { email, loggedIn } = storeToRefs(account);
 </script>
 <template>
-  <div v-if="email" class="flex items-center gap-1 sm:gap-2">
+  <div v-if="loggedIn" class="flex items-center gap-1 sm:gap-2">
     <button
       type="button"
       popovertarget="account-menu"

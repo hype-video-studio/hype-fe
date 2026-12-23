@@ -32,8 +32,10 @@
   },
   "dependencies": {
     "@lucide/vue": "1.84.0",
+    "@pinia/nuxt": "1.0.4",
     "@tailwindcss/vite": "4.3.5",
     "nuxt": "4.7.1",
+    "pinia": "4.1.1",
     "serve-static": "2.2.1",
     "vue": "3.5.47"
   }
