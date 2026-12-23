@@ -4,7 +4,8 @@ type FlowResult = { id: string } | { error: string; suggestion?: string };
 
 export async function createFlow(
   event: H3Event,
-  value: unknown
+  value: unknown,
+  requestId?: unknown
 ): Promise<FlowResult> {
   const {
     public: { apiBaseUrl: apiUrl }
@@ -25,7 +26,7 @@ export async function createFlow(
     const response = await fetch(`${apiUrl}/api/flows`, {
       method: 'POST',
       headers: { Cookie: cookie, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt })
+      body: JSON.stringify({ prompt, requestId })
     });
     if (response.status === 401) return loginError;
     if (!response.ok) throw new Error();
