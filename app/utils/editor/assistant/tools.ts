@@ -1,4 +1,4 @@
-import { editAction, type FrameRange } from '#shared/edit-assistant';
+import { type FrameRange } from '#shared/edit-assistant';
 import {
   AUDIO_TRACKS,
   canPlace,
@@ -7,46 +7,12 @@ import {
 } from '#shared/studio-audio';
 import { cues, scenes, wholeFor, type EditContext } from './context';
 import { scopeFor } from './scope';
-import type { Operation } from './operation';
-
-type Language = 'en' | 'ko' | 'ja' | 'zh';
 export type ToolLine = FrameRange & { text: string };
 export type ToolRequest = {
-  task: 'translate' | 'narrate';
   lines: ToolLine[];
-  target?: Language;
-  source?: Language;
-  voice?: string;
+  voice: string;
   fromTitles: boolean;
 };
-const languages: Record<string, Language> = {
-  영어: 'en',
-  영문: 'en',
-  한국어: 'ko',
-  한글: 'ko',
-  일본어: 'ja',
-  일어: 'ja',
-  중국어: 'zh',
-  중문: 'zh'
-};
-function translationDirection(message: string) {
-  const matches = Array.from(
-    message.matchAll(
-      /(영어|영문|한국어|한글|일본어|일어(?=로)|중국어|중문)(으로|로)?/g
-    )
-  );
-  const choices = new Set(matches.map((m) => languages[m[1]!]!));
-  const explicit = matches.filter((m) => m[2]);
-  if (choices.size > 2 || (choices.size === 2 && explicit.length !== 1))
-    throw Error('번역 방향을 “영어 자막을 한국어로”처럼 알려 주세요.');
-  const name = (explicit[0] ?? matches[0])?.[1];
-  const target = name ? languages[name] : undefined;
-  const source = Array.from(choices).find((value) => value !== target);
-  return { target, ...(source && { source }) };
-}
-const unsupported =
-  /프랑스어|스페인어|외국어|독일어|아랍어|러시아어|베트남어|태국어|포르투갈어/;
-
 // Parse only explicit requests. Never forward the conversation, URLs or the
 // user's unrelated text when a command can be handled inside the editor.
 export function toolRequest(
@@ -86,40 +52,34 @@ export function toolRequest(
     )
   )
     return;
-  const direction = translationDirection(s);
-  const { target } = direction;
-  if (!narration && (!captions || (!target && !/번역/.test(s)))) return;
   if (!narration && quotes.length) return;
   if (
-    narration &&
+    /번역|영어|영문|한국어|한글|일본어|일어로|중국어|중문|프랑스어|스페인어|외국어|독일어|아랍어|러시아어|베트남어|태국어|포르투갈어/.test(
+      s
+    )
+  )
+    throw Error(
+      '자동 번역은 지원하지 않아요. 사용할 문구를 따옴표 안에 직접 입력해 주세요.'
+    );
+  if (!narration) return;
+  if (
     /지워|제거|해제|꺼|켜|삭제|볼륨|음량|줄여|낮춰|빼줘|음소거|높여|키워|올려|작게|크게|페이드|잘안들|%|퍼센트/.test(
       s
     )
   )
     return;
   if (
-    narration &&
     !quotes.length &&
     !/생성|만들|추가|넣|붙여|읽|입혀|입히|해줘|해주세요|더빙해|자동|제작/.test(
       s
     )
   )
     return;
-  if (unsupported.test(s) || (!narration && !target))
-    throw Error(
-      '번역할 언어를 한국어, 영어, 일본어, 중국어 중에서 지정해 주세요.'
-    );
-  if (narration && target === 'zh')
-    throw Error(
-      '내레이션은 한국어, 영어, 일본어를 지원해요. 중국어 자막을 먼저 번역해 주세요.'
-    );
   if (
     quotes.length > 1 ||
     /음악|페이드|배속|모자이크|색보정|제거|잘라|삭제|나머지|업로드/.test(s)
   )
-    throw Error(
-      '번역과 음성 제작은 다른 편집과 나눠서 한 번에 하나씩 요청해 주세요.'
-    );
+    throw Error('음성 제작은 다른 편집과 나눠서 한 번에 하나씩 요청해 주세요.');
   const each = /(?:장면|컷|씬)(?:마다|별)|(?:모든|각)(?:장면|컷|씬)/.test(s);
   const range = each ? wholeFor(ctx) : scopeFor(s, ctx, true);
   const existing = cues(ctx)
@@ -158,13 +118,12 @@ export function toolRequest(
     throw Error(
       '자막이나 장면 제목을 확인해 주세요. 한 문구에 300자, 최대 80개까지 처리할 수 있어요.'
     );
-  if (lines.reduce((n, l) => n + l.text.length, 0) > (narration ? 1600 : 8000))
+  if (lines.reduce((n, l) => n + l.text.length, 0) > 1600)
     throw Error('문구가 길어요. 장면을 나눠 요청해 주세요.');
-  if (!narration) return { task: 'translate', lines, ...direction, fromTitles };
   const voice =
     (/남성|남자/.test(s) ? 'M' : 'F') +
     (/차분|낮은/.test(s) ? '2' : /밝은|발랄/.test(s) ? '3' : '1');
-  return { task: 'narrate', lines, ...direction, voice, fromTitles };
+  return { lines, voice, fromTitles };
 }
 
 export function voicePlacement(
@@ -202,19 +161,3 @@ export function voicePlacement(
   return { kind: 'SONG' as const, start, end, clip: { ...clip, track } };
 }
 export type VoicePreview = { url: string; file: File; asset: AudioMedia };
-export function translatedCaptions(
-  lines: ToolLine[],
-  result: unknown
-): Operation[] {
-  if (
-    !Array.isArray(result) ||
-    result.length !== lines.length ||
-    result.some((t) => typeof t !== 'string' || !t.trim() || t.length > 300)
-  )
-    throw Error(
-      '번역한 자막을 확인할 수 없어요. 짧은 구간으로 다시 시도해 주세요.'
-    );
-  return lines.map(({ start, end }, i) =>
-    editAction('CAPTION', { start, end }, null, result[i].trim())
-  );
-}
