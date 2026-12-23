@@ -13,7 +13,6 @@ export type EditInput = {
 export type EditOptions = {
   csrf: string;
   available: boolean;
-  remaining: number;
 };
 
 export const editKinds = [

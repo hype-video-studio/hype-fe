@@ -443,7 +443,7 @@ test('an explicit image request previews a single AI candidate without replacing
   expect(posted).toEqual([]);
   for (const [code, message] of [
     [422, '등록된 여행지'],
-    [429, '생성 한도'],
+    [403, '작업실 연결'],
     [409, '이미 요청한 이미지'],
     [503, '사용할 수 없어요'],
     [502, '생성 결과를 받지 못했어요']

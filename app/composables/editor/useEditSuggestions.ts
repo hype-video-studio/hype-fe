@@ -26,12 +26,7 @@ export function useEditSuggestions(studioUrl: string) {
       });
       if (!result.ok) return;
       const menu: EditOptions = await result.json();
-      if (
-        !lifetime.signal.aborted &&
-        menu.csrf &&
-        menu.available === true &&
-        Number.isInteger(menu.remaining)
-      )
+      if (!lifetime.signal.aborted && menu.csrf && menu.available === true)
         options.value = menu;
     } catch {
       /* Older servers and offline sessions still have local editing. */
@@ -46,7 +41,7 @@ export function useEditSuggestions(studioUrl: string) {
 
   async function request(message: string, context: EditContext) {
     const menu = options.value;
-    if (!menu || !menu.remaining || active) return;
+    if (!menu || active) return;
     const controller = new AbortController();
     active = controller;
     asking.value = true;
@@ -68,10 +63,6 @@ export function useEditSuggestions(studioUrl: string) {
         })
       });
       if (!response.ok) {
-        if (response.status === 429)
-          throw Error(
-            '오늘의 AI 제안 횟수를 모두 썼어요. 이 탭에서 편집은 계속할 수 있어요.'
-          );
         if (response.status === 401 || response.status === 403)
           throw Error('로그인 상태를 다시 확인해 주세요.');
         throw Error('AI 제안을 받지 못했어요. 기본 편집은 계속할 수 있어요.');

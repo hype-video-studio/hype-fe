@@ -133,8 +133,6 @@ function explain(error: unknown) {
         return '로그인 상태를 확인하고 다시 시도해 주세요.';
       case 409:
         return '다른 창에서 작업이 변경됐어요. 새로고침해 주세요.';
-      case 429:
-        return '오늘 대화 요청 한도를 모두 사용했어요. 한국 시간 오전 9시부터 다시 받을 수 있어요.';
       case 503:
         return 'AI 서비스에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.';
     }

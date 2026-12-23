@@ -222,8 +222,6 @@ const {
 } = useStudioMutations({ url, view, pending, error });
 const attemptState = shallowRef(0);
 const adding = shallowRef(false);
-const ideaLimit =
-  '오늘 기획안 요청 20회를 모두 사용했어요. 한국 시간 오전 9시부터 다시 받을 수 있어요.';
 const ideaUnavailable =
   '기획안 작성 서비스에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.';
 async function moreIdeas() {
@@ -254,8 +252,7 @@ async function moreIdeas() {
       }
     );
     if (id !== props.id) return;
-    if (response.status === 429) error.value = ideaLimit;
-    else if (response.status === 503) error.value = ideaUnavailable;
+    if (response.status === 503) error.value = ideaUnavailable;
     else if (response.status === 409)
       error.value =
         '다른 창에서 기획안이 변경됐거나 요청 중이에요. 잠시 후 새로고침해 주세요.';
@@ -334,8 +331,8 @@ onMounted(() =>
               '작업실 연결을 확인하지 못했어요. 새로고침한 뒤 다시 시도해 주세요.';
             return;
           }
-          if (response.status === 429 || response.status === 503) {
-            error.value = response.status === 429 ? ideaLimit : ideaUnavailable;
+          if (response.status === 503) {
+            error.value = ideaUnavailable;
             return;
           }
           if (response.status === 502 || response.status === 504) {
@@ -450,13 +447,9 @@ async function request(
     const issue = await travelIssue(response);
     if (response.status === 401) {
       error.value = '로그인한 뒤 다시 시도해 주세요.';
-    } else if (
-      response.status === 429 &&
-      action === 'video' &&
-      view.value.localMode
-    ) {
+    } else if (response.status === 429 && action === 'video') {
       error.value =
-        '다른 영상을 처리하는 중이에요. 잠시 후 다시 시도해 주세요.';
+        '영상 제작이 진행 중이거나 오늘의 영상 생성 1회를 사용했어요.';
     } else if (response.status === 409 && action === 'script') {
       error.value =
         '다른 창에서 주제나 선택한 안을 바꿨어요. 새로고침해 확인해 주세요.';
@@ -471,9 +464,6 @@ async function request(
         action === 'video'
           ? '사진과 음원을 확인해 주세요. 대본은 그대로 남아 있어요.'
           : '선택한 장소를 다시 확인해 주세요.';
-    } else if (response.status === 429 && action === 'script') {
-      error.value =
-        '오늘의 대본 생성 한도에 도달했어요. 내일 다시 시도해 주세요.';
     } else if (response.status === 503) {
       if (action === 'video' && (await restoreVideoReceipt(endpoint))) return;
       error.value = view.value.localMode

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useVideoQuota } from '~/composables/useVideoQuota';
+
 import StudioMediaList from './StudioMediaList.vue';
 import { createMediaCards } from '~/utils/editor/mediaCards';
 import { shallowRef, computed, toRefs } from 'vue';
@@ -203,8 +205,12 @@ const selectedMedia = computed(() =>
     : activeMedia.value
 );
 
+const { message: quotaMessage } = useVideoQuota(
+  () => !busy.value && !!redoPlan.value?.available
+);
 const canRedo = computed(() =>
   Boolean(
+    !quotaMessage.value &&
     redoPlan.value?.available &&
     displayDefault.value &&
     !busy.value &&
@@ -493,6 +499,13 @@ function dragVisualMedia(event: DragEvent, index: number) {
         (src) => (failedThumbnails = new Set(failedThumbnails).add(src))
       "
     />
+    <p
+      v-if="quotaMessage && renders && mediaTab === 'video'"
+      role="status"
+      class="text-sm text-zinc-300"
+    >
+      {{ quotaMessage }}
+    </p>
     <StudioVersionActions
       v-if="renders && mediaTab === 'video'"
       :versions="versionState"

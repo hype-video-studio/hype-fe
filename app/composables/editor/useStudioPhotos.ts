@@ -126,12 +126,6 @@ export function useStudioPhotos(
             '이전 OpenAI 요청 결과를 확인할 수 없어요. 다시 시도하면 비용이 드는 새 요청이 전송될 수 있어요.',
           retry: true
         };
-      case 'IMAGE_LIMIT_REACHED':
-        return {
-          message:
-            '오늘 AI 이미지 준비 한도 20회를 모두 사용했어요. 내 사진을 올리거나 한국 시간 오전 9시 이후 다시 시도해 주세요.',
-          retry: false
-        };
       default:
         return null;
     }

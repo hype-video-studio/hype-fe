@@ -31,8 +31,6 @@ async function requestImage(url: string, revision: string, csrf: string) {
         return '이미 요청한 이미지가 있거나 대본이 바뀌었어요. 잠시 후 사진 후보를 다시 열어 주세요.';
       case 422:
         return '등록된 여행지를 선택한 뒤 이미지를 만들 수 있어요.';
-      case 429:
-        return '이미지 생성 한도에 도달했어요. 실제 사진을 선택하거나 내 사진을 올려 주세요.';
       case 503:
         return '이 작업실에서 OpenAI 이미지 생성을 사용할 수 없어요.';
     }

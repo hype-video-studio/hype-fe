@@ -1027,3 +1027,42 @@ test('a saved reply can recover a single pitch and then show two alternatives', 
     ).toBe(index + 1);
   }
 });
+
+test('daily video limit leaves storyboard editing available', async ({
+  page
+}) => {
+  const id = '00000000-0000-4000-8000-000000000715';
+  const ideas = ['idea-1', 'idea-2', 'idea-3'].map((id, i) => ({
+    id,
+    title: '해변 산책 ' + i,
+    hook: '해변의 파도'
+  }));
+  await page.route('**/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/start') return route.fulfill({ json: { id } });
+    if (path === '/api/workspace')
+      return route.fulfill({
+        json: {
+          view: {
+            production: true,
+            status: 'REVIEW',
+            prompt: '강릉',
+            selection: { ideaId: draft.ideaId }
+          },
+          ideas,
+          production: draft
+        }
+      });
+    if (path === '/api/flows/video-quota')
+      return route.fulfill({ json: { used: true, pending: null } });
+    return route.continue();
+  });
+  await openProjectHome(page);
+  await page.getByRole('textbox', { name: '영상 주제' }).fill('강릉');
+  await page.getByRole('button', { name: '아이디어 발굴하기' }).click();
+  await expect(page.getByText(/한국 시간 자정/)).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: '승인하고 영상 제작' })
+  ).toBeDisabled();
+  await expect(page.getByRole('button', { name: '수정 저장' })).toBeEnabled();
+});

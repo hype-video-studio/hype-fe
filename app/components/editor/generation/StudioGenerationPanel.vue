@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useVideoQuota } from '~/composables/useVideoQuota';
+
 import { shallowRef, useId, toRefs } from 'vue';
 import { LoaderCircle } from '@lucide/vue';
 import VideoGeneration from './VideoGeneration.vue';
@@ -95,19 +97,23 @@ const {
   compareVideoActions,
   canGenerate
 } = props.generation;
+const { message: quotaMessage, used } = useVideoQuota(
+  () => !busy.value && (showVideoAction.value || !!view.value.canGenerateShots)
+);
 const editHintId = useId();
 const generationReview = shallowRef<InstanceType<
   typeof StudioGenerationReview
 > | null>(null);
 function showGenerationReview() {
-  if (!canGenerate.value || !generationRevision.value) return;
+  if (quotaMessage.value || !canGenerate.value || !generationRevision.value)
+    return;
   emit('pause');
   generationReview.value?.open(generationRevision.value);
 }
 function approveGeneration(revision: string) {
   if (revision !== generationRevision.value) {
     notice.value = '영상 계획이 바뀌었어요. 새 계획을 확인해 주세요.';
-  } else if (canGenerate.value) {
+  } else if (!quotaMessage.value && canGenerate.value) {
     props.project.onGenerate(revision);
   }
 }
@@ -402,13 +408,16 @@ function approveGeneration(revision: string) {
       >
         이 버전에 AI 효과를 적용하려면 먼저 기본으로 설정해 주세요.
       </p>
+      <p v-if="quotaMessage" role="status" class="text-sm text-zinc-300">
+        {{ quotaMessage }}
+      </p>
       <StudioVideoAction
         v-if="compareVideoActions"
         mode="photos"
         :score="generatedMusic"
         :retry="view.status === 'VIDEO_FAILED'"
         :hint="draft ? editHintId : undefined"
-        :disabled="!canGenerate"
+        :disabled="!!quotaMessage || !canGenerate"
         @click="showGenerationReview"
       />
       <VideoGeneration
@@ -430,7 +439,13 @@ function approveGeneration(revision: string) {
         :original="complete ? url + '/video' + versionQuery : undefined"
         :cuts="cuts"
         :disabled="
-          !!draft || storyboardDirty || busy || saving || uploading || preparing
+          used ||
+          !!draft ||
+          storyboardDirty ||
+          busy ||
+          saving ||
+          uploading ||
+          preparing
         "
         @pause="emit('pause')"
       />
@@ -441,7 +456,7 @@ function approveGeneration(revision: string) {
         type="button"
         @click="showGenerationReview"
         :aria-describedby="draft ? editHintId : undefined"
-        :disabled="!canGenerate"
+        :disabled="!!quotaMessage || !canGenerate"
         :aria-busy="busy"
       >
         <LoaderCircle
@@ -461,7 +476,7 @@ function approveGeneration(revision: string) {
         :plan="videoPlan"
         :audio-mode="selection.audioMode"
         :uploaded-audio="view.uploadedAudio"
-        :can-confirm="canGenerate"
+        :can-confirm="!quotaMessage && canGenerate"
         @approve="approveGeneration"
         @inspect-cut="emit('inspectCut', $event)"
       />

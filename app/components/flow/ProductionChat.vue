@@ -36,8 +36,17 @@ function openEditor(event: MouseEvent) {
   event.preventDefault();
   if (!props.opening) emit('openEditor');
 }
-const { url, state, prompts, notice, saving, running, send, load } =
-  useProduction(props.id, props.idea.id, props.resume, props.initial);
+const {
+  url,
+  state,
+  quotaMessage,
+  prompts,
+  notice,
+  saving,
+  running,
+  send,
+  load
+} = useProduction(props.id, props.idea.id, props.resume, props.initial);
 const request = ref('');
 const mode = ref<AudioMode>('INSTRUMENTAL');
 const music = ref('');
@@ -263,7 +272,7 @@ async function revise() {
           </button>
           <button
             :class="primary"
-            :disabled="saving || !valid || !!request.trim()"
+            :disabled="!!quotaMessage || saving || !valid || !!request.trim()"
             @click="send('approve', { prompts, confirmed: true })"
           >
             승인하고 영상 제작 <ArrowRight :size="16" />
@@ -388,7 +397,9 @@ async function revise() {
           <div class="flex justify-end">
             <button
               :class="primary"
-              :disabled="saving || (mode !== 'SILENT' && !music.trim())"
+              :disabled="
+                !!quotaMessage || saving || (mode !== 'SILENT' && !music.trim())
+              "
               @click="send('finish', { mode, message: music, confirmed: true })"
             >
               {{ mode === 'SILENT' ? '현장음으로 완성' : '음악 생성 및 합성' }}
@@ -478,14 +489,14 @@ async function revise() {
         <button
           v-if="phase === 'SCORE' || phase === 'SUGGEST'"
           class="mr-4 cursor-pointer text-sm underline"
-          :disabled="saving"
+          :disabled="saving || !!quotaMessage"
           @click="send('finish', { confirmed: true, mode: 'SILENT' })"
         >
           현장음만으로 완성
         </button>
         <button
           :class="primary"
-          :disabled="saving || (phase === 'VIDEO' && !valid)"
+          :disabled="!!quotaMessage || saving || (phase === 'VIDEO' && !valid)"
           @click="
             send('retry', {
               confirmed: true,
@@ -526,6 +537,9 @@ async function revise() {
                 ? '영상과 음향을 합치고 있어요'
                 : '두 장면의 연출과 대사를 기획하고 있어요'
       }}
+    </p>
+    <p v-if="quotaMessage" role="status" class="text-sm text-zinc-300">
+      {{ quotaMessage }}
     </p>
     <div
       v-if="notice"

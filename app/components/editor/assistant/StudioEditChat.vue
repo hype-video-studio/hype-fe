@@ -436,12 +436,10 @@ async function openAi() {
   confirmAi.value = true;
   await load();
   if (!confirmAi.value) return;
-  if (!options.value?.remaining) {
+  if (!options.value) {
     confirmAi.value = false;
     feedback(
-      options.value
-        ? '오늘의 AI 제안 횟수를 모두 썼어요. 이 기기에서 편집은 계속할 수 있어요.'
-        : '지금은 AI 제안에 연결할 수 없어요. 입력한 내용은 전송하지 않았어요. 예시를 선택하거나 직접 편집해 주세요.'
+      '지금은 AI 제안에 연결할 수 없어요. 입력한 내용은 전송하지 않았어요. 예시를 선택하거나 직접 편집해 주세요.'
     );
     return;
   }
@@ -717,7 +715,7 @@ async function openAi() {
         class="rounded-xl bg-system-blue/15 p-3 text-xs leading-5 text-slate-200"
       >
         <div class="flex items-center justify-between gap-2">
-          <strong>AI 제안 · 오늘 {{ options.remaining }}회 남음</strong>
+          <strong>AI 제안</strong>
           <button
             aria-label="AI 제안 닫기"
             type="button"
@@ -733,7 +731,7 @@ async function openAi() {
         <button
           type="button"
           class="mt-2 min-h-9 w-full rounded-md bg-slate-100 px-2 font-semibold text-zinc-950 disabled:opacity-50"
-          :disabled="!!blocked || !input.trim() || asking || !options.remaining"
+          :disabled="!!blocked || !input.trim() || asking"
           @click="send(input, true)"
         >
           이번 요청만 보내기

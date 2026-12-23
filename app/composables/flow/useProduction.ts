@@ -1,3 +1,4 @@
+import { useVideoQuota } from '~/composables/useVideoQuota';
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import { studioUrl } from '#shared/studio';
 import type { Production } from '#shared/production';
@@ -12,6 +13,12 @@ export function useProduction(
   const url =
     studioUrl(id, useRuntimeConfig().public.apiBaseUrl) + '/production';
   const state = shallowRef<Production>();
+  const { message: quotaMessage, refresh } = useVideoQuota(() => {
+    const p = state.value;
+    if (!p || ['PLAN', 'REFERENCES', 'COMPLETE'].includes(p.phase))
+      return false;
+    return !!p.error || p.phase === 'REVIEW' || p.phase === 'MUSIC';
+  }, id);
   const prompts = ref<string[]>([]);
   const notice = ref('');
   const saving = ref(false);
@@ -94,14 +101,18 @@ export function useProduction(
     } catch (error) {
       const code = (error as { statusCode?: number }).statusCode;
       await read().catch(() => false);
+      if (code === 429) {
+        await refresh().catch(() => {});
+        if (!quotaMessage.value)
+          notice.value = '영상 생성 가능 여부를 다시 확인해 주세요.';
+        return false;
+      }
       notice.value =
         code === 400
           ? '서버가 요청 내용을 읽지 못했어요. 입력 내용을 확인해 주세요.'
-          : code === 429
-            ? '오늘의 제작 요청 한도에 도달했어요.'
-            : code === 409
-              ? '다른 창에서 작업이 변경됐어요. 최신 내용을 확인해 주세요.'
-              : '요청 결과를 확인하지 못했어요. 작업 상태를 확인해 주세요.';
+          : code === 409
+            ? '다른 창에서 작업이 변경됐어요. 최신 내용을 확인해 주세요.'
+            : '요청 결과를 확인하지 못했어요. 작업 상태를 확인해 주세요.';
       return false;
     } finally {
       saving.value = false;
@@ -129,5 +140,15 @@ export function useProduction(
       notice.value = '작업 상태에 다시 연결하고 있어요.';
     }
   });
-  return { url, state, prompts, saving, notice, running, send, load };
+  return {
+    url,
+    state,
+    quotaMessage,
+    prompts,
+    saving,
+    notice,
+    running,
+    send,
+    load
+  };
 }
