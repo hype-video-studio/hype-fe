@@ -7,10 +7,8 @@ export default defineConfig({
     'typescript',
     'unicorn',
     'oxc',
-    'nextjs',
-    'react',
     'import',
-    'jsx-a11y',
+    'vue',
     'vitest'
   ],
   categories: {
@@ -31,19 +29,7 @@ export default defineConfig({
     'typescript/no-require-imports': 'error',
     'typescript/no-unnecessary-type-constraint': 'error',
     'typescript/no-unsafe-function-type': 'error',
-    'react/display-name': 'error',
-    'react/jsx-no-comment-textnodes': 'error',
-    'react/no-unescaped-entities': 'error',
     'import/no-anonymous-default-export': 'error',
-    'jsx-a11y/alt-text': [
-      'error',
-      {
-        elements: ['img'],
-        img: ['Image']
-      }
-    ],
-    'react/rules-of-hooks': 'error',
-    'react/require-render-return': 'error',
     'no-unused-vars': [
       'error',
       {

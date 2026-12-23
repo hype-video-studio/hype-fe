@@ -1,0 +1,139 @@
+@import 'tailwindcss';
+@source '../../nuxt.config.ts';
+@source '../pages/발표.vue';
+@custom-variant short (@media (max-height: 900px));
+
+@theme {
+  --font-sans: system-ui, sans-serif;
+  --color-background: #0a0a0a;
+  --color-surface-outer: #101013;
+  --color-foreground: #ededed;
+  /* Apple HIG system blue for dark backgrounds. */
+  --color-system-blue: #0091ff;
+  --color-system-blue-contrast: #5cb8ff;
+  --animate-hero-matrix-tilt: hero-matrix-tilt 4s ease-in-out infinite alternate;
+  --animate-hero-matrix-sweep: hero-matrix-sweep 6s ease-in-out infinite;
+  --animate-card-shimmer: card-shimmer 2.4s ease-in-out infinite;
+
+  --animate-prompt-scroll: prompt-scroll 54s linear infinite;
+
+  @keyframes prompt-scroll {
+    to {
+      transform: translateY(-50%);
+    }
+  }
+
+  @keyframes card-shimmer {
+    from {
+      translate: -100% 0;
+    }
+
+    60%,
+    to {
+      translate: 100% 0;
+    }
+  }
+
+  @keyframes hero-matrix-tilt {
+    from {
+      rotate: 1 1 0 -6deg;
+    }
+
+    to {
+      rotate: 1 1 0 6deg;
+    }
+  }
+
+  @keyframes hero-matrix-sweep {
+    from {
+      mask-position: 100% 0;
+    }
+
+    65%,
+    to {
+      mask-position: 0 0;
+    }
+  }
+}
+#__nuxt {
+  display: contents;
+}
+
+:root {
+  --focus: #92caff;
+  --work: #2c2c2e;
+}
+html {
+  overflow-wrap: anywhere;
+}
+button:not(:disabled),
+summary {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+dialog {
+  color: #ededed;
+  background: #202027;
+  word-break: keep-all;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.72);
+}
+.hype-primary,
+.hype-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  padding: 8px 20px;
+  border-radius: 999px;
+  line-height: 1.4;
+  font-weight: 600;
+  transition: background-color 0.14s;
+}
+.hype-primary {
+  background: var(--color-system-blue);
+  color: #09090b;
+}
+.hype-primary:enabled:hover,
+a.hype-primary:hover {
+  background: #269fff;
+}
+.hype-secondary {
+  background: #29292e;
+  color: white;
+  border: 1px solid #49494e;
+}
+.hype-secondary:enabled:hover,
+a.hype-secondary:hover {
+  background: #3b3b40;
+}
+.hype-primary:disabled,
+.hype-secondary:disabled {
+  cursor: default;
+  color: #bbb;
+  background: #36363b;
+}
+@media (max-width: 440px) {
+  .hype-primary,
+  .hype-secondary {
+    padding: 9px 12px;
+    font-size: 14px;
+    gap: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

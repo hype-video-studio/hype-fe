@@ -1,0 +1,966 @@
+[data-edit-workspace][aria-label] {
+  --edit-panel: #2c2c2e;
+  --edit-secondary: #bfbfc1;
+  --edit-separator: #515153;
+  color: white;
+  background: #101013;
+}
+[data-edit-workspace] [data-cell] {
+  scrollbar-color: #616167 transparent;
+  scrollbar-width: thin;
+}
+[data-edit-workspace]
+  [data-cell]
+  input:not([type='range'], [type='checkbox'], [type='radio'], [type='file']),
+[data-edit-workspace] [data-cell] textarea {
+  color: #fff;
+}
+[data-edit-workspace] :focus-visible {
+  outline: 2px solid var(--color-system-blue-contrast);
+  outline-offset: 1px;
+}
+[data-edit-workspace] [data-grid] {
+  touch-action: auto;
+}
+[data-edit-workspace] [role='separator'] {
+  touch-action: none;
+}
+[data-mobile-tool][data-edit-workspace] {
+  min-height: 0;
+  height: 100%;
+  width: 100%;
+}
+[data-mobile-tool] [data-grid] {
+  position: relative;
+  flex: 1 1 0%;
+  height: auto;
+  min-height: 0;
+  display: block;
+}
+[data-mobile-tool] [role='separator'],
+[data-mobile-tool] [data-grid] > [data-pane] {
+  display: none;
+}
+[data-mobile-cell='viewer'] [data-grid] > [data-pane='viewer'],
+[data-mobile-cell='script'] [data-grid] > [data-pane='script'],
+[data-mobile-cell='timeline'] [data-grid] > [data-pane='timeline'],
+[data-mobile-cell='media'] [data-grid] > [data-pane='media'] {
+  display: flex;
+  height: 100%;
+  width: 100%;
+  overflow: hidden !important;
+  border-radius: 12px 12px 0 0;
+}
+[data-mobile-tool] [data-cell] :is(button, label, summary) {
+  font-size: 14px;
+}
+[data-mobile-tool]
+  [data-cell]
+  :is(
+    input:not([type='range'], [type='checkbox'], [type='radio'], [type='file']),
+    textarea,
+    select
+  ) {
+  font-size: 16px;
+  min-height: 38px;
+}
+[data-mobile-tool]
+  [data-pane='script']
+  :is(button, label:has(input[type='file'])),
+[data-mobile-tool]
+  [data-pane='media']
+  :is(button, label:has(input[type='file'])) {
+  min-height: 40px;
+}
+[data-mobile-tool] [data-pane='viewer'] > div:nth-child(2) {
+  min-height: 0;
+}
+[data-mobile-tool] [data-pane='viewer'] button {
+  min-height: 36px;
+  min-width: 32px;
+}
+[data-mobile-tool] [data-timeline-viewport] {
+  padding-inline: 10px;
+}
+[data-mobile-tool] [data-pane='timeline'] > header {
+  gap: 4px;
+  padding-block: 4px;
+}
+[data-mobile-tool] [data-pane='timeline'] > header button {
+  min-height: 36px;
+  min-width: 32px;
+}
+[data-mobile-tool] [data-pane='timeline'] > header h2 {
+  font-size: 13px;
+}
+[data-mobile-tool] [data-pane='timeline'] [aria-label='타임라인 편집 기록'] {
+  flex-wrap: wrap;
+}
+[data-mobile-tool] [data-pane='timeline'] input[type='range'] {
+  touch-action: pan-y;
+}
+[data-mobile-tool] [data-pane='media'] [aria-label='미디어 종류'] button {
+  padding-inline: 12px;
+  min-height: 40px;
+}
+[data-mobile-tool='media'] [aria-label='미디어 종류'] button:nth-child(3),
+[data-mobile-tool='media'] [aria-label='미디어 종류'] button:nth-child(4),
+:is([data-mobile-tool='caption'], [data-mobile-tool='audio'])
+  [aria-label='미디어 종류'],
+:is([data-mobile-tool='caption'], [data-mobile-tool='audio'])
+  [data-pane='media']
+  > div:first-child {
+  display: none;
+}
+:is([data-mobile-tool='caption'], [data-mobile-tool='audio'])
+  [data-pane='media'] {
+  padding-top: 12px;
+}
+[data-mobile-tool] [data-script-scroll] {
+  scrollbar-gutter: auto;
+}
+[data-mobile-tool] [data-script-scroll] :is(input, textarea) {
+  padding: 8px;
+}
+[data-mobile-tool][data-script-edit] [data-script-footer],
+[data-mobile-tool][data-script-edit='details'] [aria-label='전체 영상 대본'],
+[data-mobile-tool][data-script-edit='cut']
+  [aria-label='전체 영상 대본']
+  > li:not([data-editing-cut]),
+[data-mobile-tool][data-script-edit='cut'] [data-script-scroll] > div:has(h1) {
+  display: none;
+}
+[data-mobile-tool] [data-script-actions],
+[data-mobile-tool] [data-caption-actions] {
+  position: sticky;
+  z-index: 5;
+  bottom: -1px;
+  padding-block: 8px;
+  border-top: 1px solid var(--edit-separator);
+  background: var(--edit-panel);
+}
+[data-mobile-tool] [data-script-actions] button {
+  flex: 1;
+  min-height: 44px;
+}
+[data-mobile-tool] [data-caption-actions] {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+[data-mobile-tool] [data-caption-actions] button {
+  flex: 1;
+}
+[data-mobile-tool] [data-script-footer] > div:last-child > button {
+  min-height: 42px;
+  width: 100%;
+}
+[data-mobile-tool]
+  .mobile-studio-top
+  [aria-label='영상 내보내기']
+  > :first-child {
+  background: var(--color-system-blue);
+  border-radius: 8px;
+  color: var(--color-zinc-950);
+  min-width: 34px;
+}
+@media (max-height: 500px) {
+  [data-mobile-tool] .mobile-studio-nav button {
+    min-height: 39px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  [data-mobile-tool] .mobile-studio-top,
+  [data-mobile-tool] [data-pane] > header {
+    min-height: 36px;
+  }
+  [data-mobile-tool]:not([data-production-studio])
+    [data-pane='script']
+    > header {
+    display: none;
+  }
+  [data-mobile-tool] [data-script-footer] > p:not([role='alert']) {
+    display: none;
+  }
+  [data-mobile-tool] [data-pane='viewer'] > div:first-child {
+    height: 34px;
+  }
+  [data-mobile-tool]:has(:is(textarea, input:not([type='range'])):focus)
+    :is(.mobile-studio-nav, .mobile-studio-top) {
+    display: none;
+  }
+}
+@media (prefers-contrast: more) {
+  [data-edit-workspace][aria-label] {
+    --edit-secondary: #fff;
+    --edit-separator: #929fb8;
+  }
+}
+[data-mobile-tool] [data-script-scroll],
+[data-mobile-tool] [aria-label='자막 편집'] {
+  scroll-padding-bottom: 70px;
+}
+[data-mobile-tool]
+  :is([data-mobile-music], [data-pane='timeline'])
+  [aria-label='음악 트랙']
+  input[type='number'] {
+  max-width: 90px;
+}
+[data-mobile-tool] [data-mobile-music] [aria-label='음악 트랙'] {
+  margin-top: 4px;
+}
+[data-mobile-tool] [data-mobile-music] button {
+  min-height: 32px !important;
+}
+[data-mobile-tool] [data-mobile-music] [data-audio-clip] {
+  min-height: 0 !important;
+}
+@media (max-height: 500px) {
+  [data-mobile-tool] [data-script-scroll] {
+    padding-bottom: 2rem;
+  }
+  [data-mobile-tool] [data-mobile-music]:focus-within {
+    max-height: 85%;
+  }
+}
+/* Completed chat productions inherit the graphite surfaces of the planning room. */
+[data-project-chat][data-moving] {
+  position: fixed;
+  z-index: 60;
+  overflow: clip;
+  isolation: isolate;
+  pointer-events: none;
+  background: #1c1d23;
+  border-radius: 12px;
+  contain: layout paint;
+}
+[data-moving] > [data-chat-viewport] {
+  position: absolute;
+  inset-inline: 0;
+  margin-inline: auto;
+  bottom: 20px;
+  padding: 16px;
+  opacity: 0;
+}
+[data-studio-flight] {
+  position: fixed;
+  z-index: 61;
+  inset: 0;
+  pointer-events: none;
+  overflow: clip;
+}
+[data-lifted-video],
+[data-flying-shot] {
+  position: absolute;
+  will-change: transform, opacity;
+}
+[data-lifted-video] {
+  z-index: 1;
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 1px #f8fbff44,
+    0 18px 54px #05091699;
+}
+[data-flying-shot] {
+  background: #222632 center / cover no-repeat;
+  border-radius: 7px;
+  box-shadow:
+    inset 0 0 0 1px #d1edff99,
+    0 8px 20px #0006;
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+  text-shadow:
+    0 1px 5px #000,
+    0 1px 1px #000;
+}
+[data-studio-flight][data-narrow] [data-flying-shot] {
+  z-index: 2;
+}
+[data-filmstrip] [data-shot-frame] {
+  background-image: var(--filmstrip);
+}
+[data-filmstrip] [data-shot-frame] > svg {
+  visibility: hidden;
+}
+[data-project-chat]:is([data-docked], [data-moving])
+  :is([data-production-chat], article)
+  > p.ml-auto {
+  max-width: 92%;
+  padding: 10px 14px;
+  border-radius: 16px 16px 4px;
+  background: color-mix(in srgb, var(--color-system-blue) 25%, transparent);
+  overflow-wrap: anywhere;
+}
+[data-edit-history] [aria-label='대화 내역'] > div {
+  gap: 16px;
+}
+[data-edit-history] [aria-label='대화 내역'] article > * {
+  margin-bottom: 10px;
+}
+[data-edit-history] [data-production-chat] > section {
+  margin-block: 12px;
+}
+[data-edit-history] [data-production-chat] > section > * {
+  margin-bottom: 10px;
+}
+[data-docking] [data-grid] {
+  pointer-events: none;
+}
+[data-docking]:not([data-assembling]) [data-grid],
+[data-docking] [data-pane='script'],
+[data-docking] [role='separator'] {
+  opacity: 0;
+}
+@keyframes studio-arrive {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes studio-open-list {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 82% 0 round 12px);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 round 12px);
+  }
+}
+@keyframes studio-unroll {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes studio-scan {
+  0% {
+    left: 0;
+    opacity: 0;
+  }
+  15%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    left: 100%;
+    opacity: 0;
+  }
+}
+@keyframes studio-head {
+  from {
+    opacity: 0;
+    scale: 1 0.1;
+    color: var(--color-system-blue-contrast);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    color: #fff;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-assembling] [data-pane='viewer'] {
+    animation: studio-arrive 350ms 190ms ease-out backwards;
+  }
+  [data-assembling] [data-preview-screen] {
+    animation: studio-arrive 175ms 515ms ease-in-out backwards;
+  }
+  [data-assembling] [data-pane='media'] {
+    animation: studio-open-list 475ms 325ms cubic-bezier(0.17, 0.76, 0.22, 1)
+      backwards;
+  }
+  [data-assembling] [data-scene-list] {
+    animation: studio-arrive 280ms 594ms ease-out backwards;
+  }
+  [data-assembling] [data-pane='timeline'] {
+    animation: studio-arrive 275ms 415ms ease-out backwards;
+  }
+  [data-assembling] [data-timeline-viewport] {
+    position: relative;
+  }
+  [data-assembling] [data-timeline-viewport] > div:first-child,
+  [data-assembling] .mobile-studio-top input {
+    animation: studio-unroll 540ms 494ms cubic-bezier(0.5, 0.05, 0.16, 1)
+      backwards;
+  }
+  [data-assembling] [data-timeline-viewport]::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    bottom: 14%;
+    width: 46px;
+    margin-left: -46px;
+    pointer-events: none;
+    background: linear-gradient(
+      to right,
+      transparent,
+      color-mix(in srgb, var(--color-system-blue) 19%, transparent) 94%,
+      color-mix(in srgb, var(--color-system-blue) 80%, transparent)
+    );
+    mask-image: linear-gradient(transparent, black 16%, black 53%, transparent);
+    animation: studio-scan 540ms 494ms cubic-bezier(0.5, 0.05, 0.16, 1) both;
+  }
+  [data-assembling] [data-timeline-playhead] {
+    transform-origin: top;
+    animation: studio-head 230ms 838ms ease-out backwards;
+  }
+}
+[data-edit-workspace][data-production-studio] {
+  min-height: 0;
+  --edit-panel: #1c1d23;
+  --edit-secondary: #b7bac6;
+  --edit-separator: #393b44;
+}
+[data-production-studio] [data-preview-screen] {
+  min-height: 0;
+  background: #121318;
+}
+[data-production-studio]
+  [data-pane='viewer']
+  video[aria-label='완성된 홍보 영상'] {
+  background: transparent;
+}
+[data-production-studio] [data-pane='timeline'] > header {
+  border-bottom: 1px solid var(--edit-separator);
+  margin-bottom: 3px;
+}
+[data-production-studio] [data-pane='timeline'] > header h2 {
+  font-size: 14px;
+}
+[data-production-studio] [data-edit-chat] :is(button, label) {
+  cursor: pointer;
+}
+[data-production-studio] [data-edit-chat] button:disabled {
+  cursor: default;
+}
+[data-production-studio][data-mobile-tool='media']
+  [aria-label='미디어 종류']
+  button {
+  display: block;
+}
+[data-production-studio][data-mobile-tool] [data-edit-chat] textarea {
+  font-size: 16px;
+}
+@media (max-height: 660px) {
+  [data-production-studio] [data-edit-chat] textarea {
+    height: 36px;
+    min-height: 36px;
+  }
+}
+@media (prefers-contrast: more) {
+  [data-production-studio][data-edit-workspace] {
+    --edit-secondary: white;
+    --edit-separator: GrayText;
+  }
+}
+[data-production-studio] [data-picture-clip] {
+  background-size: auto 240%;
+  background-repeat: repeat-x;
+}
+[data-production-studio] [data-picture-clip] > span {
+  background: linear-gradient(0deg, #101013eb, transparent);
+  font-size: 11px;
+  padding-top: 12px;
+  padding-bottom: 3px;
+}
+[data-production-studio] [data-caption-lane] {
+  border-color: #554d70;
+  background: #282437;
+}
+[data-production-studio] [data-caption-lane] button[draggable] {
+  background: #493b68;
+  border-color: #756397;
+  font-size: 12px;
+  padding-inline: 8px;
+}
+[data-production-studio] [data-audio-clip] {
+  background-color: #143c3c;
+  border-color: #336666;
+}
+[data-production-studio] [data-audio-clip][aria-pressed='true'] {
+  border-color: var(--color-system-blue);
+  background-color: #175052;
+}
+[data-production-studio] [data-edit-step][aria-current='step'] {
+  background: color-mix(in srgb, var(--color-system-blue) 15%, transparent);
+  box-shadow: 0 0 0 1px var(--color-system-blue);
+  border-radius: 6px;
+}
+[data-production-studio] [data-edit-step] {
+  margin-inline: -8px;
+  padding-inline: 8px;
+}
+@media (max-height: 720px) {
+  [data-production-studio] [data-guide-toolbar] {
+    margin-bottom: 1px;
+  }
+  [data-production-studio] [data-edit-log] {
+    --log-gap: 10px;
+  }
+}
+[data-production-studio]:not([data-mobile-tool]) [data-pane='timeline'] {
+  container: production-timeline / size;
+}
+/* Keep native scrollbars below the header when track insets aren't available. */
+[data-production-studio] {
+  --header-overlap: 0px;
+}
+[data-production-studio] [data-scene-list] {
+  margin-top: calc(-1 * var(--header-overlap));
+  padding-top: calc(var(--header-overlap) + 0.5rem);
+  scroll-padding-top: calc(var(--header-overlap) + 0.5rem);
+}
+@supports selector(::-webkit-scrollbar-track) {
+  [data-production-studio] {
+    --header-overlap: 3rem;
+  }
+  [data-production-studio] :is([data-scene-list], [data-edit-log]) {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+  [data-production-studio]
+    :is([data-scene-list], [data-edit-log])::-webkit-scrollbar {
+    width: 8px;
+  }
+  [data-production-studio]
+    :is([data-scene-list], [data-edit-log])::-webkit-scrollbar-track {
+    margin-top: var(--header-overlap);
+  }
+  [data-production-studio]
+    :is([data-scene-list], [data-edit-log])::-webkit-scrollbar-thumb {
+    background: #616167;
+    border: 1px solid transparent;
+    background-clip: padding-box;
+    border-radius: 8px;
+  }
+}
+[data-production-studio] [data-edit-chat] {
+  container: editor-chat / size;
+  margin-top: calc(-1 * var(--header-overlap));
+}
+[data-production-studio] [data-edit-footer] {
+  max-height: calc(100% - var(--header-overlap));
+}
+[data-production-studio] [data-edit-log] {
+  padding-block: calc(var(--header-overlap) + var(--log-gap, 1rem))
+    var(--log-gap, 1rem);
+  scroll-padding-top: var(--header-overlap);
+}
+@container production-timeline (height < 264px) {
+  [data-pane='timeline'] > header {
+    min-height: 36px;
+    margin-bottom: 0;
+  }
+  [data-timeline-viewport] {
+    padding-bottom: 4px;
+  }
+  [data-time-scale] {
+    height: 21px;
+  }
+  [aria-label='편집 가능한 영상 컷'] {
+    height: 40px;
+  }
+  [aria-label='영상 컷 편집'] > div:has([aria-label='편집 가능한 영상 컷']) {
+    margin-top: 4px;
+  }
+  [aria-label='음악 트랙'] {
+    margin-top: 3px;
+  }
+  [data-sound-tools] {
+    margin-bottom: 2px;
+  }
+  [data-sound-tools] button {
+    min-height: 22px;
+  }
+  [data-audio-track],
+  [data-audio-drop-track] {
+    height: 30px;
+    margin-bottom: 0;
+  }
+  [data-caption-lane] {
+    height: 24px;
+  }
+}
+@container editor-chat (height < 465px) {
+  [data-edit-log] {
+    --log-gap: 10px;
+  }
+  [aria-label='편집 요청 예시'] button {
+    min-height: 38px;
+    padding-block: 6px;
+    margin-bottom: 5px;
+  }
+  [data-guide-toolbar] {
+    margin-bottom: 0;
+  }
+  [data-guide-toolbar] button {
+    min-height: 24px;
+  }
+}
+@container editor-chat (height < 390px) {
+  [data-edit-log] {
+    --log-gap: 6px;
+  }
+  textarea {
+    height: 36px;
+    min-height: 36px;
+  }
+}
+/* On a short landscape screen keep the review and the composer in view together. */
+@media (min-width: 620px) and (max-height: 599px) {
+  [data-production-studio][data-mobile-tool='chat'] [data-edit-chat] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(292px, 43%);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 8px;
+  }
+  [data-production-studio][data-mobile-tool='chat'] [data-edit-footer] {
+    align-self: center;
+    margin-top: var(--header-overlap);
+    border-left: 1px solid var(--edit-separator);
+    padding-block: 4px;
+  }
+  [data-production-studio][data-mobile-tool='chat'] [data-edit-footer] button {
+    min-height: 32px;
+    font-size: 12px;
+  }
+}
+@container editor-chat (height < 345px) {
+  [data-edit-footer]:has([data-ai-confirm]) [data-guide-toolbar] {
+    display: none;
+  }
+  [data-ai-confirm] {
+    padding-block: 6px;
+  }
+  [data-ai-confirm] button {
+    min-height: 28px;
+  }
+}
+
+/* The guide animates the editor itself. Only one small readout follows the pointer. */
+[data-edit-workspace]:has([data-edit-guide]) [data-timeline-playhead] {
+  transition: left 0.44s cubic-bezier(0.23, 0.78, 0.22, 1);
+}
+[data-edit-workspace]:has([data-edit-guide])
+  [data-edit-step][aria-current='step'] {
+  background: #ffffff0b;
+  box-shadow: inset 2px 0 var(--color-system-blue-contrast);
+}
+[data-edit-workspace]:has([data-guide-mode='scene'])
+  [data-preview-screen]
+  video {
+  animation: guide-focus 0.8s cubic-bezier(0.18, 0.78, 0.27, 1) both;
+}
+[data-edit-workspace]:has([data-typing]) [data-viewer-caption] p {
+  transform-origin: center;
+  animation:
+    guide-copy 0.65s steps(var(--letters, 10), end) both,
+    guide-settle 1.04s cubic-bezier(0.2, 0.75, 0.27, 1) both;
+}
+.guide-pointer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transition: transform 0.51s cubic-bezier(0.26, 0.75, 0.22, 1);
+}
+.guide-arrow {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  fill: white;
+  stroke: #171820;
+  filter: drop-shadow(0 1px 3px #0007);
+  transform-origin: top left;
+}
+.guide-press {
+  animation: guide-press 0.28s ease-out;
+}
+.guide-callout {
+  position: absolute;
+  bottom: 10px;
+  left: 13px;
+  width: max-content;
+  max-width: 220px;
+  white-space: nowrap;
+  border-radius: 13px;
+  background: rgba(248, 249, 253, 0.94);
+  backdrop-filter: blur(12px);
+  color: #151821;
+  box-shadow:
+    inset 0 0 0 1px #fff9,
+    0 4px 16px #0003,
+    0 1px 4px #0002;
+  padding: 10px 13px;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+.guide-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  animation: guide-label 0.26s ease-out;
+}
+.guide-label svg {
+  flex: none;
+}
+.guide-confirm {
+  color: color-mix(in srgb, var(--color-system-blue) 70%, black);
+  animation: guide-label 0.23s ease-out;
+}
+.guide-flip {
+  left: auto;
+  right: 9px;
+}
+.guide-below {
+  top: 27px;
+  bottom: auto;
+}
+.guide-highlight {
+  position: absolute;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px #e3f1ff,
+    0 3px 16px #0003,
+    inset 0 0 0 1px #def0ff59;
+  background: #edf6ff0c;
+  transition:
+    left 0.47s,
+    top 0.47s,
+    width 0.47s,
+    height 0.47s;
+  transition-timing-function: cubic-bezier(0.26, 0.75, 0.22, 1);
+}
+.guide-shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    109deg,
+    transparent 18%,
+    #f7fbff48 50%,
+    transparent 82%
+  );
+  animation: guide-reveal 0.83s 0.22s cubic-bezier(0.25, 0.64, 0.38, 1) both;
+}
+.guide-fader {
+  width: 82px;
+  position: relative;
+  height: 4px;
+  border-radius: 8px;
+  background: #191e2826;
+  margin: 0 3px;
+}
+.guide-fader span {
+  position: relative;
+  display: block;
+  height: 100%;
+  border-radius: 8px;
+  background: var(--color-system-blue);
+}
+.guide-fader i {
+  position: absolute;
+  right: -6px;
+  top: -4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: white;
+  box-shadow:
+    0 0 0 1px #191e2817,
+    0 1px 4px #0004;
+}
+@keyframes guide-press {
+  50% {
+    transform: scale(0.78);
+  }
+}
+@keyframes guide-label {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+@keyframes guide-reveal {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes guide-focus {
+  from {
+    filter: blur(5px);
+    transform: scale(1.035);
+  }
+  to {
+    filter: blur(0);
+    transform: scale(1);
+  }
+}
+@keyframes guide-copy {
+  from {
+    clip-path: inset(0 100% 0 0 round 3px);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 3px);
+  }
+}
+@keyframes guide-settle {
+  0%,
+  53% {
+    scale: 1.27;
+  }
+  100% {
+    scale: 1;
+  }
+}
+[data-production-studio] .guide-waveform {
+  transform: scaleY(var(--level));
+  transition: transform 0.75s cubic-bezier(0.16, 0.69, 0.24, 1);
+}
+[data-production-studio]:has([data-guide-mode='sound']) .guide-waveform {
+  animation: guide-wave 0.75s cubic-bezier(0.16, 0.69, 0.24, 1);
+}
+@keyframes guide-wave {
+  from {
+    transform: scaleY(var(--previous-level));
+  }
+  to {
+    transform: scaleY(var(--level));
+  }
+}
+
+/* Keep the scene list and timeline in place while the AI workspace opens. */
+[data-production-studio]:not([data-mobile-tool]) [data-pane='script'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden !important;
+}
+[data-production-studio]:not([data-mobile-tool])[data-tools-open]
+  [data-pane='script'] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+[data-production-studio]:not([data-mobile-tool]) #editor-media-tools {
+  grid-area: 1 / 2 / 3 / 3;
+  box-shadow: inset 1px 0 var(--edit-separator);
+}
+#editor-media-tools[inert] {
+  opacity: 0;
+  visibility: hidden;
+}
+[data-mobile-tool] #editor-media-tools[inert] {
+  display: none;
+}
+[data-mobile-tool] #editor-media-tools {
+  flex: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-production-studio]:not([data-mobile-tool])
+    [data-grid]:not(:has(> [role='separator']:focus)),
+  [data-production-studio]:not([data-mobile-tool]) [data-pane='script'] {
+    transition: grid-template-columns 240ms cubic-bezier(0.22, 0.75, 0.25, 1);
+  }
+  #editor-media-tools {
+    transition:
+      opacity 160ms ease,
+      visibility 160ms;
+  }
+}
+
+[data-simple-tracks] [aria-label='편집 가능한 영상 컷'] {
+  height: clamp(40px, 6vh, 58px);
+}
+[data-simple-tracks] [data-picture-clip] {
+  border-radius: 8px;
+}
+[data-simple-tracks] [data-caption-lane],
+[data-simple-tracks] :is([data-audio-track], [data-audio-drop-track]) {
+  height: clamp(32px, 4.5vh, 42px);
+  margin: 0;
+  border-radius: 8px;
+}
+[data-simple-tracks] [data-audio-track] {
+  border: none;
+  background: #182827;
+}
+[data-simple-tracks] [data-audio-drop-track] {
+  border-color: #36635d;
+}
+[data-simple-tracks] .timeline-grip {
+  position: absolute;
+  inset-block: 0;
+  width: min(10px, 25%);
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  cursor: ew-resize;
+}
+.timeline-grip::after {
+  content: '';
+  width: 2px;
+  height: 45%;
+  background: currentColor;
+  opacity: 0.55;
+  border-radius: 4px;
+}
+.timeline-grip:hover::after {
+  opacity: 1;
+}
+
+/* Keep the preview visible above the tracks on portrait phones. */
+@media (min-height: 650px) {
+  [data-production-studio][data-mobile-tool='timeline'] .mobile-studio-top {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    z-index: 5;
+    border: none;
+  }
+  [data-production-studio][data-mobile-tool='timeline']
+    .mobile-studio-top
+    > :not([aria-label='영상 내보내기']) {
+    display: none;
+  }
+  [data-production-studio][data-mobile-tool='timeline']
+    [data-pane='viewer']
+    > div:first-child {
+    padding-right: 78px;
+  }
+  [data-production-studio][data-mobile-tool='timeline'] [data-grid] {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-production-studio][data-mobile-tool='timeline']
+    [data-grid]
+    > [data-pane='viewer'] {
+    display: flex;
+    flex: 1 1 0;
+    overflow: hidden !important;
+  }
+  [data-production-studio][data-mobile-tool='timeline']
+    [data-grid]
+    > [data-pane='timeline'] {
+    flex: 0 0 min(280px, 45%);
+    height: auto;
+  }
+}
+[data-mobile-tool] [data-simple-tracks] [role='separator'] {
+  display: grid;
+}
+[data-mobile-tool] [data-simple-tracks] [data-track-action] button,
+[data-mobile-tool] [data-simple-tracks] [data-caption-lane] button,
+[data-mobile-tool] [data-simple-tracks] [data-audio-drop-track] button {
+  font-size: 12px;
+}

@@ -1,0 +1,29 @@
+export const MAX_IDEAS = 8;
+
+export type Idea = {
+  id: string;
+  keyword?: string | null;
+  topic?: string | null; // Older saved cards only have a title.
+  title: string;
+  hook: string;
+  itinerary?: string[];
+  treatment?: Treatment | null;
+  lyrics?: Lyrics | null; // Older saved cards predate generated lyrics.
+};
+
+/** One lyric line per cut, so the 30-second video maps to three lines. */
+export type Lyrics = {
+  title: string;
+  genre: string;
+  lines: [string, string, string];
+};
+
+export type Treatment = {
+  style: string;
+  transition: string;
+  reason: string;
+  choices: string[];
+  photos: Record<string, number>;
+  placeholders: boolean;
+  sequence?: { scene: string; motion: string }[];
+};

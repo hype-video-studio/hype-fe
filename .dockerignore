@@ -1,8 +1,14 @@
 .git
 .github
 .env*
-.next
 node_modules
 *.tsbuildinfo
 playwright-report
 test-results
+
+.nuxt
+.output
+
+# Local model weights, machine settings and preview files
+.hype-models/
+.hype-previews/
