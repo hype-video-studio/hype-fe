@@ -27,6 +27,8 @@ export type Production = {
     hash: string | null;
     missingReference: boolean;
     ready: boolean;
+    stage?: Production['phase'] | null;
+    stopped?: boolean;
   }[];
   instruction: string | null;
   history: { message: string; reply: string }[];

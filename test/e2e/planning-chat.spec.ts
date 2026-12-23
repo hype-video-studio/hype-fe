@@ -34,6 +34,7 @@ test('search evidence, follow-up and music stay in the same flow', async ({
   const prompt = '경주 월정교 여행 영상 만들어 줘';
   const turns: PlanningTurn[] = [];
   let approved = false;
+  let secondReady = false;
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/api/**', async (route) => {
@@ -110,7 +111,20 @@ test('search evidence, follow-up and music stay in the same flow', async ({
     if (url.pathname.endsWith('/studio/production')) {
       if (request.method() === 'GET')
         return route.fulfill({
-          json: { csrf: 'token', state: approved ? rendered : null }
+          json: {
+            csrf: 'token',
+            state: approved
+              ? {
+                  ...rendered,
+                  cuts: draft.cuts.map((cut, index) => ({
+                    ...cut,
+                    ready: index === 1 && secondReady,
+                    stage:
+                      index === 1 && secondReady ? 'COMPLETE' : 'POLL_VIDEO'
+                  }))
+                }
+              : null
+          }
         });
       expect(request.headers()['x-csrf-token']).toBe('token');
       const body = request.postDataJSON();
@@ -129,7 +143,7 @@ test('search evidence, follow-up and music stay in the same flow', async ({
       expect(body).toMatchObject({
         action: 'finish',
         mode: 'VOCAL',
-        message: '담백한 노래',
+        message: '직접 수정한 음악',
         confirmed: true
       });
       return route.fulfill({
@@ -251,8 +265,14 @@ test('search evidence, follow-up and music stay in the same flow', async ({
     .fill('첫 장면은 넓게');
   await page.getByRole('button', { name: '승인하고 영상 제작' }).click();
   await expect(page.getByText('영상 생성 중')).toBeVisible();
-  await expect(page.locator('video[controls]')).toHaveCount(2);
   await page.getByRole('button', { name: '노래' }).click();
+  const direction = page.getByRole('textbox', { name: '음악 제작 프롬프트' });
+  await expect(direction).toHaveValue('담백한 노래');
+  await direction.fill('직접 수정한 음악');
+  secondReady = true;
+  await expect(page.getByLabel('컷 2 영상')).toBeVisible();
+  await expect(page.getByLabel('컷 1 영상', { exact: true })).toHaveCount(0);
+  await expect(direction).toHaveValue('직접 수정한 음악');
   await page.getByRole('button', { name: '음악 생성 및 합성' }).click();
   await expect(page.locator('audio[controls]')).toHaveCount(1);
   await expect(page.locator('video[controls]')).toHaveCount(3);

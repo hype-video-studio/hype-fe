@@ -77,7 +77,7 @@ onMounted(() => {
         reveal(final.value ?? score.value ?? videos.value ?? header.value);
       else if (!value) reveal(header.value);
       else if (
-        (value === 'VIDEO' || value === 'POLL_VIDEO') &&
+        (value === 'VIDEO' || value === 'POLL_VIDEO' || value === 'SUGGEST') &&
         previous === 'REVIEW'
       )
         reveal(videos.value);
@@ -88,7 +88,11 @@ onMounted(() => {
   );
 });
 watch(
-  [mode, () => state.value?.music],
+  [
+    mode,
+    () => state.value?.music?.instrumental,
+    () => state.value?.music?.vocal
+  ],
   () => {
     const suggestion = state.value?.music;
     if (suggestion)
@@ -272,9 +276,11 @@ async function revise() {
           {{
             state.cuts.every((c) => c.ready)
               ? '두 장면이 완성됐어요. 재생해서 대사와 현장음을 확인해 보세요.'
-              : state.error
-                ? '영상 제작이 일시 중지됐어요.'
-                : '승인한 프롬프트 순서대로 두 장면을 제작하고 있어요.'
+              : state.cuts.some((cut) => cut.stopped) ||
+                  (state.error &&
+                    ['VIDEO', 'POLL_VIDEO', 'DOWNLOAD'].includes(state.phase))
+                ? '중지된 장면을 확인해 주세요. 완성된 장면은 그대로 보관돼요.'
+                : '승인한 두 장면을 제작하고 있어요. 완성된 장면부터 확인할 수 있어요.'
           }}
         </p>
         <div v-if="compact" class="flex flex-wrap gap-x-5 gap-y-1">
@@ -317,16 +323,18 @@ async function revise() {
                 class="relative flex flex-col items-center gap-3 text-sm text-white"
               >
                 <LoaderCircle
-                  v-if="state.index === i && !state.error"
+                  v-if="
+                    cut.stage ? !cut.stopped : state.index === i && !state.error
+                  "
                   class="motion-safe:animate-spin"
                   :size="26"
                 /><Film v-else :size="22" />
                 {{
-                  state.index !== i
+                  !cut.stage && state.index !== i
                     ? '대기 중'
-                    : state.error
+                    : (cut.stage ? cut.stopped : state.error)
                       ? '중지됨'
-                      : phase === 'DOWNLOAD'
+                      : (cut.stage ?? phase) === 'DOWNLOAD'
                         ? '저장 중'
                         : '영상 생성 중'
                 }}
@@ -347,6 +355,12 @@ async function revise() {
       <section v-if="state.music" ref="score" class="scroll-mt-8 space-y-4">
         <p>{{ state.music.reason }}</p>
         <template v-if="phase === 'MUSIC' && !compact">
+          <p
+            v-if="state.cuts.some((cut) => !cut.ready)"
+            class="text-sm text-zinc-400"
+          >
+            영상이 완성되기 전에 음악을 선택하면 함께 제작할 수 있어요.
+          </p>
           <div class="flex gap-2">
             <button
               v-for="[value, label] in choices"
@@ -382,7 +396,7 @@ async function revise() {
             </button>
           </div>
         </template>
-        <p v-else :class="bubble">
+        <p v-else-if="state.mode" :class="bubble">
           {{ state.direction || '현장음만 사용해 주세요.' }}
         </p>
         <div

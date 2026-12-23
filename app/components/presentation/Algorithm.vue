@@ -20,7 +20,7 @@ const patterns = [
     title: '비동기 작업 큐',
     label: 'Job Queue',
     detail:
-      '서버가 대기 중인 작업을 가져와 15초짜리 두 장면을 차례로 생성합니다.'
+      '서버가 대기 중인 작업을 가져와 15초짜리 두 장면을 병렬로 생성하고 음악을 추천합니다.'
   },
   {
     icon: BookmarkCheck,

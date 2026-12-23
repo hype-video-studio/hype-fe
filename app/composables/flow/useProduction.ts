@@ -21,6 +21,12 @@ export function useProduction(
       !state.value.error &&
       !['REVIEW', 'MUSIC', 'COMPLETE'].includes(state.value.phase)
   );
+  const watching = computed(
+    () =>
+      running.value ||
+      state.value?.cuts.some((cut) => cut.stage && !cut.ready && !cut.stopped)
+  );
+  let generation = 0;
   let csrf = '';
   function update(next: Production) {
     if (next.ideaId !== ideaId) {
@@ -29,11 +35,19 @@ export function useProduction(
       return;
     }
     if (next.revision !== state.value?.revision) {
-      state.value = next;
-      prompts.value = next.cuts.map((c) => c.prompt);
+      if (
+        !state.value ||
+        state.value.cuts.some(
+          (cut, i) => cut.prompt !== next.cuts[i]?.prompt
+        ) ||
+        state.value.cuts.length !== next.cuts.length
+      )
+        prompts.value = next.cuts.map((c) => c.prompt);
     }
+    state.value = next;
   }
   async function read(signal?: AbortSignal) {
+    const started = generation;
     const result = await $fetch<{ csrf: string; state: Production | null }>(
       url,
       {
@@ -43,7 +57,7 @@ export function useProduction(
         signal
       }
     );
-    if (signal?.aborted) return false;
+    if (signal?.aborted || started !== generation) return false;
     csrf = result.state && result.state.ideaId !== ideaId ? '' : result.csrf;
     notice.value = '';
     if (result.state) update(result.state);
@@ -54,6 +68,7 @@ export function useProduction(
     extra: object = {}
   ) {
     if (saving.value) return false;
+    generation++;
     saving.value = true;
     notice.value = '';
     try {
@@ -105,9 +120,10 @@ export function useProduction(
   }
   if (initial?.ideaId === ideaId) update(initial);
   else onMounted(load);
-  useVisiblePolling(() => (running.value ? url : null), {
-    initialDelay: 1000,
-    interval: 2200,
+  useVisiblePolling(() => (watching.value && !saving.value ? url : null), {
+    eventsUrl: url + '/events',
+    initialDelay: 600,
+    interval: 1800,
     poll: (_, signal) => read(signal),
     onError: () => {
       notice.value = '작업 상태에 다시 연결하고 있어요.';
