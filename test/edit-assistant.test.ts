@@ -4,11 +4,7 @@ import {
   revise,
   subsetFor
 } from '~/utils/editor/assistant/dialog';
-import {
-  toolRequest,
-  translatedCaptions,
-  voicePlacement
-} from '~/utils/editor/assistant/tools';
+import { toolRequest, voicePlacement } from '~/utils/editor/assistant/tools';
 import { parsePictureDraft } from '~/utils/editor/pictureDraft';
 import {
   captionsFile,
@@ -801,7 +797,7 @@ describe('everyday Korean editing requests', () => {
     );
     expect(ask('정사각형으로 변경해 줘', ctx).picture.canvas).toBe('SQUARE');
   });
-  it('does not invoke a worker on quoted content and validates translated strings', () => {
+  it('rejects translation and narrates existing captions without changing their text', () => {
     const ctx = tenScenes();
     expect(toolRequest('“영어로 번역해 줘” 자막 넣어 줘', ctx)).toBeUndefined();
     expect(toolRequest('번역하지 마', ctx)).toBeUndefined();
@@ -814,45 +810,22 @@ describe('everyday Korean editing requests', () => {
       '내레이션 크게 해 줘'
     ])
       expect(toolRequest(message, ctx)).toBeUndefined();
-    expect(toolRequest('영어 자막을 한국어로 번역해 줘', ctx)).toMatchObject({
-      source: 'en',
-      target: 'ko'
-    });
-    expect(toolRequest('일본어로 한글 자막 바꿔 줘', ctx)).toMatchObject({
-      source: 'ko',
-      target: 'ja'
-    });
-    expect(() => toolRequest('한국어랑 영어 자막 만들어 줘', ctx)).toThrow(
-      /방향/
-    );
-    const spec = toolRequest('장면마다 영어 자막 넣어 줘', ctx)!;
-    expect(spec).toMatchObject({
-      task: 'translate',
-      target: 'en',
-      fromTitles: true
-    });
-    expect(spec.lines).toHaveLength(10);
-    expect(() => translatedCaptions(spec.lines, ['One'])).toThrow(
-      /번역한 자막/
-    );
-    const translated = buildPlan(
-      ctx,
-      translatedCaptions(
-        spec.lines,
-        spec.lines.map((_, i) => 'Place ' + (i + 1))
-      )
-    );
-    expect(translated.picture.captions?.[9]).toEqual({
-      startFrame: 648,
-      endFrame: 720,
-      text: 'Place 10'
-    });
+    for (const message of [
+      '영어 자막을 한국어로 번역해 줘',
+      '장면마다 영어 자막 넣어 줘',
+      '일본어로 내레이션 만들어 줘'
+    ])
+      expect(() => toolRequest(message, ctx)).toThrow(
+        /자동 번역은 지원하지 않아요/
+      );
     const voice = toolRequest('7번 컷만 차분한 남자 내레이션 만들어 줘', {
       ...ctx,
-      ...translated
+      picture: {
+        ...ctx.picture,
+        captions: [{ startFrame: 432, endFrame: 504, text: 'Place 7' }]
+      }
     })!;
     expect(voice).toMatchObject({
-      task: 'narrate',
       voice: 'M2',
       lines: [{ start: 432, end: 504, text: 'Place 7' }]
     });
