@@ -10,11 +10,13 @@ export function useStartFlow() {
   const suggestion = ref(result?.suggestion);
   const pending = ref(false);
   const savedHref = ref('');
+  let attempt: { prompt: string; requestId: string } | undefined;
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     if (pending.value) return;
     const form = event.currentTarget as HTMLFormElement;
-    const prompt = new FormData(form).get('prompt');
+    const value = new FormData(form).get('prompt');
+    const prompt = typeof value === 'string' ? value.trim() : '';
     pending.value = true;
     error.value = '';
     suggestion.value = undefined;
@@ -22,9 +24,11 @@ export function useStartFlow() {
     let href: string;
     try {
       try {
+        if (attempt?.prompt !== prompt)
+          attempt = { prompt, requestId: crypto.randomUUID() };
         const result = await $fetch('/api/start', {
           method: 'POST',
-          body: { prompt }
+          body: attempt
         });
         if ('error' in result) {
           error.value = result.error ?? '';
@@ -34,6 +38,7 @@ export function useStartFlow() {
         if (typeof result.id !== 'string' || !result.id.trim())
           throw new Error();
         href = '/flow/' + encodeURIComponent(result.id);
+        attempt = undefined;
       } catch {
         error.value = '주제를 저장하지 못했습니다. 다시 시도해 주세요.';
         return;

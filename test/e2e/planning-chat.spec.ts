@@ -308,7 +308,10 @@ test('a casual conversation can become a non-travel storyboard and open the edit
     const { pathname } = new URL(request.url());
     const json = (data: unknown) => route.fulfill({ json: data });
     if (pathname === '/api/start') {
-      expect(request.postDataJSON()).toEqual({ prompt });
+      expect(request.postDataJSON()).toEqual({
+        prompt,
+        requestId: expect.any(String)
+      });
       return json({ id });
     }
     if (pathname === '/api/workspace')
