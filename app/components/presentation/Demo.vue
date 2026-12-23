@@ -7,27 +7,40 @@ const steps = [
   {
     name: '홈',
     image: 'home',
+    caption: '홈에서 만들고 싶은 영상을 한 문장으로 설명합니다.',
     alt: '홈에서 SSAFY 홍보 영상의 주제를 요청하는 화면'
   },
   {
     name: 'AI 채팅',
     image: 'chat',
+    caption: 'AI가 제안한 기획안 중에서 교육생의 하루를 고릅니다.',
     alt: 'AI와 대화해 교육생의 하루를 다룬 기획안을 선택하는 화면'
   },
   {
     name: '영상 생성',
     image: 'generate',
+    caption: '두 장면을 재생해 보고 영상에 어울리는 소리를 고릅니다.',
     alt: '생성된 두 장면을 나란히 재생하며 확인하는 화면'
   },
   {
     name: '편집',
     image: 'editor',
+    caption: '타임라인에서 장면의 길이와 자막이 나오는 시점을 조정합니다.',
     alt: '편집기에서 장면과 자막을 타임라인에 맞추는 화면'
   },
   {
     name: '내보내기',
     image: 'export',
+    caption:
+      '파일로 저장하려면 해상도와 자막 설정을 확인하고 MP4를 내보냅니다.',
     alt: '내보내기 전에 해상도와 자막 설정을 확인하는 화면'
+  },
+  {
+    name: 'YouTube',
+    image: 'youtube',
+    caption:
+      '채널을 연결하고 AI가 제안한 제목과 설명을 다듬습니다. 공개 범위를 정한 뒤 쇼츠 업로드를 승인합니다.',
+    alt: 'YouTube 쇼츠 업로드 제안에서 연결한 채널과 영상 정보, 비공개 설정을 확인하는 화면'
   }
 ];
 const active = ref(0);
@@ -61,7 +74,7 @@ function navigate(event: KeyboardEvent) {
 
 <template>
   <div
-    class="mx-auto flex w-full max-w-[clamp(420px,calc((96cqh-270px)*16/9),1180px)] flex-col items-center gap-[clamp(14px,2cqh,26px)] tracking-tight"
+    class="@container mx-auto flex w-full max-w-[clamp(420px,calc((96cqh-320px)*16/9),1180px)] flex-col items-center gap-[clamp(14px,2cqh,26px)] tracking-tight"
   >
     <div
       ref="tabs"
@@ -74,7 +87,7 @@ function navigate(event: KeyboardEvent) {
         <span
           v-if="index"
           aria-hidden="true"
-          class="mx-1 h-px flex-1 sm:mx-3"
+          class="mx-0.5 h-px flex-1 @md:mx-2 @3xl:mx-3"
           :class="index <= active ? 'bg-system-blue/70' : 'bg-white/15'"
         ></span>
         <button
@@ -84,7 +97,7 @@ function navigate(event: KeyboardEvent) {
           :aria-selected="active === index"
           aria-controls="demo-panel"
           :tabindex="active === index ? 0 : -1"
-          class="flex flex-col items-center gap-1.5 rounded-lg py-1 text-xs font-semibold whitespace-nowrap text-zinc-400 transition-colors hover:text-white aria-selected:text-system-blue-contrast sm:flex-row sm:text-sm lg:text-base xl:gap-2 xl:text-lg"
+          class="flex flex-col items-center gap-1.5 rounded-lg py-1 text-xs font-semibold whitespace-nowrap text-zinc-400 transition-colors hover:text-white aria-selected:text-system-blue-contrast @sm:text-sm @xl:text-base @2xl:flex-row @3xl:gap-2 @3xl:text-lg"
           @click="active = index"
         >
           <span
@@ -148,6 +161,7 @@ function navigate(event: KeyboardEvent) {
         id="demo-panel"
         role="tabpanel"
         :aria-labelledby="'demo-' + steps[active].image"
+        aria-describedby="demo-caption"
         tabindex="0"
         class="relative aspect-video focus-visible:outline-offset-[-3px]"
       >
@@ -165,5 +179,11 @@ function navigate(event: KeyboardEvent) {
         />
       </div>
     </div>
+    <p
+      id="demo-caption"
+      class="min-h-[3lh] text-center text-sm leading-relaxed text-balance text-zinc-300 sm:min-h-[2lh] sm:text-base xl:text-lg"
+    >
+      {{ steps[active].caption }}
+    </p>
   </div>
 </template>

@@ -155,6 +155,35 @@ test('presentation header shows the QR code without project tools', async ({
   await expect(page.locator('#editor-heading')).toBeHidden();
 });
 
+test('presentation shows the YouTube Shorts review after the export example', async ({
+  page
+}) => {
+  await page.goto('/발표', { waitUntil: 'networkidle' });
+  const services = page
+    .getByRole('heading', { name: '시스템 구조', exact: true })
+    .locator('..');
+  await expect(services.getByText('YouTube', { exact: true })).toBeVisible();
+  await expect(
+    services.getByText('쇼츠 업로드', { exact: true })
+  ).toBeVisible();
+  const demo = page.getByRole('tablist', { name: '영상 제작 화면' });
+  const upload = demo.getByRole('tab', { name: /YouTube/ });
+  await demo.getByRole('tab', { name: /내보내기/ }).click();
+  await page.keyboard.press('ArrowRight');
+  await expect(upload).toHaveAttribute('aria-selected', 'true');
+  const panel = page.getByRole('tabpanel', { name: /YouTube/ });
+  await expect(panel).toHaveAccessibleDescription(/공개 범위.*업로드를 승인/);
+  await expect
+    .poll(() =>
+      panel
+        .getByRole('img', { name: /YouTube 쇼츠/ })
+        .evaluate((img: HTMLImageElement) => img.naturalWidth)
+    )
+    .toBeGreaterThan(0);
+  await upload.press('ArrowRight');
+  await expect(demo.getByRole('tab', { name: /홈/ })).toBeFocused();
+});
+
 test('loads account on leaving presentation and refreshes once per library change', async ({
   page
 }) => {

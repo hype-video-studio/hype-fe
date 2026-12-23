@@ -46,10 +46,11 @@ const stack = [
     ]
   }
 ] as const;
-const models = [
-  { name: 'OpenAI', role: '기획·연출', logo: 'openai' },
+const services = [
+  { name: 'OpenAI', role: '기획·연출·쇼츠 문구', logo: 'openai' },
   { name: 'Gemini Omni', role: '영상 생성', logo: 'google-gemini' },
-  { name: 'Lyria 4', role: '음악 생성', logo: 'deepmind' }
+  { name: 'Lyria 4', role: '음악 생성', logo: 'deepmind' },
+  { name: 'YouTube', role: '쇼츠 업로드', logo: 'youtube' }
 ];
 </script>
 
@@ -207,23 +208,23 @@ const models = [
         >
           <ArrowDownUp class="size-5" />
           <span class="absolute left-[calc(50%+16px)] text-xs sm:text-sm"
-            >외부 AI API</span
+            >외부 API</span
           >
         </div>
-        <dl class="grid grid-cols-3 divide-x divide-white/15">
-          <div v-for="model in models" :key="model.name">
+        <dl class="grid grid-cols-4 divide-x divide-white/15">
+          <div v-for="service in services" :key="service.name" class="px-1">
             <dt
-              class="flex flex-col items-center justify-center gap-1.5 font-semibold sm:flex-row sm:text-base xl:text-lg"
+              class="flex flex-col items-center justify-center gap-1.5 font-semibold sm:text-base 2xl:flex-row 2xl:text-lg"
             >
               <img
                 loading="lazy"
-                :src="'/images/presentation/tech/' + model.logo + '.svg'"
+                :src="'/images/presentation/tech/' + service.logo + '.svg'"
                 alt=""
                 class="size-5 shrink-0 object-contain xl:size-6"
               />
-              {{ model.name }}
+              {{ service.name }}
             </dt>
-            <dd class="mt-1 text-zinc-400">{{ model.role }}</dd>
+            <dd class="mt-1 text-balance text-zinc-400">{{ service.role }}</dd>
           </div>
         </dl>
       </div>

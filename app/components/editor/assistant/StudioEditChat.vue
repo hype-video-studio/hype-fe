@@ -23,7 +23,7 @@ import {
 } from '@lucide/vue';
 import { MediaRequired } from '~/utils/editor/assistant/media';
 import type { Operation } from '~/utils/editor/assistant/operation';
-import { EDITOR_FPS as fps } from '#shared/studio-audio';
+import { EDITOR_FPS as fps, TOTAL_FRAMES } from '#shared/studio-audio';
 import { picturePositions } from '#shared/studio-timeline';
 import { timecode } from '#shared/studio';
 import { useEditProposals } from '~/composables/editor/useEditProposals';
@@ -43,6 +43,8 @@ import {
   subsetFor
 } from '~/utils/editor/assistant/dialog';
 import type { EditContext } from '~/utils/editor/assistant/context';
+import { useYoutubeUpload } from '~/composables/editor/useYoutubeUpload';
+import YoutubeUploadReview from './YoutubeUploadReview.vue';
 import StudioEditGuide from './StudioEditGuide.vue';
 import StudioEditSteps from './StudioEditSteps.vue';
 
@@ -82,7 +84,9 @@ const {
   load,
   request
 } = useEditSuggestions(props.url);
-const messages = shallowRef<{ user: boolean; text: string }[]>([]);
+const messages = shallowRef<
+  { user: boolean; text: string; videoId?: string }[]
+>([]);
 const input = ref('');
 const field = shallowRef<HTMLTextAreaElement>();
 const scroll = shallowRef<HTMLElement>();
@@ -134,7 +138,21 @@ const {
   abort,
   uploading
 } = useEditTools(props.url, audio, review, suggest, applyPlan, feedback);
-const asking = computed(() => askingAi.value || !!toolStatus.value);
+const youtube = useYoutubeUpload(props.url, props.timeline, feedback);
+const asking = computed(
+  () => askingAi.value || !!toolStatus.value || !!youtube.status
+);
+function cancelUpload() {
+  youtube.cancel();
+  feedback('YouTube 업로드를 취소했어요.');
+}
+const shortsFormat = computed(
+  () =>
+    (picture.draft?.canvas === 'SQUARE' ? '1:1' : '9:16') +
+    ' · ' +
+    timecode(Math.ceil((picture.draft?.durationFrames ?? TOTAL_FRAMES) / fps)) +
+    ' · FHD'
+);
 function stopTool() {
   abort();
   feedback('요청을 취소했어요. 편집 내용은 그대로예요.');
@@ -172,8 +190,8 @@ const examples = computed(() => {
   ];
 });
 
-function feedback(text: string, user = false) {
-  messages.value = [...messages.value.slice(-19), { text, user }];
+function feedback(text: string, user = false, videoId?: string) {
+  messages.value = [...messages.value.slice(-19), { text, user, videoId }];
 }
 async function bottom() {
   await nextTick();
@@ -181,7 +199,15 @@ async function bottom() {
   if (el) el.scrollTop = el.scrollHeight;
 }
 watch(
-  [messages, review, examplesOpen, confirmAi, toolStatus, () => props.visible],
+  [
+    messages,
+    review,
+    examplesOpen,
+    confirmAi,
+    toolStatus,
+    () => youtube.status,
+    () => props.visible
+  ],
   bottom
 );
 watch(
@@ -333,19 +359,41 @@ async function run(command: Control) {
 async function send(text = input.value, ai = false) {
   const message = text.trim();
   if (!message || asking.value || message.length > 800) return;
-  const command = ai ? undefined : controlFor(message);
+  const direct = controlFor(message);
+  const command = ai && direct !== 'youtube' ? undefined : direct;
   const answering = followup.value;
   if (blocked.value && !command) {
     feedback(blocked.value);
     return;
   }
-  input.value = '';
+  if (text === input.value) input.value = '';
   retry.value = '';
   requiredTool.value = null;
   examplesOpen.value = false;
   confirmAi.value = false;
   feedback(message, true);
   try {
+    if (youtube.proposal || youtube.needsConnection) {
+      if (command === 'cancel') return cancelUpload();
+      if (
+        command === 'apply' ||
+        /^(승인|업로드)(해)?(줘)?$/.test(message.replace(/\s/g, ''))
+      )
+        return feedback(
+          '업로드하려면 제안의 ‘승인하고 업로드’ 버튼을 눌러 주세요.'
+        );
+      if (youtube.proposal && !command && !blocked.value)
+        return await youtube.prepare(props.title, message);
+      if (command !== 'youtube')
+        return feedback('먼저 YouTube 업로드를 마치거나 취소해 주세요.');
+    }
+    if (command === 'youtube') {
+      if (review.value || answering)
+        return feedback('진행 중인 편집 제안을 먼저 적용하거나 취소해 주세요.');
+      if (blocked.value) return feedback(blocked.value);
+      stopPlayback();
+      return await youtube.prepare(props.title);
+    }
     if (command && (!answering || command === 'cancel')) {
       await run(command);
       return;
@@ -478,13 +526,19 @@ async function openAi() {
                 : 'space-y-1 text-zinc-100'
             "
           >
-            <p
-              v-if="!message.user"
-              class="flex items-center gap-1.5 text-[13px] font-semibold text-system-blue-contrast"
-            >
-              <Sparkles :size="15" aria-hidden="true" /> Hype
-            </p>
-            <span v-else class="sr-only">내 요청</span>{{ message.text }}
+            <span v-if="message.user" class="sr-only">내 요청</span
+            >{{ message.text }}
+            <a
+              v-if="message.videoId"
+              :href="
+                'https://www.youtube.com/shorts/' +
+                encodeURIComponent(message.videoId)
+              "
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mt-2 flex w-fit items-center gap-1 font-semibold text-system-blue-contrast"
+              >YouTube에서 보기 <ArrowUpRight :size="15" aria-hidden="true"
+            /></a>
           </div>
           <p
             v-if="asking"
@@ -497,7 +551,7 @@ async function openAi() {
             />{{
               toolStatus
                 ? toolStatus + ' · ' + elapsed + '초'
-                : '편집 제안을 만들고 있어요.'
+                : youtube.status || '편집 제안을 만들고 있어요.'
             }}
             <button
               v-if="toolStatus && !uploading"
@@ -509,6 +563,52 @@ async function openAi() {
             </button>
           </p>
         </div>
+        <div
+          v-if="youtube.needsConnection && !asking"
+          class="flex flex-wrap items-center gap-2 text-[13px]"
+        >
+          <button
+            type="button"
+            class="min-h-10 cursor-pointer rounded-lg bg-system-blue px-3 font-semibold text-zinc-950"
+            :disabled="youtube.connecting"
+            @click="youtube.connect(title)"
+          >
+            {{ youtube.connecting ? '연결 기다리는 중…' : 'YouTube 채널 연결' }}
+          </button>
+          <button
+            type="button"
+            class="min-h-10 cursor-pointer rounded-lg px-2 text-system-blue-contrast"
+            v-if="youtube.connecting"
+            @click="youtube.prepare(title)"
+          >
+            연결 확인
+          </button>
+          <button
+            type="button"
+            class="min-h-10 cursor-pointer px-2"
+            @click="cancelUpload"
+          >
+            취소
+          </button>
+        </div>
+        <a
+          v-if="youtube.checkStudio && !asking"
+          href="https://studio.youtube.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1 text-sm font-medium text-system-blue-contrast"
+        >
+          YouTube Studio 열기 <ArrowUpRight :size="14" aria-hidden="true" />
+        </a>
+        <YoutubeUploadReview
+          v-if="youtube.proposal && !asking"
+          v-model:proposal="youtube.proposal"
+          v-model:settings="youtube.settings"
+          :format="shortsFormat"
+          :disabled="!!blocked"
+          @cancel="cancelUpload"
+          @approve="youtube.approve"
+        />
         <div
           v-if="review && audio.voicePreview"
           class="space-y-1.5 text-xs text-zinc-300"
@@ -688,7 +788,13 @@ async function openAi() {
         ><button type="button" class="px-2 py-1" @click="dismiss">취소</button>
       </div>
       <div
-        v-else-if="canUndo && messages.length && !confirmAi"
+        v-else-if="
+          canUndo &&
+          messages.length &&
+          !confirmAi &&
+          !youtube.proposal &&
+          !youtube.needsConnection
+        "
         class="flex items-center justify-end gap-3 text-xs text-system-blue-contrast"
       >
         <button
@@ -737,6 +843,30 @@ async function openAi() {
           이번 요청만 보내기
         </button>
       </div>
+      <div class="flex">
+        <button
+          type="button"
+          title="유튜브 쇼츠 업로드"
+          aria-label="Youtube 쇼츠 업로드"
+          class="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-3 text-[13px] font-medium text-zinc-100 transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-system-blue disabled:cursor-default disabled:opacity-50"
+          :disabled="
+            asking ||
+            !!blocked ||
+            !!review ||
+            !!followup ||
+            confirmAi ||
+            !!youtube.proposal ||
+            youtube.needsConnection
+          "
+          @click="send('유튜브 쇼츠 업로드')"
+        >
+          <svg aria-hidden="true" width="18" height="13" viewBox="0 0 18 13">
+            <rect width="18" height="13" rx="3.5" fill="#ff0033" />
+            <path d="M7 3.5v6l5-3z" fill="white" />
+          </svg>
+          Youtube
+        </button>
+      </div>
       <div
         class="rounded-2xl border border-[#474b55] bg-[#25262d] p-2.5 focus-within:border-system-blue"
       >
@@ -745,11 +875,13 @@ async function openAi() {
           v-model="input"
           aria-label="편집 요청"
           :placeholder="
-            followup
-              ? '영상에 넣을 문구를 적어 주세요'
-              : review
-                ? '더 바꾸거나 “적용해 줘”라고 해 보세요'
-                : '예: 이 장면에서 음악을 조금 줄여 줘'
+            youtube.proposal
+              ? '예: 쇼츠 제목을 더 짧게 바꿔 줘'
+              : followup
+                ? '영상에 넣을 문구를 적어 주세요'
+                : review
+                  ? '더 바꾸거나 “적용해 줘”라고 해 보세요'
+                  : '예: 이 장면에서 음악을 조금 줄여 줘'
           "
           class="block min-h-11 w-full resize-none bg-transparent px-1 py-0.5 text-sm leading-5 placeholder:text-[#a6abb7] focus-visible:outline-none!"
           rows="2"

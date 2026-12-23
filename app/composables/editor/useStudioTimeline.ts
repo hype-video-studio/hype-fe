@@ -166,6 +166,7 @@ export function useStudioTimeline(
   }
 
   return {
+    effectiveVersion,
     captions,
     pictureTimeline,
     audioEditor,

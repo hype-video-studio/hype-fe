@@ -30,8 +30,8 @@ const steps: {
     device: 'laptop'
   },
   {
-    title: '영상 완성',
-    detail: '최종 영상 확인 및 저장',
+    title: '저장과 공유',
+    detail: 'MP4 저장 또는 쇼츠 업로드',
     screenshot: '/images/presentation/result.webp',
     device: 'phone'
   }

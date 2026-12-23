@@ -20,7 +20,7 @@ const benefits = [
   },
   {
     title: '콘텐츠 크리에이터',
-    text: '출발 전 여행 예고편 제작하기',
+    text: '여행 예고편을 편집해 YouTube 쇼츠로 올리기',
     image: 'cheonggye-benefit',
     position: 'object-[50%_44%]'
   },
