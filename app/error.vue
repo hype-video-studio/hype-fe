@@ -2,7 +2,7 @@
 import SiteFrame from '~/components/SiteFrame.vue';
 import type { NuxtError } from '#app';
 const { error } = defineProps<{ error: NuxtError }>();
-const missing = error.statusCode === 404;
+const missing = error.status === 404;
 const message = missing ? '작업을 열 수 없어요' : '화면을 불러오지 못했어요';
 useHead({
   title: message + ' · Hype',
@@ -12,7 +12,7 @@ useHead({
 <template>
   <SiteFrame>
     <section data-status-page class="m-auto max-w-lg text-center text-white">
-      <p class="text-sm font-medium text-system-blue">{{ error.statusCode }}</p>
+      <p class="text-sm font-medium text-system-blue">{{ error.status }}</p>
       <h1 class="mt-3 text-3xl font-bold">{{ message }}</h1>
       <p class="my-5 leading-relaxed text-slate-300">
         {{

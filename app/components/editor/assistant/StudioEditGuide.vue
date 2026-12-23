@@ -320,7 +320,7 @@ defineExpose({ stop });
       v-if="running && plan"
       role="status"
       class="truncate font-medium text-system-blue-contrast tabular-nums"
-      :class="{ 'pl-1 !text-zinc-200': !desktop }"
+      :class="{ 'pl-1 text-zinc-200!': !desktop }"
     >
       {{ index + 1 }}/{{ plan.steps.length }} ·
       {{ !desktop && cursor?.label ? cursor.label : plan.steps[index]?.title }}

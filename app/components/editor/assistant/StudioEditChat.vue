@@ -751,7 +751,7 @@ async function openAi() {
                 ? '더 바꾸거나 “적용해 줘”라고 해 보세요'
                 : '예: 이 장면에서 음악을 조금 줄여 줘'
           "
-          class="block min-h-11 w-full resize-none bg-transparent px-1 py-0.5 text-sm leading-5 placeholder:text-[#a6abb7] focus-visible:!outline-none"
+          class="block min-h-11 w-full resize-none bg-transparent px-1 py-0.5 text-sm leading-5 placeholder:text-[#a6abb7] focus-visible:outline-none!"
           rows="2"
           maxlength="800"
           :readonly="asking"

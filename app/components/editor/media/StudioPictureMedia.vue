@@ -88,7 +88,7 @@ function dragClip(event: DragEvent, id: string) {
         :aria-pressed="script ? current === index : selected === clip.id"
         :class="
           script
-            ? 'flex-wrap !gap-x-3 !rounded-lg !p-2 aria-pressed:bg-system-blue/15 aria-pressed:text-system-blue-contrast'
+            ? 'flex-wrap gap-x-3! rounded-lg! p-2! aria-pressed:bg-system-blue/15 aria-pressed:text-system-blue-contrast'
             : ''
         "
         :draggable="!busy"
@@ -101,7 +101,7 @@ function dragClip(event: DragEvent, id: string) {
           :style="
             script ? tile(clip.sourceInFrame, clip.sourceOutFrame) : undefined
           "
-          :class="script ? 'relative !h-[72px] !w-[32%] !rounded-md' : ''"
+          :class="script ? 'relative h-[72px]! w-[32%]! rounded-md!' : ''"
           class="grid h-10 w-12 shrink-0 place-items-center overflow-hidden rounded bg-black/20 text-(--edit-secondary)"
         >
           <img

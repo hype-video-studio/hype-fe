@@ -14,7 +14,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
       }
     }).catch((error) => {
       throw createError({
-        statusCode: error.statusCode ?? 500,
+        status: error.status ?? 500,
         message: '저장된 주제를 불러오지 못했습니다.'
       });
     });

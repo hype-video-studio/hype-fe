@@ -99,7 +99,7 @@ export function useProduction(
       if (action === 'save') notice.value = '프롬프트를 저장했어요.';
       return true;
     } catch (error) {
-      const code = (error as { statusCode?: number }).statusCode;
+      const code = (error as { status?: number }).status;
       await read().catch(() => false);
       if (code === 429) {
         await refresh().catch(() => {});

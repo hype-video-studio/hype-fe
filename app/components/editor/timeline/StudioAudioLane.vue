@@ -534,7 +534,7 @@ function remove(clip: AudioClip) {
         :draggable="!quick && !disabled"
         @pointerdown="grab($event, clip)"
         :class="{
-          'group touch-none select-none !rounded-lg !px-3 !text-xs': quick
+          'group touch-none select-none rounded-lg! px-3! text-xs!': quick
         }"
         @dragstart="startDrag($event, clip)"
         @dragend="emit('dragging', false)"
@@ -565,8 +565,8 @@ function remove(clip: AudioClip) {
           :class="
             production
               ? clip.muted
-                ? '!opacity-10'
-                : '!opacity-80 text-[#55d9c6]'
+                ? 'opacity-10!'
+                : 'opacity-80! text-[#55d9c6]'
               : ''
           "
         >
