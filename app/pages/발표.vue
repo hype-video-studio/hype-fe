@@ -35,7 +35,17 @@ const sections = [
 ];
 
 const presentation = useTemplateRef('presentation');
-const currentTitle = ref('목차');
+const { data: scripts } = await useFetch('/api/presentation-scripts', {
+  server: false,
+  retry: 0
+});
+const currentSlide = ref(0);
+const currentScript = computed(() => scripts.value?.[currentSlide.value]);
+const currentTitle = computed(() =>
+  currentSlide.value === 0
+    ? '목차'
+    : (sections[currentSlide.value - 1]?.title ?? '')
+);
 const isScrolled = ref(false);
 let cleanup: (() => void) | undefined;
 
@@ -50,8 +60,7 @@ onMounted(() => {
     const top = main.scrollTop;
     isScrolled.value = top > 0;
     const index = boundaries.findIndex((bottom) => top < bottom);
-    currentTitle.value =
-      index > 0 ? (sections[index - 1]?.title ?? '') : '목차';
+    currentSlide.value = Math.max(0, index);
   };
 
   // Cache the scroll offset at which each slide passes the panel midpoint.
@@ -140,5 +149,16 @@ onBeforeUnmount(() => cleanup?.());
         감사합니다.
       </h2>
     </section>
+    <aside
+      v-if="currentScript"
+      :key="currentSlide"
+      aria-label="발표 대본"
+      class="fixed inset-x-6 bottom-[max(24px,env(safe-area-inset-bottom))] z-20 mx-auto max-h-[35dvh] max-w-3xl overflow-y-auto overscroll-y-contain rounded-xl bg-black/80 px-4 py-3 text-left text-lg leading-relaxed font-medium text-white break-keep [overflow-wrap:anywhere] sm:px-6 sm:text-xl"
+    >
+      <p class="whitespace-pre-line">{{ currentScript.text }}</p>
+      <p v-if="currentScript.cue" class="mt-3 font-semibold text-amber-300">
+        {{ currentScript.cue }}
+      </p>
+    </aside>
   </div>
 </template>
